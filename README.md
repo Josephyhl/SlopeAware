@@ -533,6 +533,26 @@ The report is [docs/label_v3_pilot_10c6a1.md](docs/label_v3_pilot_10c6a1.md).
   - v3 leaves features unchanged. It raises wet-ice routes by +0.31 on average and slush routes by +0.11; other routes do not change.
 - **Not done.** No v3 dataset was generated and no model was retrained.
 
+### Vehicle dynamics and accessibility validation (Phase 10C.6B)
+
+The report is [docs/vehicle_validation_10c6b.md](docs/vehicle_validation_10c6b.md). Sources and test conditions are in [docs/vehicle_evidence_10c6b.md](docs/vehicle_evidence_10c6b.md).
+
+- **Mathematical correctness.** Traction, steepest grade, braking, cornering and the friction ellipse match independent closed forms to machine precision. Monte Carlo 50 % grades match the closed form within 0.5 points.
+- **Experiments.** 13,564 controlled runs through the unchanged simulator:
+  - grades 0–30 %, seven surfaces, snow 0–45 cm;
+  - seven tyre/device options, four drivetrains;
+  - climbing, hill starts, descents and hairpins;
+  - v2 and v3-exp1 rules.
+- **Against published tests.**
+  - Consistent: packed-snow climbing and braking, tyre ordering, snow socks, fresh-snow resistance.
+  - Not consistent:
+    - hill starts are labelled exactly like steady climbing;
+    - RWD uses the FWD driven-axle share, with no weight transfer, and AWD is understated;
+    - ice stops are 1.7–2.5× shorter than measured;
+    - dense snow resistance is too low;
+    - deep-snow immobilisation is missing from the route label.
+- **Ranked corrections** are listed in the report. None was implemented. Labels, equations, datasets and models are unchanged.
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.
