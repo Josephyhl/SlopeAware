@@ -465,6 +465,35 @@ The full report is [docs/feature_selection_10c3c.md](docs/feature_selection_10c3
   - Most of the rest is blocked by its rule against curves gentler than 495 m.
   - A last-mile analysis takes 15–85 s cold and a few seconds warm.
 
+### Independent physics verification (Phase 10C.4A)
+
+The full report is [docs/physics_verification_10c4a.md](docs/physics_verification_10c4a.md).
+Every quantity was recomputed from first principles in `scripts/verify_physics_10c4a.py`, without
+calling production physics helpers.
+
+- **Equations.** They are exact rigid-body force balances with no small-angle simplification:
+  - 2,065 analytic checks agree to 8 × 10⁻¹⁵;
+  - Monte Carlo rates match closed-form probabilities;
+  - DSP-1 and the surface water balance are exact to rounding.
+- **Labels.** 52 stratified 50k rows reproduce bit-for-bit and recompute independently to
+  10⁻¹⁵. Invariants hold on all 50,000 rows.
+- **2,000 trials are enough.**
+  - Route-rate RMSE is 0.0047, with 95.5% interval coverage.
+  - The squared validation Monte Carlo error is 1.6% of model MSE.
+  - Plausible alternative assumptions move labels 4–20 times more.
+- **Bugs.**
+  - The long-route slowed share was an unweighted mean over padded sections. It affected the
+    app only and is fixed.
+  - The configured 20 m stop-grade window is never used; 10 m is. It changes 1 in 120
+    hill-start labels and no route labels. Recorded, not changed.
+- **Largest limitations** for winter mountain roads:
+  - air temperature stands in for pavement temperature, with no longwave cooling;
+  - uncalibrated friction bands and driver presets;
+  - no packed snow, evaporation or salt chemistry;
+  - no grade load transfer.
+- **The 50k dataset does not need regeneration.** It is ready for independent ML evaluation as a
+  synthetic benchmark, not as a validated safety model.
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.

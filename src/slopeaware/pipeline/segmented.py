@@ -645,6 +645,7 @@ def speed(parts, cruise_kmh, driver, total):
     from .model import route_speed
 
     d, v, stops, summaries = [], [], [], []
+    slow_m = core_m = 0.0
     for p in parts:
         out = route_speed(p["inputs"]["source"], cruise_kmh, driver)
         x = at(p, out.pop("distance_m"))
@@ -653,10 +654,17 @@ def speed(parts, cruise_kmh, driver, total):
         m = (x >= a) & ((x < b) | (b >= total))
         d.append(x[m])
         v.append(y[m])
+        # Slowed share over core distance only, so each section counts by its own length and
+        # its pads (the neighbours' cores) are not counted twice.
+        step = np.diff(x[m])
+        slow_m += step[(y[m][1:] + y[m][:-1]) / 2 < 0.9 * cruise_kmh].sum()
+        core_m += step.sum()
         stops += [float(at(p, s)) for s in out.pop("stops_m") if a <= at(p, s) < b]
         summaries.append(out)
     out = summaries[0] | {
         "min_local_speed_mps": min(s["min_local_speed_mps"] for s in summaries),
-        "slowed_distance_ratio": float(np.mean([s["slowed_distance_ratio"] for s in summaries])),
+        "slowed_distance_ratio": float(slow_m / core_m)
+        if len(summaries) > 1 and core_m
+        else summaries[0]["slowed_distance_ratio"],
     }
     return out | {"distance_m": np.concatenate(d), "local_kmh": np.concatenate(v), "stops_m": stops}
