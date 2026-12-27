@@ -509,6 +509,19 @@ The report is [docs/surface_audit_10c5d.md](docs/surface_audit_10c5d.md), and th
   - Under the 50k mixture policy, wet ice and slush draw wet-pavement friction in half of their trials. That is optimistic, and changing it needs a new label version.
 - **Bug fixed.** Slush sections under the mixture policy were wrongly flagged as unsupported in the metadata. Labels are unchanged.
 
+### Friction evidence and label sensitivity (Phase 10C.6A)
+
+The report is [docs/label_sensitivity_10c6a.md](docs/label_sensitivity_10c6a.md), and the script is
+`scripts/label_sensitivity_10c6a.py`. Candidate label rules live only in
+`src/slopeaware/experimental/`. No model, dataset or frozen label was changed.
+
+- **Evidence.** Published tyre tests were compared with the friction registry, with braking, traction and lateral kept apart (34 measurements). The registry's dry and wet values sit at the level of car ABS braking averages. Packed snow is conservative. Ice for "winter" tyres matches Nordic studless tyres and is about twice the Central-European tyres measured, and studded lateral grip on ice is optimistic. No source gives wet-ice friction at road speed, but every source puts wet ice at or below dry ice.
+- **Paired reruns.** 3,703 sampled 50k routes were rerun with the same seeds under 8 variants. The frozen variant reproduces the stored labels exactly.
+- **Wet ice** is the material issue. Using the ice row instead of the half-wet-pavement draw raises the route rate on 13 % of eligible routes (+0.25 on routes with wet ice) and moves about 770 routes into the high band; no label goes down.
+- **Slush** using its own row adds +0.15 where slush occurs, but only 288 eligible routes have it.
+- **Compaction** (needed for packed snow, and for fresh over packed snow) moves labels both ways with little net effect. It makes 5.6 % of routes ineligible, because packed snow on unpaved roads has no friction row, and its rate has no evidence behind it.
+- **Decision.** A new label version (wet ice to the ice row, slush to its row) and relabelling of the roughly 10,000 affected routes are justified. Compaction and registry recalibration are not part of it. Nothing was regenerated.
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.
