@@ -344,6 +344,7 @@ def patches(cfg, patch_seed, road, length):
         descent=mid[steep & (g < 0)],
         curve=mid[sharp_mask(k, 50)],
         stop=np.array([x for x in stops if forward_grade(profile, x) >= 8]),
+        moderate_climb=mid[(g >= 4) & (g <= 12)],
         anywhere=np.array([rng.uniform(0, length)]),
     )
     anchor = choose(s["anchor"], rng, {key for key, v in sites.items() if len(v)})
@@ -382,6 +383,11 @@ def in_patch(row, a, b):
     return any(lo <= (a + b) / 2 < hi for lo, hi in spans(row))
 
 
+def override(row, key, default):
+    value = row.get(key)
+    return default if value is None or not np.isfinite(value) else float(value)
+
+
 def weather_history(row, cfg):
     family = row["weather_family"]
     rng = np.random.default_rng(row["weather_seed"])
@@ -396,7 +402,7 @@ def weather_history(row, cfg):
     limit = hours // 2 if family in ("rain_then_freeze", "snow_then_warming") else hours
     finish = limit - int(rng.integers(1, 5))
     finish = max(finish, length + 1)
-    intensity = float(rate * rng.uniform(0.65, 1.3))
+    intensity = float(rate * rng.uniform(0.65, 1.3)) * override(row, "intensity_scale", 1.0)
     if row["design"] == "boundary":
         intensity = row["snowfall_cm"] / (length * (4 if family == "intermittent_snowfall" else 1))
     events = []
@@ -412,10 +418,12 @@ def weather_history(row, cfg):
         events=tuple(events),
         baseline_temperature_c=row["temperature_c"]
         if row["design"] == "boundary"
+        else override(row, "baseline_c", None)
+        if override(row, "baseline_c", None) is not None
         else baseline + rng.uniform(-1, 1),
         daily_temperature_amplitude_c=rng.uniform(1, 2.5) if cold else rng.uniform(3, 5),
         transition_hours=rng.uniform(1, 5),
-        temperature_change_c=rng.uniform(8, 13),
+        temperature_change_c=override(row, "temperature_change_c", rng.uniform(8, 13)),
         wind_speed_range=(10, 20) if family == "windy_snowstorm" else (1, rng.uniform(3, 9)),
         peak_solar_w_m2=rng.uniform(150, 550),
     )
@@ -453,26 +461,44 @@ def surface_profile(row, stops, weather, events):
     salt, sand = rng.random(2) < [0.25, 0.2]
     sections = []
     trace = []
-    parts = row["material"].split("_") if row["material"] in APPROACH else [row["material"]]
+    if isinstance(row.get("pieces"), str):
+        # Real roads: (start_m, end_m, material, highway, width_m, lanes, private) from OSM.
+        parts = json.loads(row["pieces"])
+    else:
+        names = row["material"].split("_") if row["material"] in APPROACH else [row["material"]]
+        parts = [
+            (
+                row["transition_m"] if i else 0,
+                row["length_m"] if i == len(names) - 1 else row["transition_m"],
+                material,
+                "driveway" if i or material == "dirt" else "residential",
+                3 if i or material == "dirt" else row["width_m"],
+                1 if i or material == "dirt" else 2,
+                bool(i or material == "dirt"),
+            )
+            for i, material in enumerate(names)
+        ]
     pieces = []
-    for i, material in enumerate(parts):
-        lo = row["transition_m"] if i else 0
-        hi = row["length_m"] if i == len(parts) - 1 else row["transition_m"]
+    for lo, hi, material, highway, width, lanes, private in parts:
         edges = {lo, hi}
         for x, y in spans(row):
             edges |= {e for e in (x, y) if lo < e < hi}
         edges = sorted(edges)
-        pieces += [(i, material, p, q) for p, q in zip(edges, edges[1:]) if q - p > 1e-6]
-    for i, material, start_m, end_m in pieces:
+        pieces += [
+            (private, material, p, q, highway, width, lanes)
+            for p, q in zip(edges, edges[1:])
+            if q - p > 1e-6
+        ]
+    for private, material, start_m, end_m, highway, width, lanes in pieces:
         timing = route_timing
         if row.get("patch_mechanism") == "maintenance" and in_patch(row, start_m, end_m):
             timing = row["patch_maintenance"]
-        private = i > 0 or material == "dirt"
         owner = "private" if private else "municipal"
         policy = MaintenancePolicy(
             not private or timing != "none", owner, "on_request" if private else "regular"
         )
-        times = [] if i and timing != "unknown" else plan(timing)
+        approach = private and (row["material"] in APPROACH or isinstance(row.get("pieces"), str))
+        times = [] if approach and timing != "unknown" else plan(timing)
         history = []
         for hour in times:
             when = start + pd.Timedelta(hours=hour)
@@ -508,12 +534,7 @@ def surface_profile(row, stops, weather, events):
                 start_m,
                 end_m,
                 material,
-                RoadAttributes(
-                    "driveway" if private else "residential",
-                    3 if private else row["width_m"],
-                    1 if private else 2,
-                    private,
-                ),
+                RoadAttributes(highway, width, lanes, private),
                 policy,
                 obs,
                 tuple(history),

@@ -11,9 +11,12 @@ import hashlib
 import json
 import math
 import re
+import threading
 import time
 from collections import Counter
+from concurrent.futures import Future
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -99,10 +102,14 @@ class GeoClient:
     profile: str = "driving"
     user_agent: str = DEFAULT_USER_AGENT
     timeout_s: float = 20.0
+    retries: int = 0
+    retry_backoff_s: float = 2.0
     min_interval_s: float = 1.0
     cache_dir: Path | None = None
     cache_max_age_s: float | None = 30 * 86400
     ambiguity_m: float = 1000.0
+    allowed_hosts: frozenset | None = None
+    host_min_interval_s: dict = field(default_factory=dict)
     session: requests.Session = field(default_factory=requests.Session)
     clock: object = time.monotonic
     sleep: object = time.sleep
@@ -117,6 +124,9 @@ class GeoClient:
         ):
             raise ValueError("Public OSM services allow at most one request per second")
         self._last = {}
+        self._guard = threading.Lock()
+        self._host_locks = {}
+        self._inflight = {}
 
     def _cache_path(self, url, params):
         if self.cache_dir is None:
@@ -124,33 +134,59 @@ class GeoClient:
         key = json.dumps([url, sorted(params.items())], separators=(",", ":"))
         return Path(self.cache_dir) / f"{hashlib.sha256(key.encode()).hexdigest()[:32]}.json"
 
-    def get_json(self, url, params=None):
+    def fetched_at(self, url, params=None):
+        """When the cached response for this request was written (UTC ISO), if cached."""
+        path = self._cache_path(url, dict(params or {}))
+        if path is None or not path.exists():
+            return None
+        stamp = datetime.fromtimestamp(path.stat().st_mtime, UTC)
+        return stamp.isoformat(timespec="seconds")
+
+    def check_host(self, url):
+        host = urlsplit(url).hostname or ""
+        if self.allowed_hosts is not None and host not in self.allowed_hosts:
+            raise GeoServiceError(f"Requests to {host or url!r} are not allowed")
+        return host
+
+    def get_json(self, url, params=None, max_age_s=...):
+        """Cached GET. Concurrent calls for the same request share one network round trip."""
         params = dict(params or {})
+        self.check_host(url)
+        key = json.dumps([url, sorted(params.items())], separators=(",", ":"), default=str)
+        with self._guard:
+            pending = self._inflight.get(key)
+            if pending is None:
+                self._inflight[key] = mine = Future()
+        if pending is not None:
+            self.stats["deduplicated"] += 1
+            return pending.result()
+        try:
+            body = self._get_json(url, params, max_age_s)
+        except BaseException as error:
+            mine.set_exception(error)
+            raise
+        else:
+            mine.set_result(body)
+            return body
+        finally:
+            with self._guard:
+                self._inflight.pop(key, None)
+
+    def _get_json(self, url, params, max_age_s=...):
         path = self._cache_path(url, params)
+        limit = self.cache_max_age_s if max_age_s is ... else max_age_s
         if path is not None and path.exists():
             age = time.time() - path.stat().st_mtime
-            if self.cache_max_age_s is None or age <= self.cache_max_age_s:
+            if limit is None or age <= limit:
                 self.stats["cache_hits"] += 1
                 self.log.append(("cache", url))
                 return json.loads(path.read_text())["body"]
 
         host = urlsplit(url).netloc
-        wait = self._last.get(host, -math.inf) + self.min_interval_s - self.clock()
-        if wait > 0:
-            self.sleep(wait)
-        self.stats["requests"] += 1
-        self.log.append(("network", url))
-        try:
-            response = self.session.get(
-                url,
-                params=params,
-                timeout=self.timeout_s,
-                headers={"User-Agent": self.user_agent, "Accept": "application/json"},
-            )
-        except requests.RequestException as error:
-            raise GeoServiceError(f"Request to {host} failed: {error}") from error
-        finally:
-            self._last[host] = self.clock()
+        with self._guard:
+            host_lock = self._host_locks.setdefault(host, threading.Lock())
+        with host_lock:
+            response = self._send(url, params, host)
         try:
             body = response.json()
         except ValueError:
@@ -164,6 +200,35 @@ class GeoClient:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps({"url": url, "params": params, "body": body}))
         return body
+
+    def _send(self, url, params, host):
+        response = None
+        for attempt in range(self.retries + 1):
+            interval = self.host_min_interval_s.get(host, self.min_interval_s)
+            wait = self._last.get(host, -math.inf) + interval - self.clock()
+            if wait > 0:
+                self.sleep(wait)
+            self.stats["requests"] += 1
+            self.log.append(("network", url))
+            try:
+                response = self.session.get(
+                    url,
+                    params=params,
+                    timeout=self.timeout_s,
+                    headers={"User-Agent": self.user_agent, "Accept": "application/json"},
+                )
+            except requests.RequestException as error:
+                if attempt == self.retries:
+                    raise GeoServiceError(f"Request to {host} failed: {error}") from error
+                response = None
+            finally:
+                self._last[host] = self.clock()
+            if response is not None and response.status_code not in (429, 500, 502, 503, 504):
+                break
+            if attempt < self.retries:
+                self.stats["retries"] += 1
+                self.sleep(self.retry_backoff_s * 2**attempt)
+        return response
 
     def geocode(self, query, limit=5, countrycodes=None):
         params = {"q": query, "format": "jsonv2", "limit": limit}
@@ -208,7 +273,7 @@ class GeoClient:
             raise AmbiguousLocationError(text, places)
         return places[0]
 
-    def route(self, origin, destination, alternatives=True):
+    def route_request(self, origin, destination, alternatives=True):
         coords = f"{origin.osrm()};{destination.osrm()}"
         url = f"{self.osrm_url.rstrip('/')}/route/v1/{self.profile}/{coords}"
         params = {
@@ -217,7 +282,10 @@ class GeoClient:
             "alternatives": str(bool(alternatives)).lower(),
             "steps": "false",
         }
-        body = self.get_json(url, params)
+        return url, params
+
+    def route(self, origin, destination, alternatives=True):
+        body = self.get_json(*self.route_request(origin, destination, alternatives))
         code = body.get("code") if isinstance(body, dict) else None
         if code in ("NoRoute", "NoSegment"):
             raise RouteNotFoundError(f"OSRM {code}: {body.get('message', 'no route')}")

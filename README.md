@@ -44,7 +44,7 @@ The planned evaluation will compare a weather-only baseline with a model that al
 
 ## Real routes
 
-`slopeaware.maps` geocodes with Nominatim, routes with OSRM and draws the result with Folium. Routes keep OSRM's full geometry and snapped endpoints alongside an independent WGS84 geodesic length, and can be resampled (5 m by default) or converted to a local `RoadGeometry`. No elevation or road attributes are added.
+`slopeaware.maps` geocodes with Nominatim, routes with OSRM and draws the result with Folium. Routes keep OSRM's full geometry and snapped endpoints alongside an independent WGS84 geodesic length, and can be resampled (5 m by default) or converted to a local `RoadGeometry`.
 
 ```sh
 python scripts/demo_real_route.py
@@ -53,9 +53,313 @@ python scripts/demo_real_route.py --origin "lat,lon or address" --destination "l
 
 The defaults use the public servers, whose usage policies allow at most one request per second with an identifying User-Agent, require local caching and forbid bulk or autocomplete use: [Nominatim](https://operations.osmfoundation.org/policies/nominatim/), [OSRM (FOSSGIS)](https://routing.openstreetmap.de/about.html). The client enforces the rate limit and caches responses in `data/raw/api_cache`; use `--nominatim-url` and `--osrm-url` for your own instances. The map basemap is OpenFreeMap's vector Positron style with the standard OpenStreetMap layer as a toggle. Map and route data © OpenStreetMap contributors, ODbL.
 
+## Real terrain
+
+`slopeaware.elevation` samples USGS 3DEP elevation along a resampled route. It finds tiles through the 3DEP catalog, prefers 1 m lidar over the 1/3 arc-second seamless DEM, and within a product the newest survey. It reads only small windows of the Cloud-Optimized GeoTIFFs around each chunk of the route rather than requesting single points. Windows are cached as GeoTIFFs with their source, CRS, resolution and retrieval time in `data/raw/dem_cache`, so `--offline` reruns need no network.
+
+```sh
+python scripts/real_terrain.py            # after scripts/demo_real_route.py
+python scripts/real_terrain.py --offline
+```
+
+Processing keeps the raw bilinear values and builds the road profile in steps:
+
+1. Bridge gaps of up to 25 m; longer gaps are an error.
+2. Replace isolated spikes more than 1 m off a 25 m rolling median.
+3. Interpolate across bridges between the abutments. Bridges come from OpenStreetMap ways and from DEM dips bounded by sample-to-sample grades above 25%.
+4. Smooth with a Gaussian-weighted local linear fit (σ 5 m), which keeps constant grades exact.
+
+Grade is measured over a centred 30 m window. On the Stowe route the 10–50 m windows give 11.3–11.8% for the steepest climb and 10.6–11.4% for the steepest descent; 100 m flattens them to 10.9% and 9.5%. 30 m spans several DEM pixels and a few metres of centreline error without hiding short pitches. Shorter windows overstate grade wherever the OpenStreetMap centreline drifts across a crowned or banked road.
+
+Reliable curve radii come from the heading change over 20 m and 40 m windows and are kept only where the two agree within 25% for at least 10 m. Isolated polyline vertices fail that test.
+
+The DEM is bare earth, not the road deck. Bridges, tunnels, retaining walls and deep cuts can all differ from the surface you drive on. Outputs are written to `data/processed/stowe_terrain.{csv,geojson}`, `data/processed/stowe_terrain_summary.json`, `outputs/stowe_elevation_diagnostics*.png` and the frontend fixture.
+
+## Real road attributes
+
+`slopeaware.roads` matches OpenStreetMap ways (one Overpass request for the route's bounding box) and VTrans road centerlines to the route. Matching is a Viterbi pass over every 5 m sample: candidates within 15 m are scored by offset and heading difference, switching ways costs more unless they share a node, and an explicit unmatched state absorbs gaps. Parallel roads, side streets at intersections, footways and ski pistes therefore do not capture the route. Route geometry and distance are left unchanged; attributes are assigned to intervals that keep the OSM way ID, original tags, matching confidence, source and retrieval time.
+
+```sh
+python scripts/real_road_attributes.py            # after scripts/real_terrain.py
+python scripts/real_road_attributes.py --offline
+```
+
+Material comes only from explicit OSM `surface` tags. A bare `surface=paved` stays material unknown, and nothing is inferred from road class. Public access and two-way traffic are inferred from the highway class and are marked `inferred`, separate from tagged values.
+
+Winter maintenance keeps policy, snow priority, plowing events, treatment events, current surface condition and seasonal closures apart. VTrans jurisdiction places 88.8% of the distance on state highway under the [VTrans Snow and Ice Control Plan](https://vtrans.vermont.gov/operations/winter-maintenance) (version 9/25/2025, approved 10/30/2025). Corridor priorities exist only as the 1:1,000,000 map on page 10 of that plan; read by hand, VT 108 from Stowe village to the Smugglers' Notch winter closure is Priority 3 (medium traffic), so the state section carries priority 3 with medium confidence and the document, page and hash in its provenance. The village streets are Town Class 1 roads with no published priority, and stay unknown. A priority is intended level of service, not evidence that the road was plowed or salted. The [Plow Finder](https://plowtrucks.vtrans.vermont.gov) shows live positions without history and no Town of Stowe dataset was found, so plowing, treatment and surface condition stay unknown.
+
+Results for the 12.34 km route: OSM matched 99.8% of samples with high confidence (median offset under 1 mm, since OSRM runs on the same ways) and VTrans 98.2% (median 0.5 m). The only unmatched stretches are a 5 m junction of two parking aisles and the service roads at both ends for VTrans. All tagged surface is asphalt (99.6%); the final parking aisle is untagged. Speed limits are tagged on 96% (OSM 25–40 mph; VTrans lists 50 mph on 11 km of VT 108). VT 108 above km 8.27 carries `hgv=no` and a 40 ft length limit. The resort access road (km 11.87–12.34) is a private service road with no speed, access or winter policy record, and contains an 8.4% pitch. Outputs are `data/processed/stowe_road_attributes.{csv,geojson}`, `data/processed/stowe_road_attributes_summary.json` and the frontend fixture.
+
+## Real weather
+
+`slopeaware.weather.sources` parses four free providers into one hourly table with SI units, a `kind` per row (`station_observation`, `model_history`, `gridded_forecast`, `reanalysis` or `missing`) and source metadata. Snowfall (cm), snow depth (cm) and liquid water (mm) are separate columns. Missing values stay missing: they are never zero-filled, and accumulation windows are reported only when every hour is present. `slopeaware.weather.timeline` builds the analysis window (72 h of history by default, up to 7 days, and up to 72 h of forecast), drops any row after the analysis time before computing indicators, and converts departures from Stowe local time to UTC across DST.
+
+| Provider | Used for | Kind |
+|---|---|---|
+| [NWS API](https://www.weather.gov/documentation/services-web-api) gridpoints (NDFD, 2.5 km) | Forecast temperature, wind, sky, precipitation type, 6 h snow/rain/ice totals | gridded forecast |
+| NWS station KMVL (Morrisville-Stowe airport) | Hourly temperature, dew point, wind, visibility, precipitation | station observation |
+| [Open-Meteo](https://open-meteo.com) GFS/HRRR seamless | Hourly history and forecast at each route sample | model history / forecast |
+| Open-Meteo ERA5 archive | Historical events | reanalysis |
+| [NOAA NCEI](https://www.ncei.noaa.gov/access) GHCN-Daily and ISD | CoCoRaHS snowfall, snow depth and water; ASOS hourly | station observation |
+
+Route points are the village, the 8.33–8.80 km climb, the 11.13–11.21 km descent and the base parking, plus samples every 1.25 km and every 50 m of elevation change. Points in the same grid cell share one request (17 samples, 7 NWS cells, 5 Open-Meteo cells). Each location keeps the USGS road elevation and the provider's grid elevation. Open-Meteo is called with `elevation=nan`, so no lapse-rate correction is applied; the cells sit up to 256 m above the road near the base lodge.
+
+```sh
+python scripts/real_weather.py            # online, about 45 s, 34 requests (cached for 1 h)
+python scripts/real_weather.py --offline  # replays the cache, about 2 s
+```
+
+Indicators per location are snowfall, rain and precipitation over 1, 6, 12, 24, 48 and 72 h, hours since the last snowfall, freezing and thawing degree-hours, freeze-thaw cycles, rain followed by freezing, minimum and maximum temperature, and the completeness of every variable. They describe the weather, not the road surface.
+
+Snapshot of 25 December 2026, 15:09 EST: the model history at the village shows 2.7 cm of snow and 34.5 mm of rain in 72 h, two freeze-thaw cycles and rain followed by freezing; KMVL observed −6.0 to 13.0 °C with 97% of hours present. Two past events check the reanalysis against stations. In the 15–17 February 2025 snowstorm the Stowe CoCoRaHS observer measured 13.0 and 21.6 cm (10.2 and 22.9 mm water) where ERA5 gives 4.0 and 16.5 cm, and the KMVL gauge recorded no precipitation at all. In the 11–13 December 2024 rain and flash freeze, ERA5 matches daily rain (34.1 vs 30.0 mm CoCoRaHS, 34.4 vs 33.5 mm ASOS) and the freeze that followed, but adds 5.7 cm of snow where 0.3 cm was observed. Outputs are `data/processed/stowe_weather_*.csv`, `stowe_weather_summary.json`, plots in `outputs/` and the frontend fixture.
+
+## Real surface reconstruction
+
+`scripts/real_surface.py` runs the existing single-layer surface model (`docs/surface_model.md`) on the Phase 9E weather, with the v1.0 training settings: no compaction, 10 min steps and a dry road at the start of the history. No coefficient was added or changed. `slopeaware.surface.reconstruction` converts each weather row into model forcing after a precipitation audit: Open-Meteo and ERA5 report total precipitation equal to rain plus snowfall/0.7 (residual 0 mm), so snow water is taken from snowfall at 0.7 cm per mm and rain is the rest. NWS liquid totals already include snow and ice, so NWS snow water is capped at the liquid total (98 of 1,224 hours) and ice accumulation is never added again. Gaps longer than 3 h of temperature, or any missing precipitation, make every later state unknown; hours with less than 24 h of history are marked `insufficient_history`.
+
+Spatially the route is split into 10 units, one per Open-Meteo cell and NWS cell pair. Material, bridges, jurisdiction and geometry change nothing in the model, so they are reported but not applied; the grid elevation mismatch is tested only as a sensitivity. Maintenance is an assumption chosen per jurisdiction (state highway, town, private, unknown): none, plowed 1, 3, 6 or 12 h before, plowed and salted, unknown, which reports the range across these scenarios without weighting them, or custom events read from `data/maintenance/stowe_custom_events.csv` (each row marked `record` or `assumed`; the shipped rows are assumed, since no plow log exists for this route). The custom run is not part of the unknown range. VTrans priority 3 is shown as policy and never turned into plowing events. Salt adds mass but has no effect on freezing in this model, so salted equals plowed.
+
+Results (no maintenance, Open-Meteo):
+
+| Time | Village | Climb 8.33–8.80 km | Descent 11.13–11.21 km | Resort road |
+|---|---|---|---|---|
+| 25 Dec 2026, 15:00 EST | wet | wet | 3.6 cm snow, 2.41 mm ice | 3.6 cm, 2.41 mm |
+| 26 Dec 2026, 07:00 EST | 0.57 mm ice | 0.4 cm, 0.69 mm | 4.0 cm, 3.66 mm | 4.0 cm, 3.66 mm |
+| 17 Feb 2025 (ERA5) | 29.7 cm, 0.33 mm | | | |
+| 12 Dec 2024 flash freeze (ERA5) | 1.1 cm, 2.50 mm | | | |
+
+The descent and resort road share an Open-Meteo cell at 694 m, about 240 m above the road. Plowing 1 h before cuts the snapshot snow to 0.6–0.8 cm and the February snow to 6.0 cm but leaves ice unchanged. Sensitivity at the snapshot: history length (24–168 h) and initial snow or ice barely matter because warm rain washed them out; temperature ±1.36 °C (KMVL vs grid RMSE) gives 1.3–5.4 cm on the resort road and snowfall ×0.41–×1.62 (CoCoRaHS vs ERA5) gives 0–8.3 cm. For February, a 168 h history gives 33.6 cm and 4.69 mm ice and CoCoRaHS-scaled snowfall 49.2 cm, so earlier snow matters and 72 h is not enough. For December 2024, ice is 2.50 mm with 48–168 h of history but only 0.44 mm with 24 h, and KMVL temperature gives 0.69 mm. Ground snow depth is never used as road snow.
+
+The readiness report compares the snapshot route against the v1.0 config D training features (train split only, no labels, no inference): of 84 used inputs, 64 are within range, 3 in the tails, 9 out of distribution (route length 12.3 km vs ≤ 2 km, curvature and turn radius from polyline corners, turn counts, continuous snow/ice distance) and 2 missing (road width, hours since plowing); 6 are user inputs.
+
+```sh
+python scripts/real_weather.py            # Phase 9E snapshot
+python scripts/real_surface.py            # about 37 s; 3 cached requests (Open-Meteo 8-day history, two ERA5 events)
+python scripts/real_surface.py --offline  # deterministic replay
+```
+
+Outputs are `data/processed/stowe_surface_{hourly,sensitivity}.csv`, `stowe_surface_segments.geojson`, `stowe_surface_summary.json`, `stowe_model_readiness.csv`, plots `outputs/stowe_surface_*.png` and `frontend/src/data/stowe_surface.json`.
+
+## Backend and live analysis
+
+`slopeaware.api` is a FastAPI backend that runs the Phase 9 pipeline for any US route instead of the
+saved Stowe study. The reusable steps live in `slopeaware.pipeline`: an Overpass query along the
+route corridor, USGS 3DEP elevation (windows read in parallel, tiles cached), curvature, OSM road
+attributes, VTrans attributes only where the route is inside Vermont, Open-Meteo and NWS weather,
+and the surface model run in a process pool. Terrain is required; any other stage may fail, and the
+job then finishes as `partial` with the error recorded and that data marked unavailable.
+
+```sh
+pip install -e '.[api,dev]'
+uvicorn slopeaware.api.app:create_app --factory --port 8000   # OpenAPI docs at /docs
+cd frontend && npm run dev                                      # Live mode at http://localhost:5173
+```
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health` | Status, limits and the configured providers |
+| `GET /api/geocode?q=` | US candidates for an address, searched on submit only |
+| `POST /api/routes` | OSRM routes (with alternatives) between two points; each has an id, its time zone and whether it can be analysed |
+| `POST /api/analysis` | Starts a job for a route id, departure and optional custom maintenance events (202) |
+| `GET /api/analysis/{id}/status` | Status, current stage and progress |
+| `GET /api/analysis/{id}` | Status plus the result |
+| `DELETE /api/analysis/{id}` | Cancels a queued or running job |
+| `POST /api/analysis/{id}/estimate` | Frozen v1.0 model for up to 24 vehicles on a finished analysis: applicability status, maintenance range, diagnostic window bounds and the measured simulator disagreement (`simulator_check`) |
+
+Errors are `{"error": {"code", "message", "details"}}`. Settings are environment variables:
+`SLOPEAWARE_MAX_ROUTE_KM` (50), `SLOPEAWARE_JOB_TIMEOUT_S` (600), `SLOPEAWARE_REQUEST_TIMEOUT_S`
+(30), `SLOPEAWARE_MAX_JOBS` (2), `SLOPEAWARE_WORKERS` (4), `SLOPEAWARE_WEATHER_MAX_AGE_S` (3600),
+`SLOPEAWARE_GEOCODER` (`nominatim` or `census`), `SLOPEAWARE_NOMINATIM_URL`, `SLOPEAWARE_OSRM_URL`,
+`SLOPEAWARE_CORS_ORIGINS`, `SLOPEAWARE_CACHE_DIR`, `SLOPEAWARE_DEM_CACHE` and `SLOPEAWARE_DATA_DIR`.
+Routes and finished analyses are stored as JSON under `data/api/`.
+
+Provider use follows their policies: one request per second to Nominatim with a descriptive
+User-Agent and no autocomplete, spaced requests per host, responses cached on disk (OSM and NWS
+points for 30 days, weather for an hour), identical requests in flight deduplicated, and outbound
+requests limited to the configured provider hosts. The public OSRM and Nominatim servers are meant
+for light use; point the URLs at your own instances for anything more. Input coordinates must lie in
+the United States, bodies are limited to 64 KB, requests are rate limited per client, CORS allows
+only the configured origins, and access logs drop query strings so searched addresses are not
+logged. Routes longer than 50 km are returned but not analysed, with the reason: DEM sampling every
+5 m and the weather grid grow with length, and the surface model was built for short mountain
+roads.
+
+### Route experiments
+
+`scripts/api_experiments.py` runs the backend in-process on real routes, each pass in its own
+process, first with empty caches and then again with the caches it filled (M1 Pro, 16 GB, home
+network, departure 25 Dec 2026 22:00 UTC; results in `data/processed/api_experiments.json`).
+Memory is the peak resident size of the API process; the four surface-model worker processes are
+not included.
+
+| Route | km | Cold s | Warm s | Peak MB | Requests (cold) | Result |
+|---|---|---|---|---|---|---|
+| Stowe village to Mansfield base, VT | 12.1 | 35.8 | 5.7 | 260 | 36 | complete; VTrans applied, 99.8% material known |
+| Waitsfield to Appalachian Gap, VT 17 | 11.8 | 41.2 | 5.7 | 249 | 42 | complete; VTrans applied |
+| Boston Common to Harvard Square, MA | 6.9 | 32.6 | 4.2 | 226 | 23 | complete; no maintenance data outside Vermont, 98% OSM high-confidence match |
+| Lincoln to Kancamagus Pass, NH 112 | 19.4 | 46.9 | 7.7 | 272 | 48 | complete after a fix: 24 of 83 DEM windows pointed at 3DEP tiles that return HTTP 404 and were filled from coarser 3DEP data |
+| Lincoln to Warren over Lincoln Gap, VT | 14.9 | 42.9 | 5.8 | 268 | 51 | complete; 26% compacted gravel, 22% under an OSM seasonal closure (Oct 15–May 15) that OSRM ignores |
+| Boston to Worcester, MA | 69.6 | 1.5 | 0.1 | 131 | 2 | refused with the 50 km explanation |
+
+A cold run spends most of its time downloading DEM windows (6–14 s) and weather (11–28 s, mostly
+NWS grid and station requests spaced per host); warm runs make no network requests, and the 3–5 s
+left is the surface model. The first Kancamagus run failed outright on the missing tiles, and it
+also showed VTrans marked as applied because Vermont's bounding box reaches into New Hampshire; both
+were fixed and the route rerun. Replaying Stowe, App Gap and Kancamagus from the same caches gave
+identical terrain, road, weather and surface results, and rerunning the offline Stowe scripts
+reproduced every frontend fixture and CSV byte for byte (the JSON summaries differ only in
+generation time, runtime and a 4e-12 m change in one match-offset statistic).
+
+## Frozen model on real routes
+
+Live analyses now carry research model v1.0 as released: checksums and schema are verified at
+load, the fitted preprocessing is reused, and nothing was retrained. Training roads were 0.2–2 km,
+so a route is cut into equal windows of at most 1.95 km. Each window goes through the training
+feature extractor. The app headlines the largest window value, marked diagnostic: it is not a
+route probability or a validated interval (see below). Every window is evaluated
+under five maintenance scenarios, and the app shows their unweighted range, separate from the
+model's test error. Each estimate is labelled supported, limited confidence, insufficient data or
+outside the training domain. The last two show no number and say why. `POST
+/api/analysis/{id}/estimate` compares up to 24 vehicles in one batch without repeating the
+analysis. The input mapping, status rules and full results are in
+[docs/model_applicability.md](docs/model_applicability.md).
+
+![Frozen model estimate for Waitsfield to Appalachian Gap, with its maintenance range](frontend/screenshots/desktop-model-estimate.jpg)
+
+Against the simulator on the five routes above (`scripts/model_validation.py`; 7 vehicle
+configurations, 5 scenarios, 2,000 trials per run, identical inputs):
+
+| | Result |
+|---|---|
+| Coverage | 700 of 1,260 window runs in domain; App Gap and Kancamagus limited, Stowe, Boston and Lincoln Gap outside (junction radii under 15 m, 26 m-wide arterials, grades over 20%, compacted gravel) |
+| Window agreement in domain | MAE 0.081, RMSE 0.144, bias −0.035, p95 0.34; 75 runs off by 0.25 or more, on icy windows of App Gap and Kancamagus |
+| Vehicle ordering | 96.5% of window pairs, 92.5% of route lower bounds |
+| Route bounds | Simulated route always within its simulated window bounds; within the model's bounds 46% of the time |
+| Latency | 0.28 s cold; 0.11 s for one vehicle and 0.26 s for 16 warm |
+| Memory | 431 MB API process, 1,605 MB with four workers |
+
+These numbers measure agreement with the simulator, not with real driving. On real windows the
+error is about three times the synthetic test MAE (0.024).
+
+### Why the model generalises poorly (Phase 10C.1)
+
+`scripts/model_diagnostics.py` audits the training distribution against the real windows, checks
+feature parity, isolates the large errors with controlled experiments, and benchmarks direct
+simulation. The findings are in [docs/model_diagnostics_10c1.md](docs/model_diagnostics_10c1.md):
+
+- **No new implementation error.** The two errors found in 10B are fixed.
+- **Distribution shift.** Thin ice near 0 °C on 4–8% climbs, often partial and on long stop-free
+  windows, is rare in training. Ice with the surface at −1 °C or warmer covers 8.5% of training
+  roads but 42% of real windows.
+- **Missing worst-stretch information.** The simulator lets one short icy climb decide a road; the
+  model averages over the window. With 5% of a road iced, the model gives 0.07 and the simulator
+  1.00.
+- **Route bounds.** The bounds miss because of window error, not the aggregation rule. The
+  simulated route equals its largest simulated window (mean difference 0.004), but the largest
+  model window overestimates it by 0.066. Live mode therefore shows the bounds only as a
+  collapsed diagnostic and states the measured disagreement.
+- **Direct simulation.** It is reproducible and takes 2 s per route and vehicle at 2,000 trials,
+  but it resolves only 2 of the 5 routes because of unknown or unsupported surface material.
+
+The proposed second dataset is in [docs/dataset_v2_design.md](docs/dataset_v2_design.md).
+
+### Dataset V2 pilot (Phase 10C.2)
+
+A 10,000-configuration pilot tests the 10C.1 remedies; the full report is
+[docs/v2_pilot_10c2.md](docs/v2_pilot_10c2.md). It has two halves:
+- 5,000 configurations on targeted synthetic roads;
+- 5,000 on 853 real New England road windows, built from Geofabrik OSM extracts and USGS 3DEP,
+  split by region and corridor, away from every development route.
+
+It also adds 33 local surface features, such as the grade where the road is actually icy and the
+length of icy climbs. Results:
+
+- **Development routes.** Combined V1+V2 data with local features (model D) lowers MAE from
+  0.0805 to 0.066 (five-seed mean) and large errors from 75 to 62.
+  - Route bounds contain the simulated route in 84% of runs instead of 46%.
+  - With 5% of a road iced, D gives 0.42 where the frozen model gives 0.07; the simulator gives
+    1.00.
+- **Independent validation roads.** The local features add nothing measurable there; only 12
+  regions are available.
+  - V2 data extends coverage on real roads from 52% to 96%.
+- **Multi-scale features.** The 25/50/100/250 m window features are redundant.
+- **Sampling yield.** Targeted surface sampling reached its aim only about a third of the time.
+- **Unresolved.** 23% of configurations remain unresolved because unpaved materials lack friction
+  parameters.
+- **Cost.** Generation ran at 15.9 configurations per second on 6 workers, with a 1.4 GB peak.
+  100,000 configurations would take about 2 h of labelling plus about 3.5 h of window building.
+
+The frozen release is unchanged. The experimental models are saved separately and are not used by
+the app.
+
+### Refinement before scaling (Phase 10C.2.1)
+
+The generator now screens each targeted configuration against its reconstructed surface before
+any Monte Carlo trial. The full report is [docs/v2_refined_10c21.md](docs/v2_refined_10c21.md).
+
+- **Rejection sampling.** It raised the targeted-condition yield from 21–48% to 79–95%. Weather
+  and patches are redrawn at most six times; physical states and targets are never touched.
+- **Validation geography.** Validation now covers 46 sub-regions instead of 12.
+- **Cohorts.** Validation is split into a representative cohort (ordinary weather) and a
+  targeted stress cohort.
+- **Streaming output.** The final dataset is streamed to disk, halving parent memory.
+
+A refined 10,000-configuration pilot, compared with the original on identical cohorts, shows:
+- **Speed interactions.** The clearest gain comes from kinematic speed × curvature × grade
+  features on icy sections. They lower MAE on every cohort: development routes 0.063 → 0.054,
+  representative real roads 0.037 → 0.026. With them, the 5% ice controlled case reaches 0.79,
+  against the simulator's 1.00 and the frozen model's 0.07.
+- **Refined data alone.** It helps on stress cohorts and cuts large errors, but over all rows it
+  is worse on ordinary weather. The next run should keep representative weather in training.
+
+### Unpaved road friction evidence (Phase 10C.2.2)
+
+Published unpaved friction measurements were reviewed and added as a separately versioned,
+experimental registry. The full report and evidence table are in
+[docs/unpaved_friction_10c22.md](docs/unpaved_friction_10c22.md).
+
+- **Production is unchanged.** The app, the API, the frozen models and dataset generation still
+  use the V1 registry by default.
+- **Evidence tiers.** Each value is labelled measured, derived or extrapolated:
+  - The only extrapolation-free row is dry compacted gravel braking for summer tyres (SATC 2019).
+  - No traction or lateral measurement on an unpaved surface was found.
+  - The 72-row `unpaved-v2` registry is therefore an explicit extrapolation policy: 1 derived
+    row and 71 extrapolated rows.
+- **Eligibility on the refined pilot**, matched seeds, V1 reproduced exactly:
+  - The evidence-only policy recovers 0 of the 2,372 unresolved configurations.
+  - The extrapolation policy recovers 256 (10.8%), lowering the unresolved share from 23.7% to
+    21.2%.
+  - Lincoln Gap resolution rises from 35.7% to 39.3% under extrapolation.
+- **Mixed surfaces.** V1 rates on mixed-contact routes were conditional on drawing supported
+  contacts. Supplying the missing ice and snow contacts raises them by about 0.3.
+
+### Live routes outside the domain, and road width (before Phase 10C.3)
+
+Two live routes were rejected by the frozen model and investigated offline. The full report is
+[docs/route_domain_width.md](docs/route_domain_width.md).
+
+- **Stowe.** The 24.8% grade and 6.7 m radius are real: a private driveway on 1 m lidar,
+  entered through a tight junction turn.
+  - Their exact values depend on the 5 m grade interval and the 10 m smoothing.
+  - The steady-speed simulator would take that turn at more than 1 g.
+- **Boston.** Every road width on the route is a MassGIS right-of-way width imported into OSM
+  `width`, not the kerb-to-kerb carriageway width OSM defines.
+  - No simulator limit reads width.
+  - Its permutation importance is rank 41 of 84 (MAE +0.0002).
+  - A refit without width is as accurate as one with it.
+- **Applicability.** Width and observation coverage now warn instead of blocking, and
+  right-of-way widths are treated as unknown. Physical inputs still block.
+  - Routes with a blocked window now return partial diagnostics for the usable windows, with
+    each unsupported section and its reasons.
+  - Boston keeps 67% of its length; a 10.4 m turn still blocks the middle window.
+- **V2.** The refined pilot has no row with a steep grade, a tight radius and a speed a driver
+  could hold through that turn. 61% of its tight-turn rows run faster than 0.3 g allows.
+  - The report proposes a 20 m grade base, junction radii down to 5 m, curve-feasible speeds and
+    explicit urban, suburban, rural, mountain and private strata.
+
 ## Limitations
 
-Forecasts alone cannot establish whether a road is icy, plowed, or passable. Terrain data can also misrepresent the driving surface on bridges and in tunnels. Any future estimates should be used for trip planning alongside current road reports and local advisories.
+In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.
 
 ## Development Setup
 
@@ -64,8 +368,8 @@ From the repository root with Python 3.12 installed, run the following commands 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --dry-run -e '.[dev]'
-python -m pip install -e '.[dev]'
+python -m pip install --dry-run -e '.[api,dev]'
+python -m pip install -e '.[api,dev]'
 python -m pip check
 python -m pytest
 ruff check .

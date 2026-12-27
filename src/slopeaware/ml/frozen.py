@@ -1,0 +1,380 @@
+"""The frozen v1.0 release applied to real routes: applicability checks and route bounds.
+
+The model estimates the share of 2,000 simulator trials with any exceeded traction, braking,
+cornering, hill-start or clearance limit on one training-sized road. It is not an accident
+probability, an accessibility guarantee or a safety recommendation.
+"""
+
+import json
+import time
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from ..dataset.features import SPATIAL, pilot_inputs
+from ..dataset.schema import CATEGORIES
+from .dataset import COLUMNS
+from .final import load_release
+
+ROOT = Path(__file__).resolve().parents[3]
+RELEASE = ROOT / "artifacts/releases/v1.0"
+DATASET = ROOT / "data/datasets/large_v1"
+STATUSES = ("supported", "limited", "insufficient", "outside")
+BLOCKING = ("insufficient", "outside")
+USER = (*CATEGORIES, "speed_kmh")
+SPEED_KMH = (5.0, 40.0)
+# Shares of a window above which data gaps or untrained materials stop the estimate.
+MAX_UNKNOWN_MATERIAL = 0.2
+MAX_UNTRAINED_MATERIAL = 0.05
+SMOOTHING_SPREAD = 0.05
+DEEP_SNOW_CM = 20.0
+# Out-of-range inputs that the simulator never reads and that move predictions little are
+# warnings; every other input is a physical driver or derived from one and stops the window.
+# Evidence: docs/route_domain_width.md (permutation importance, refits, simulator invariance).
+CONTEXTUAL = {
+    "avg_road_width_m": "no simulator limit uses road width, and the model's response is flat "
+    "above 8 m",
+    "maintenance_observation_coverage_ratio": "it records data availability, not road physics",
+}
+# Phase 10B check against the simulator on five real routes (scripts/model_validation.py).
+# Until route-level bounds are validated they are diagnostics, not intervals.
+SIMULATOR_CHECK = {
+    "route_bounds_validated": False,
+    "route_bounds_coverage": 0.46,
+    "route_runs": 50,
+    "window_mae": 0.081,
+    "window_max_abs_error": 0.598,
+    "ordering_agreement": 0.965,
+}
+LIMITATIONS = (
+    "The value is the share of simulated trials in which a modelled vehicle exceeds a "
+    "traction, braking, cornering, hill-start or clearance limit. It is not an accident "
+    "probability, a guarantee that the road is passable, or advice to drive.",
+    "The simulator's friction, snow and vehicle parameters come from literature ranges and "
+    "have not been calibrated against real driving.",
+    "The vehicle travels at one steady speed; slowing for curves, junctions and traffic is "
+    "not modelled.",
+    "Road surface states are reconstructed from weather; no road observations are used.",
+    "Route bounds combine window values and are not validated: against the simulator on five "
+    "real routes they contained the simulated route value in 46% of cases.",
+)
+
+
+class ModelUnavailable(RuntimeError):
+    pass
+
+
+@lru_cache(maxsize=1)
+def release():
+    """Load once; refuses changed files and a schema that differs from the feature code."""
+    start = time.perf_counter()
+    try:
+        predictor = load_release(RELEASE)
+    except FileNotFoundError as e:
+        raise ModelUnavailable(f"Model release not found: {e.filename}") from e
+    schema = json.loads((RELEASE / "feature_schema.json").read_text())
+    pre = predictor.pipeline.named_steps["preprocess"]
+    fitted = [c for name, _, cols in pre.transformers_ if name != "remainder" for c in cols]
+    if schema["inputs"] != [*COLUMNS, *SPATIAL] or sorted(schema["used"]) != sorted(fitted):
+        raise ModelUnavailable("Feature schema differs from the release")
+    summary = json.loads((RELEASE / "evaluation_summary.json").read_text())
+    manifest = json.loads((RELEASE / "manifest.json").read_text())
+    sums = dict(
+        reversed(line.split("  "))
+        for line in (RELEASE / "checksums.sha256").read_text().splitlines()
+    )
+    info = {
+        "name": manifest["model"],
+        "version": manifest["version"],
+        "sha256": sums["model.joblib"],
+        "checksums_verified": True,
+        "target": "Share of 2,000 simulator trials with any exceeded vehicle limit",
+        "test_mae": round(summary["test"]["mae"]["estimate"], 4),
+        "test_p95_abs_error": round(summary["test"]["p95_ae"]["estimate"], 4),
+        "used_inputs": len(schema["used"]),
+        "load_s": round(time.perf_counter() - start, 3),
+    }
+    return predictor, schema["used"], info
+
+
+@lru_cache(maxsize=1)
+def domain():
+    """Range of every used numeric input over eligible training rows (no labels are read)."""
+    split = pd.read_csv(DATASET / "splits.csv", usecols=["scenario_id", "split"])
+    meta = pd.read_csv(DATASET / "metadata.csv", usecols=["scenario_id", "quality"])
+    ids = split.merge(meta).query("split == 'train' and quality == 'eligible'").scenario_id
+    raw = pd.read_csv(DATASET / "features.csv").set_index("scenario_id").loc[ids]
+    x = pilot_inputs(raw.drop(columns=list(SPATIAL))).join(raw[list(SPATIAL)])
+    _, used, _ = release()
+    num = x[[c for c in used if c not in USER]].astype(float)
+    dom = pd.DataFrame(
+        {
+            "min": num.min(),
+            "p01": num.quantile(0.01),
+            "p99": num.quantile(0.99),
+            "max": num.max(),
+            "missing": num.isna().mean(),
+        }
+    ).assign(rows=len(num))
+    devices = x[x.traction_device != "none"]
+    dom.attrs = {
+        "combinations": set(zip(x.tire_type, x.traction_device)),
+        "device_bare_max": float((devices.estimated_dry_ratio + devices.estimated_wet_ratio).max()),
+        "device_asphalt_min": float(devices.asphalt_ratio.min()),
+    }
+    return dom
+
+
+def _fmt(v):
+    return f"{v:.4g}"
+
+
+def check(row, info, dom):
+    """(status, reasons) for one window under one scenario, before the vehicle is known."""
+    reasons = []
+
+    def add(status, message, feature=None):
+        reasons.append({"status": status, "feature": feature, "message": message})
+
+    unknown_state = row["_unknown_state_share"]
+    if unknown_state > 0:
+        add("insufficient", f"Surface state unknown on {unknown_state:.0%} of the length")
+    if info["unknown_material_share"] > MAX_UNKNOWN_MATERIAL:
+        add("insufficient", f"Surface material unknown on {info['unknown_material_share']:.0%}")
+    elif info["unknown_material_share"] > 0:
+        add("limited", f"Surface material unknown on {info['unknown_material_share']:.0%}")
+    if info["untrained_material_share"] > 0:
+        add(
+            "outside" if info["untrained_material_share"] > MAX_UNTRAINED_MATERIAL else "limited",
+            f"{', '.join(info['untrained_materials'])} on {info['untrained_material_share']:.0%}; "
+            "training roads were asphalt, gravel or dirt",
+        )
+    at = info.get("at_m", {})
+    for name, r in dom.iterrows():
+        v = row[name]
+        here = f" at km {at[name] / 1000:.1f}" if name in at else ""
+        if pd.isna(v):
+            if r.missing == 0 and name == "avg_road_width_m":
+                why = (
+                    "mapped width is right-of-way, not carriageway"
+                    if info.get("right_of_way_width_share", 0) > 0
+                    else "no mapped width"
+                )
+                add("limited", f"Road width unknown ({why}); the fitted median is used", name)
+            elif r.missing == 0:
+                add("insufficient", f"{name} is missing", name)
+        elif v < r["min"] - 1e-9 or v > r["max"] + 1e-9:
+            span = f"{name} = {_fmt(v)}{here}, training range {_fmt(r['min'])}–{_fmt(r['max'])}"
+            if name in CONTEXTUAL:
+                add(
+                    "limited",
+                    f"{span}; not used to stop the estimate because {CONTEXTUAL[name]}",
+                    name,
+                )
+            else:
+                add("outside", span, name)
+        elif v < r.p01 or v > r.p99:
+            add("limited", f"{name} = {_fmt(v)}{here}, beyond 98% of training roads", name)
+    if info["traffic_signals"]:
+        add("limited", f"{info['traffic_signals']} traffic signal(s); stops there are not modelled")
+    if row["estimated_snow_depth_cm"] >= DEEP_SNOW_CM:
+        add("limited", "Snow 20 cm or deeper, where test errors were largest")
+    if row["paved_ratio"] > 0 and row["unpaved_ratio"] > 0:
+        add("limited", "Mixed paved and unpaved surface, where test errors were higher")
+    if 0 < row["estimated_icy_ratio"] < 1:
+        add("limited", "Ice on part of the length; partial ice was rare in training")
+    if abs(row["estimated_surface_temperature_c"]) <= 1:
+        add("limited", "Surface within 1 °C of freezing, where test errors were higher")
+    status = max((r["status"] for r in reasons), key=STATUSES.index, default="supported")
+    return status, reasons
+
+
+def label(key):
+    return key.replace("_", " ")
+
+
+def vehicle_check(v, row, dom):
+    """Tire and traction device combinations that no eligible training row had."""
+    tire, device = v["tire_type"], v["traction_device"]
+    support = dom.attrs
+    if (tire, device) not in support["combinations"]:
+        name = label(device)
+        return [("outside", f"No eligible training road has {label(tire)} tires with {name}")]
+    if device == "none":
+        return []
+    bare = row["estimated_dry_ratio"] + row["estimated_wet_ratio"]
+    out = []
+    if bare > support["device_bare_max"] + 1e-9:
+        out.append(
+            (
+                "outside",
+                f"{label(device).capitalize()} were only simulated on fully snow- or ice-covered "
+                f"roads; {bare:.0%} is bare",
+            )
+        )
+    if row["asphalt_ratio"] < support["device_asphalt_min"] - 1e-9:
+        out.append(("outside", f"{label(device).capitalize()} were only simulated on asphalt"))
+    return out
+
+
+def worst(statuses):
+    return max(statuses, key=STATUSES.index, default="supported")
+
+
+def estimate(rows, windows, vehicles, provider="open_meteo"):
+    """Model estimates for each vehicle and maintenance scenario, with route bounds.
+
+    A route event happens if any window has one, so exact window values p would put the route
+    value between max(p) and min(1, sum(p)). Model errors are not in these bounds, so they are
+    reported as diagnostics (SIMULATOR_CHECK), not as route intervals.
+    """
+    predictor, _, model = release()
+    dom = domain()
+    start = time.perf_counter()
+    rows = rows.xs(provider, level="provider")
+    base = rows.xs(10.0, level="smoothing_m")
+    info = {w.index: w.info for w in windows}
+    checks = {k: check(r, info[k[1]], dom) for k, r in base.iterrows()}
+
+    batch = []
+    for n, v in enumerate(vehicles):
+        batch.append(rows.assign(**v, vehicle=n))
+    x = pd.concat(batch)
+    keys = x.set_index("vehicle", append=True).index
+    pred = predictor.predict_batch(
+        x.drop(columns=["vehicle", "_unknown_state_share"]).reset_index(drop=True)
+    )
+    pred.index = keys
+    inference_s = time.perf_counter() - start
+
+    out = []
+    for n, v in enumerate(vehicles):
+        p = pred.xs(n, level="vehicle")
+        speed_ok = SPEED_KMH[0] <= v["speed_kmh"] <= SPEED_KMH[1]
+        scenarios = []
+        for scenario in base.index.get_level_values("scenario").unique():
+            status, reasons, blocking = [], [], []
+            for w in windows:
+                s, rs = checks[(scenario, w.index)]
+                where = f"km {w.start_m / 1000:.1f}–{w.end_m / 1000:.1f}"
+                extra = [
+                    {"status": a, "feature": "traction_device", "message": m}
+                    for a, m in vehicle_check(v, base.loc[(scenario, w.index)], dom)
+                ]
+                status.append(worst([s, *(e["status"] for e in extra)]))
+                reasons += [r | {"where": where} for r in [*rs, *extra]]
+                blocking.append([r["message"] for r in [*rs, *extra] if r["status"] in BLOCKING])
+            per_window = dict(zip(STATUSES, (status.count(s) for s in STATUSES)))
+            values = np.array(
+                [p.loc[(scenario, 10.0, w.index), "prediction_clipped"] for w in windows]
+            )
+            spreads = np.array(
+                [
+                    max(abs(p.loc[(scenario, s, w.index), "prediction_clipped"] - values[i])
+                        for s in (5.0, 15.0))
+                    for i, w in enumerate(windows)
+                ]
+            )  # fmt: skip
+            usable = np.array([s not in BLOCKING for s in status])
+            route_status = []
+            if not speed_ok:
+                route_status.append("outside")
+                reasons.append(
+                    {"status": "outside", "feature": "speed_kmh", "where": "route",
+                     "message": "Training speeds were 5–40 km/h"}
+                )  # fmt: skip
+            spread = float(spreads.max())
+            if spread > SMOOTHING_SPREAD:
+                route_status.append("limited")
+                reasons.append(
+                    {"status": "limited", "feature": "curvature", "where": "route",
+                     "message": f"Window values move by up to {spread:.2f} when the map line is "
+                     "smoothed over 5 or 15 m instead of 10 m"}
+                )  # fmt: skip
+            overall = worst([*status, *route_status])
+            whole = overall not in BLOCKING
+            completeness = float(
+                min(p.loc[(scenario, 10.0, w.index), "completeness"] for w in windows)
+            )
+            usable &= speed_ok
+            scenarios.append(
+                {
+                    "scenario": scenario,
+                    "status": overall,
+                    "lower": float(values.max()) if whole else None,
+                    "upper": float(min(1.0, values.sum())) if whole else None,
+                    "windows": len(windows),
+                    "window_status": per_window,
+                    "window_values": [
+                        {
+                            "start_m": w.start_m,
+                            "end_m": w.end_m,
+                            "status": status[i],
+                            "value": float(values[i]) if usable[i] else None,
+                            "smoothing_spread": round(float(spreads[i]), 3),
+                        }
+                        for i, w in enumerate(windows)
+                    ],  # fmt: skip
+                    "partial": None if whole else _partial(windows, values, usable, blocking),
+                    "completeness": round(completeness, 3),
+                    "smoothing_spread": round(spread, 3),
+                    "reasons": _merge(reasons),
+                }
+            )
+        preset = [s for s in scenarios if s["scenario"] != "custom"]
+        ok = [s for s in preset if s["lower"] is not None]
+        out.append(
+            {
+                "vehicle": v,
+                "scenarios": scenarios,
+                "maintenance_range": {
+                    "lower": min(s["lower"] for s in ok) if ok else None,
+                    "upper": max(s["upper"] for s in ok) if ok else None,
+                    "included": [s["scenario"] for s in ok],
+                    "excluded": [s["scenario"] for s in preset if s["lower"] is None],
+                },
+            }
+        )
+    return {
+        "model": model | {"training_rows": int(dom["rows"].iloc[0])},
+        "provider": provider,
+        "windows": [{"start_m": w.start_m, "end_m": w.end_m} for w in windows],
+        "results": out,
+        "simulator_check": SIMULATOR_CHECK,
+        "limitations": list(LIMITATIONS),
+        "inference_s": round(inference_s, 4),
+    }
+
+
+def _partial(windows, values, usable, blocking):
+    """Bounds over the supported windows only, when others stop the route estimate.
+
+    They describe the covered sections, not the route: an excluded section can only add events.
+    """
+    if not usable.any():
+        return None
+    total = windows[-1].end_m - windows[0].start_m
+    covered = sum(w.end_m - w.start_m for w, u in zip(windows, usable) if u)
+    return {
+        "lower": float(values[usable].max()),
+        "upper": float(min(1.0, values[usable].sum())),
+        "covered_m": covered,
+        "covered_share": round(covered / total, 3),
+        "excluded": [
+            {"start_m": w.start_m, "end_m": w.end_m, "reasons": list(dict.fromkeys(b))}
+            for w, u, b in zip(windows, usable, blocking)
+            if not u
+        ],
+    }
+
+
+def _merge(reasons):
+    """One entry per message, listing every place it applies."""
+    merged = {}
+    for r in reasons:
+        key = (r["status"], r["message"])
+        merged.setdefault(key, r | {"where": []})["where"].append(r["where"])
+    order = sorted(merged.values(), key=lambda r: -STATUSES.index(r["status"]))
+    return [r | {"where": ", ".join(dict.fromkeys(r["where"]))} for r in order]
