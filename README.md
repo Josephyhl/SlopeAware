@@ -593,6 +593,28 @@ The report is [docs/ice_friction_10c6b2.md](docs/ice_friction_10c6b2.md). Source
   - v2 is identical to production and features are unchanged.
 - **Not done.** No dataset regeneration, no retraining; deep snow, production and frozen artifacts are unchanged.
 
+### Deep snow resistance and immobilisation (Phase 10C.6B.3)
+
+The report is [docs/deep_snow_10c6b3.md](docs/deep_snow_10c6b3.md). Sources are in [docs/deep_snow_evidence_10c6b3.md](docs/deep_snow_evidence_10c6b3.md).
+
+- **The 35 cm crossover case.** v2 drops every trial with an unknown interval, including trials already known to fail. It also sets the drag to NaN above 40 cm. The 0.01 rate covers only 89 % of trials, but no evidence supports a much higher central value: the immobilised CRREL light truck was 2WD, unchained, in denser snow, and no four-wheel-drive deep-snow test exists.
+- **Experimental model "snow-exp1".** It lives in `src/slopeaware/experimental/snow_resistance.py`, with config `configs/experimental/snow_resistance_exp1.json`. Only snow drag and trial counting change:
+  - Loose-snow drag scales with depth × density (0.018 per 10 cm at 100 kg/m³).
+  - Sinkage uses a final density of 450–550 kg/m³, with the NRMM deep-snow multipliers.
+  - Underbody drag adds 14–25 % of the snow drag once sinkage exceeds clearance (CRREL measured); this is not a failure in itself.
+  - Packed snow is a constant 0.001–0.010.
+  - Beyond the evidence (37 cm, 300 kg/m³, 14 cm excess sinkage), the drag at the edge is a lower bound. A trial counts as a physical failure only if it fails at that bound; otherwise it is unknown.
+  - Confirmed exceedances count as known.
+- **Accuracy against CRREL towing sets.** The median model-to-measured ratio is 1.10, against 1.27 for v2. Dense snow moves from 0.5× to 0.85×. The deep set reads 0.73× at central values.
+- **Effects.**
+  - Light snow drag at 30–35 cm falls to a third of v2.
+  - Dense snow drag doubles at 10–20 cm.
+  - Grid scenarios at 35–50 cm go from 0 % eligible to 23 % (light) or 48 % (dense).
+  - In a 230-route snowy pilot, eligibility rises from 156 to 167 routes. Route rates change by −0.011 on average (−0.10 to −0.14 at 25 cm or more, about +0.01 in shallow snow).
+  - v2 is identical to production and features are unchanged.
+- **Main remaining error: traction.** Registry snow traction (all-season 0.30, chains 0.48) is above ASTM soft-pack values (0.17–0.22) and above the CRREL deep-snow value (about 0.22). As a result, deep-snow immobilisation is still under-predicted.
+- **Not done.** No traction change, no dataset regeneration, no retraining; production and frozen artifacts are unchanged.
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.
