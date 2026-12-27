@@ -134,28 +134,55 @@ export const demoData: DataService = {
   },
 };
 
-const TIRE = { summer: 1.9, all_season: 1.3, all_weather: 1.05, winter: 0.78, studded_winter: 0.62 };
-const DRIVE = { fwd: 1, rwd: 1.35, awd: 0.8, four_wd: 0.76 };
-const DEVICE = { none: 1, snow_socks: 0.78, snow_chains: 0.55 };
-const BODY = { sedan: 1.04, hatchback: 1.04, crossover: 0.96, suv: 0.92, pickup: 1.08, van: 1.1 };
+export const TIRE = { summer: 1.9, all_season: 1.3, all_weather: 1.05, winter: 0.78, studded_winter: 0.62 };
+export const DRIVE = { fwd: 1, rwd: 1.35, awd: 0.8, four_wd: 0.76 };
+export const DEVICE = { none: 1, snow_socks: 0.78, snow_chains: 0.55 };
+export const BODY = { sedan: 1.04, hatchback: 1.04, crossover: 0.96, suv: 0.92, pickup: 1.08, van: 1.1 };
+/** Scales hazard × multiplier into the 0–1 output. */
+export const DEMO_RATE = 1.6;
 
 export function vehicleMultiplier(v: Vehicle): number {
   return TIRE[v.tireType] * DRIVE[v.drivetrain] * DEVICE[v.tractionDevice] * BODY[v.vehicleType];
 }
 
+export interface HazardTerm {
+  key: string;
+  label: string;
+  /** The route quantity the term uses, in words. */
+  input: string;
+  weight: number;
+  /** Contribution to the route hazard. */
+  value: number;
+}
+
+/** The demo formula's route part: the same for every vehicle on this route and departure. */
+export function routeHazard(f: RouteFeatures): { terms: HazardTerm[]; total: number } {
+  const share = (m: number) => m / f.totalDistanceM;
+  const steepest = Math.max(f.maxUphillGradePct, f.maxDownhillGradePct);
+  const terms: HazardTerm[] = [
+    { key: "steepIce", label: "Ice on grades of 5% or more", input: `${Math.round(f.steepIceDistanceM)} m (${(share(f.steepIceDistanceM) * 100).toFixed(1)}% of route)`, weight: 2.4, value: 2.4 * share(f.steepIceDistanceM) },
+    { key: "ice", label: "Ice coverage", input: `${Math.round(f.icyRatio * 100)}% of route`, weight: 0.9, value: 0.9 * f.icyRatio },
+    { key: "steepSnow", label: "Snow on grades of 5% or more", input: `${Math.round(f.steepSnowDistanceM)} m (${(share(f.steepSnowDistanceM) * 100).toFixed(1)}% of route)`, weight: 0.9, value: 0.9 * share(f.steepSnowDistanceM) },
+    { key: "snow", label: "Snow coverage", input: `${Math.round(f.snowCoveredRatio * 100)}% of route`, weight: 0.35, value: 0.35 * f.snowCoveredRatio },
+    { key: "unplowed", label: "Unplowed snow", input: `${Math.round(f.unplowedRatio * 100)}% unplowed, ${f.snowDepthCm.toFixed(0)} cm deep`, weight: 0.3, value: 0.3 * f.unplowedRatio * Math.min(1, f.snowDepthCm / 15) },
+    { key: "grade", label: "Steepest grade over 4%", input: `${steepest.toFixed(1)}%`, weight: 0.02, value: 0.02 * Math.max(0, steepest - 4) },
+  ];
+  return { terms, total: terms.reduce((a, t) => a + t.value, 0) };
+}
+
+/** Every step of the demo formula for one vehicle: value = 1 − e^(−rate × hazard × multiplier). */
+export function demoBreakdown(f: RouteFeatures, v: Vehicle) {
+  const hazard = routeHazard(f);
+  const parts = { tire: TIRE[v.tireType], drive: DRIVE[v.drivetrain], device: DEVICE[v.tractionDevice], body: BODY[v.vehicleType] };
+  const m = parts.tire * parts.drive * parts.device * parts.body;
+  return { hazard, parts, multiplier: m, value: clamp(1 - Math.exp(-DEMO_RATE * hazard.total * m)) };
+}
+
 /** Hand-written stand-in for the v1.0 model. Monotone in the obvious directions, nothing more. */
 export function demoEstimate(f: RouteFeatures, v: Vehicle) {
-  const terms = {
-    steepIce: 2.4 * (f.steepIceDistanceM / f.totalDistanceM),
-    ice: 0.9 * f.icyRatio,
-    steepSnow: 0.9 * (f.steepSnowDistanceM / f.totalDistanceM),
-    snow: 0.35 * f.snowCoveredRatio,
-    unplowed: 0.3 * f.unplowedRatio * Math.min(1, f.snowDepthCm / 15),
-    grade: 0.02 * Math.max(0, Math.max(f.maxUphillGradePct, f.maxDownhillGradePct) - 4),
-  };
-  const hazard = Object.values(terms).reduce((a, b) => a + b, 0);
-  const m = vehicleMultiplier(v);
-  const value = clamp(1 - Math.exp(-1.6 * hazard * m));
+  const { hazard: h, multiplier: m, value } = demoBreakdown(f, v);
+  const terms = Object.fromEntries(h.terms.map((t) => [t.key, t.value])) as Record<string, number>;
+  const hazard = h.total;
 
   const factors: Factor[] = [
     { label: "Ice on grades above 5%", detail: `${Math.round(f.steepIceDistanceM)} m of icy steep road`, weight: terms.steepIce },

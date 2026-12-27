@@ -118,23 +118,6 @@ export default function DataSources({ route, analysis, mode }: { route: Route | 
       {bundle && <WeatherRecord w={bundle.weather} demo={bundle.source === "demo"} error={bundle.errors.weather} />}
       {bundle && <SurfaceRecord w={bundle.surface} demo={bundle.source === "demo"} />}
 
-      <section className="space-y-2 text-xs leading-relaxed text-slate-600">
-        <h3 className="text-[13px] font-semibold text-navy">About the model</h3>
-        <p>
-          SlopeAware's frozen research model v1.0 approximates a synthetic physical simulator. It
-          estimates the share of 2,000 Monte Carlo trials in which a simulated vehicle exceeds a
-          traction, braking, cornering, hill-start or clearance limit. It has not been validated
-          against real driving outcomes.
-        </p>
-        <p>
-          It is not an accident probability and not navigation or safety advice. Check current
-          road reports and local advisories before winter travel.
-        </p>
-        <p className="text-slate-400">
-          No analysis, live or demo, calls the model yet. Live analyses show no estimate; the demo shows a
-          hand-written formula in its place.
-        </p>
-      </section>
     </div>
   );
 }
@@ -469,4 +452,11 @@ function SurfaceRecord({ w, demo }: { w: SurfaceSnapshot | null; demo: boolean }
       </>}
     </section>
   );
+}
+
+/** One line for the collapsed section: which sources came back. */
+export function availabilitySummary(bundle: Bundle) {
+  const n = (k: string) => bundle.status.filter((r) => r.status === k).length;
+  const gaps = [n("partial") && `${n("partial")} partial`, n("unavailable") && `${n("unavailable")} unavailable`].filter(Boolean);
+  return gaps.length ? `${bundle.status.length} sources: ${gaps.join(", ")}` : `All ${bundle.status.length} sources available · what is real, estimated or assumed`;
 }

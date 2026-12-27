@@ -48,7 +48,7 @@ describe("App", () => {
     expect(summary).toHaveTextContent("Steepest grade");
     expect(summary).toHaveTextContent(/Hardest stretch: km/);
     const details = [...document.querySelectorAll("details")].filter((d) => d.querySelector("summary h3"));
-    expect(details.map((d) => d.querySelector("summary h3")!.textContent)).toEqual(["Simulated exceedance", "Most demanding segments", "Road surface", "Weather", "Terrain", "Road"]);
+    expect(details.map((d) => d.querySelector("summary h3")!.textContent)).toEqual(["Simulated exceedance", "Most demanding segments", "Road surface", "Weather", "Terrain", "Road", "Data sources"]);
     expect(details.every((d) => !d.open)).toBe(true);
   });
 
@@ -59,7 +59,7 @@ describe("App", () => {
     expect(await screen.findByText("USGS 3DEP 1 m")).toBeInTheDocument();
     expect(screen.getAllByText("11.5%").length).toBeGreaterThan(0);
     expect(screen.getByText("289 m")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /data/i }));
+    await user.click(screen.getByText("Data sources"));
     expect(await screen.findByText("Terrain record")).toBeInTheDocument();
     expect(screen.getByText(/NAVD 88/)).toBeInTheDocument();
     expect(screen.queryByText(/not DEM data/)).not.toBeInTheDocument();
@@ -75,7 +75,7 @@ describe("App", () => {
     expect(screen.getByText(/State plan, priority 3 89%/)).toBeInTheDocument();
     expect(screen.getByText(/not that the road was plowed or treated/)).toBeInTheDocument();
     expect(screen.getByText(/VTrans priority is a service target, not a plowing record/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /data/i }));
+    await user.click(screen.getByText("Data sources"));
     expect(await screen.findByText("Road record")).toBeInTheDocument();
     expect(screen.getByText(/corridor map on page 10/)).toBeInTheDocument();
     expect(screen.getByText("Plowing and salting").closest("li")).toHaveTextContent("Assumed");
@@ -89,7 +89,7 @@ describe("App", () => {
     expect(screen.getAllByText(/not live/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Observed at KMVL/)).toBeInTheDocument();
     expect(screen.getByText(/Nothing on this road was measured/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /data/i }));
+    await user.click(screen.getByText("Data sources"));
     expect(await screen.findByText("Weather record")).toBeInTheDocument();
     expect(screen.getByText("Snow, ice and water on the road surface").closest("li")).toHaveTextContent("Estimate");
     expect(screen.getByText("Surface record")).toBeInTheDocument();
@@ -139,6 +139,15 @@ describe("App", () => {
     const cell = await screen.findByRole("button", { name: /AWD \/ 4WD with Studded winter tires/ });
     await user.click(cell);
     expect(cell).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("What lowers it most (one change)")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: /your setup compared with the selected setup/i })).toHaveTextContent("Vehicle multiplier m");
+
+    await user.click(screen.getByRole("button", { name: /how is this % calculated/i }));
+    expect(screen.getByRole("table", { name: "Route hazard terms" })).toBeInTheDocument();
+    expect(screen.getAllByText(/^1 − e\^\(−1\.6 × /).length).toBe(2);
+
+    await user.click(screen.getByRole("button", { name: /use this setup/i }));
+    expect(await screen.findByRole("button", { name: /AWD \/ 4WD with Studded winter tires: \d+% \(your setup\)/ })).toBeInTheDocument();
   });
 });
 
@@ -267,7 +276,7 @@ describe("App in live mode", () => {
     expect(calls.filter((c) => c === "POST /api/analysis")).toHaveLength(1);
     expect(sent().at(-1).vehicles[0].tireType).toBe("winter");
 
-    await user.click(screen.getByRole("button", { name: /data/i }));
+    await user.click(screen.getByText("Data sources"));
     expect(await screen.findByText("Data availability for this analysis")).toBeInTheDocument();
     expect(screen.getByText(/NWS returned HTTP 503/)).toBeInTheDocument();
     expect(screen.getAllByText(/Retrieved 2026-12/).length).toBeGreaterThan(0);

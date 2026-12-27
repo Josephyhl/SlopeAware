@@ -35,7 +35,7 @@ and map data © OpenStreetMap contributors, ODbL.
 
 `src/data/stowe_terrain.json` is the processed USGS 3DEP 1 m elevation written by
 `scripts/real_terrain.py`: raw and processed elevation, 30 m-window grade and reliable curve
-radius every 5 m, the bridge spans and the provenance shown on the Data tab. `src/services/terrain.ts`
+radius every 5 m, the bridge spans and the provenance shown under Data sources in the analysis. `src/services/terrain.ts`
 serves it in the direction of travel, so a reversed route flips grade signs and swaps gain and loss.
 
 `src/data/stowe_road.json` holds the OpenStreetMap and VTrans attributes matched by

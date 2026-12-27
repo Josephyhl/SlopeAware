@@ -1,4 +1,4 @@
-import { BarChart3, Database, Navigation } from "lucide-react";
+import { BarChart3, Navigation } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnalysisBody, type AnalysisState, type ModelState, RouteHeader } from "./components/Analysis";
 import Compare from "./components/Compare";
@@ -17,11 +17,10 @@ import { DEFAULT_DEPARTURE, STOWE_TZ } from "./services/weather";
 import type { LonLat, Place, Route, Vehicle } from "./types";
 import { duration, km } from "./lib/format";
 
-type Tab = "plan" | "compare" | "data";
+type Tab = "plan" | "compare";
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "plan", label: "Plan", icon: <Navigation size={14} /> },
   { id: "compare", label: "Compare", icon: <BarChart3 size={14} /> },
-  { id: "data", label: "Data", icon: <Database size={14} /> },
 ];
 
 export const DEFAULT_VEHICLE: Vehicle = { vehicleType: "suv", drivetrain: "awd", tireType: "all_season", tractionDevice: "none", transmission: "automatic", speedKmh: 30 };
@@ -300,11 +299,11 @@ export default function App({ services, onMode }: { services: Services; onMode?:
           <Profile profile={analysis.profile} segments={segments} structures={analysis.terrain.structures} selectedSegment={selectedSegment} metric={metric} hoverDistance={hoverDistance} onMetric={setMetric} onHoverDistance={setHoverDistance} />
         </div>
       )}
-      {route && <AnalysisBody state={state.status === "ready" ? { ...state, stale } : state} onSelectSegment={selectFromList} onRetry={() => void analyze()} onCancel={() => abort.current?.abort()} withEstimate={!!services.estimates || !!services.model} model={services.model ? model : undefined} onRetryModel={() => setModelRetry((n) => n + 1)} onAssumptions={(a) => resurface(a, provider)} onProvider={(p) => resurface(assumptions, p)} />}
+      {route && <AnalysisBody state={state.status === "ready" ? { ...state, stale } : state} onSelectSegment={selectFromList} onRetry={() => void analyze()} onCancel={() => abort.current?.abort()} withEstimate={!!services.estimates || !!services.model} model={services.model ? model : undefined} onRetryModel={() => setModelRetry((n) => n + 1)} onAssumptions={(a) => resurface(a, provider)} onProvider={(p) => resurface(assumptions, p)} sources={<DataSources route={route} analysis={analysis} mode={services.mode} />} />}
     </div>
   );
   const content =
-    tab === "plan" ? planContent : tab === "compare" ? <Compare services={services} analysis={stale ? null : analysis} vehicle={vehicle} provider={provider} onVehicle={changeVehicle} /> : <DataSources route={route} analysis={stale ? null : analysis} mode={services.mode} />;
+    tab === "plan" ? planContent : <Compare services={services} analysis={stale ? null : analysis} vehicle={vehicle} provider={provider} onVehicle={changeVehicle} />;
 
   const padding = desktop
     ? { top: 60, right: 80, bottom: profileOpen ? 300 : 110, left: 440 }

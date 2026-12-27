@@ -4,6 +4,8 @@ import { severityOf } from "../services/analysis";
 import type { ForecastProvider, MaintenanceAssumptions, Progress } from "../services/types";
 import type { CategoryShare, Route, RouteAnalysis } from "../types";
 import ModelCard, { type ModelState } from "./ModelCard";
+import type { ReactNode } from "react";
+import { availabilitySummary } from "./DataSources";
 import { DetailSection, TripSummary, weatherWords } from "./Summary";
 import { SurfaceSection } from "./Surface";
 import { WeatherSection } from "./Weather";
@@ -215,7 +217,10 @@ export function AnalysisBody({
   withEstimate = true,
   model,
   onRetryModel = () => undefined,
+  sources,
 }: {
+  /** Provenance for the finished analysis, shown as the last, collapsed section. */
+  sources?: ReactNode;
   withEstimate?: boolean;
   /** Frozen-model state in live mode; undefined uses the demo estimate card. */
   model?: ModelState;
@@ -359,6 +364,12 @@ export function AnalysisBody({
       >
         <RoadSection analysis={analysis} />
       </DetailSection>
+
+      {sources && (
+        <DetailSection title="Data sources" summary={availabilitySummary(analysis.bundle)}>
+          {sources}
+        </DetailSection>
+      )}
     </div>
   );
 }
