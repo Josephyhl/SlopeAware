@@ -7,10 +7,12 @@ from time import perf_counter
 import numpy as np
 import pandas as pd
 
+from slopeaware.friction.evidence import registry
 from slopeaware.friction.model import friction_profile
 from slopeaware.friction.tires import TireConfiguration
 from slopeaware.risk.constraints import PHYSICAL
 from slopeaware.risk.monte_carlo import Settings, simulate
+from slopeaware.surface.local import local_features
 from slopeaware.surface.simulation import simulate_route
 from slopeaware.surface.state import SurfaceParameters, SurfaceState
 from slopeaware.vehicle.configuration import Assumptions, VehicleConfiguration
@@ -120,8 +122,16 @@ def run_one(cfg, row, road):
         *cfg["presets"][row["vehicle_type"]],
     )
     speed = kmh_to_mps(row["speed_kmh"])
+    table = registry(cfg.get("friction_registry", "v1"))
     sections = friction_profile(
-        row["road_id"], surface, states, v.tire, end, mode="synthetic", speed_mps=speed
+        row["road_id"],
+        surface,
+        states,
+        v.tire,
+        end,
+        mode="synthetic",
+        speed_mps=speed,
+        registry=table,
     )
     effective = cfg["resistance"] == "effective"
     model = (
@@ -147,6 +157,7 @@ def run_one(cfg, row, road):
         parameters=assumptions,
         snow_model=model,
         mode="synthetic",
+        registry=table,
         **cfg.get("contact", {}),
         config=Settings(
             cfg["samples"], row["simulation_seed"], cfg["mc_batch_size"], cfg["uncertainty"]
@@ -225,7 +236,10 @@ def run_one(cfg, row, road):
         preset_clearance_mm=v.ground_clearance_mm,
         quality=status,
     )
-    return dict(features=features, targets=targets, diagnostics=route, metadata=meta)
+    out = dict(features=features, targets=targets, diagnostics=route, metadata=meta)
+    if cfg.get("local_features"):
+        out["local"] = local_features(surface, profile, geometry, states)
+    return out
 
 
 def worker(task):
