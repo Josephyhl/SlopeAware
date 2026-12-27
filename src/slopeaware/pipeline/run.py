@@ -1,0 +1,181 @@
+"""One route analysis: route geometry in, terrain, roads, weather and surface fixtures out."""
+
+import time
+import traceback
+from collections.abc import Callable
+from concurrent.futures import Executor
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from ..maps.client import GeoClient, GeoServiceError
+from ..maps.route import RoutePoints
+from . import model
+from .corridor import fetch_osm
+from .roads import roads
+from .surface import surface
+from .terrain import terrain
+from .weather import WeatherWindowError, clean, weather
+
+STAGES = ("road_network", "terrain", "roads", "weather", "surface", "model")
+WEIGHTS = {
+    "road_network": 0.1,
+    "terrain": 0.35,
+    "roads": 0.15,
+    "weather": 0.2,
+    "surface": 0.15,
+    "model": 0.05,
+}
+
+
+class Cancelled(Exception):
+    pass
+
+
+@dataclass
+class Context:
+    client: GeoClient
+    dem_cache: Path
+    workers: int = 4
+    weather_max_age_s: float = 3600.0
+    pool: Executor | None = None
+    on_progress: Callable[[str, float], None] = lambda stage, fraction: None
+    cancelled: Callable[[], bool] = lambda: False
+    timings: dict = field(default_factory=dict)
+
+    def check(self):
+        if self.cancelled():
+            raise Cancelled()
+
+    def progress(self, stage, fraction):
+        done = sum(WEIGHTS[s] for s in STAGES[: STAGES.index(stage)])
+        self.on_progress(stage, min(1.0, done + WEIGHTS[stage] * fraction))
+
+
+def _stage(ctx, name, errors, fn, *args):
+    """Run a stage; record a failure instead of raising, except for cancellation."""
+    ctx.check()
+    ctx.progress(name, 0.0)
+    start = time.perf_counter()
+    try:
+        return fn(*args)
+    except Cancelled:
+        raise
+    except (GeoServiceError, WeatherWindowError, ValueError, RuntimeError, KeyError) as error:
+        errors[name] = str(error) or type(error).__name__
+        traceback.print_exc()
+        return None
+    finally:
+        ctx.timings[name] = round(time.perf_counter() - start, 2)
+
+
+def analyze(ctx: Context, lat, lon, departure, events=None, now=None):
+    """Fixtures for the route through (lat, lon), resampled every 5 m.
+
+    Terrain is required; the other stages may fail and leave a partial result with errors.
+    """
+    departure = pd.Timestamp(departure).tz_convert("UTC")
+    now = pd.Timestamp(now).tz_convert("UTC") if now is not None else pd.Timestamp.now(tz="UTC")
+    points = RoutePoints.from_latlon(lat, lon).resample(5.0)
+    frame = points.frame()
+    errors, availability = {}, {}
+
+    got = _stage(ctx, "road_network", errors, fetch_osm, ctx.client, points)
+    osm_body, osm_time = got if got else ({"elements": []}, None)
+
+    got = _stage(ctx, "terrain", errors, terrain, ctx, points, frame, osm_body)
+    if got is None:
+        return {"errors": errors, "timings": ctx.timings, "terrain": None, "availability": {}}
+    arrays, terrain_fixture, availability["terrain"] = got
+
+    got = _stage(ctx, "roads", errors, roads, ctx, points, osm_body, osm_time)
+    rows, road_fixture, availability["roads"] = got if got else (None, None, None)
+    road_rows = rows
+    if rows is None:
+        rows = [{"start_m": 0.0, "end_m": float(points.distance_m[-1]), "bridge": False}]
+
+    d = points.distance_m
+    focus = {
+        "Start": 0.0,
+        "Highest point": availability["terrain"]["highest_at_m"],
+        "Steepest climb": availability["terrain"]["max_uphill_at_m"],
+        "Steepest descent": availability["terrain"]["max_downhill_at_m"],
+        "Destination": float(d[-1]),
+    }
+    got = _stage(ctx, "weather", errors, weather, ctx, points, arrays["z"], focus, departure, now)
+    frames, valid, weather_fixture, availability["weather"] = got if got else (None,) * 4
+
+    surface_fixture = inputs = model_inputs = None
+    if frames:
+        got = _stage(
+            ctx,
+            "surface",
+            errors,
+            surface,
+            ctx,
+            frames,
+            points,
+            rows,
+            valid,
+            events,
+            departure,
+            ctx.pool,
+        )
+        if got:
+            surface_fixture, availability["surface"], inputs = got
+    if inputs is None or road_rows is None:
+        errors["model"] = "Needs road attributes and surface states, which are unavailable"
+    else:
+        got = _stage(
+            ctx,
+            "model",
+            errors,
+            model.build,
+            points,
+            frame,
+            arrays["z"],
+            road_rows,
+            road_fixture["controls"],
+            inputs["unit_at"],
+            inputs["units"],
+            inputs["departure"],
+            events,
+        )
+        if got:
+            model_inputs = {
+                "rows": got[0],
+                "windows": got[1],
+                "departure": inputs["departure"],
+                # Enough to rebuild the same windows for the simulator (model_validation.py).
+                "source": dict(
+                    points=points,
+                    frame=frame,
+                    z=arrays["z"],
+                    rows=road_rows,
+                    controls=road_fixture["controls"],
+                    unit_at=inputs["unit_at"],
+                    units=inputs["units"],
+                    events=events,
+                ),
+            }
+            availability["model"] = {
+                "windows": len(got[1]),
+                "window_m": round(float(np.mean([w.end_m - w.start_m for w in got[1]])), 1),
+                "scenarios": sorted(set(got[0].index.get_level_values("scenario"))),
+            }
+    ctx.on_progress("done", 1.0)
+    return clean(
+        {
+            "terrain": terrain_fixture,
+            "road": road_fixture,
+            "weather": weather_fixture,
+            "surface": surface_fixture,
+            "focus": {k: float(v) for k, v in focus.items() if np.isfinite(v)},
+            "availability": availability,
+            "errors": errors,
+            "timings": ctx.timings,
+            "points": len(points),
+        }
+    ) | {"model_inputs": model_inputs}

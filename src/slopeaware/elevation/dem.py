@@ -1,0 +1,312 @@
+"""USGS 3DEP elevation along a route, read as small windows of the published DEM tiles.
+
+The 3DEP 1 m and 1/3 arc-second tiles are Cloud-Optimized GeoTIFFs, so each route corridor
+chunk costs a few HTTP range reads instead of a full-tile download or one request per point.
+Windows are cached as GeoTIFFs with a manifest, which lets later runs work offline.
+"""
+
+import hashlib
+import json
+import math
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import rasterio
+import rasterio.errors
+import shapely
+from pyproj import Transformer
+from rasterio.windows import Window, from_bounds
+from shapely.geometry import Point, shape
+
+from ..maps.client import GeoClient
+
+CATALOG_URL = (
+    "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/query"
+)
+# URL fragments of the staged 3DEP products, best first.
+PRODUCTS = {"1m": "/Elevation/1m/", "13": "/Elevation/13/TIFF/", "1": "/Elevation/1/TIFF/"}
+NOMINAL_RESOLUTION_M = {"1m": 1.0, "13": 10.0, "1": 30.0}
+
+
+class DemUnavailableError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class DemSource:
+    name: str
+    product: str
+    url: str
+    title: str = ""
+    vertical_datum: str = ""
+    acquisition_start: str = ""
+    acquisition_end: str = ""
+    footprint: dict | None = field(default=None, repr=False, compare=False)
+
+    def covers(self, lon, lat):
+        return self.footprint is None or shape(self.footprint).covers(Point(lon, lat))
+
+    def covers_many(self, lon, lat):
+        if self.footprint is None:
+            return np.ones(len(lon), bool)
+        geom = shape(self.footprint)
+        shapely.prepare(geom)
+        return shapely.intersects_xy(geom, lon, lat)
+
+
+def _date(value):
+    if value in (None, ""):
+        return ""
+    text = str(int(value)) if isinstance(value, (int, float)) else str(value)
+    return f"{text[:4]}-{text[4:6]}-{text[6:8]}" if len(text) == 8 else text
+
+
+def usgs_3dep_sources(client: GeoClient, bbox, products=("1m", "13")):
+    """Catalog entries intersecting bbox (lon/lat), newest acquisition first within a product."""
+    west, south, east, north = bbox
+    envelope = {"xmin": west, "ymin": south, "xmax": east, "ymax": north}
+    body = client.get_json(
+        CATALOG_URL,
+        {
+            "geometry": json.dumps({**envelope, "spatialReference": {"wkid": 4326}}),
+            "geometryType": "esriGeometryEnvelope",
+            "spatialRel": "esriSpatialRelIntersects",
+            "outFields": "Name,title,URL,VerticalDatum,StartDate,EndDate",
+            "returnGeometry": "true",
+            "outSR": 4326,
+            "f": "json",
+        },
+    )
+    if not isinstance(body, dict) or "features" not in body:
+        raise DemUnavailableError(f"3DEP catalog returned an unexpected response: {body!r:.200}")
+    sources = []
+    for item in body["features"]:
+        a = item.get("attributes", {})
+        url = a.get("URL") or ""
+        product = next((p for p, key in PRODUCTS.items() if key in url), None)
+        if product not in products or not url.endswith(".tif"):
+            continue
+        rings = item.get("geometry", {}).get("rings")
+        sources.append(
+            DemSource(
+                name=Path(url).stem,
+                product=product,
+                url=url,
+                title=a.get("title") or a.get("Name") or "",
+                vertical_datum=a.get("VerticalDatum") or "",
+                acquisition_start=_date(a.get("StartDate")),
+                acquisition_end=_date(a.get("EndDate")),
+                footprint={"type": "Polygon", "coordinates": rings} if rings else None,
+            )
+        )
+    rank = {p: i for i, p in enumerate(products)}
+    sources.sort(key=lambda s: s.acquisition_end, reverse=True)
+    sources.sort(key=lambda s: rank[s.product])
+    return sources
+
+
+def _open(path_or_url):
+    path = str(path_or_url)
+    return rasterio.open(f"/vsicurl/{path}" if path.startswith("http") else path)
+
+
+def bilinear(array, transform, x, y, nodata=None):
+    """Bilinear interpolation between pixel centres; NaN if any neighbour is missing."""
+    col, row = ~transform @ (np.asarray(x, float), np.asarray(y, float))
+    c, r = col - 0.5, row - 0.5
+    c0, r0 = np.floor(c).astype(int), np.floor(r).astype(int)
+    fc, fr = c - c0, r - r0
+    h, w = array.shape
+    inside = (c0 >= 0) & (r0 >= 0) & (c0 + 1 < w) & (r0 + 1 < h)
+    out = np.full(np.shape(c), np.nan)
+    a = np.where(np.isfinite(array), array, np.nan).astype(float)
+    if nodata is not None:
+        a[array == nodata] = np.nan
+    i, j, u, v = r0[inside], c0[inside], fr[inside], fc[inside]
+    out[inside] = (
+        a[i, j] * (1 - u) * (1 - v)
+        + a[i, j + 1] * (1 - u) * v
+        + a[i + 1, j] * u * (1 - v)
+        + a[i + 1, j + 1] * u * v
+    )
+    return out
+
+
+@dataclass
+class CorridorSample:
+    elevation_m: np.ndarray
+    source_index: np.ndarray
+    sources: list
+    windows: list
+    metadata: dict
+
+
+def sample_corridor(
+    lon,
+    lat,
+    sources,
+    cache_dir,
+    chunk_points=120,
+    buffer_m=30.0,
+    offline=False,
+    user_agent="SlopeAware/0.1 (winter road accessibility research prototype)",
+    workers=1,
+    on_window=None,
+):
+    """Sample each point from the first covering source; fall back when a value is missing.
+
+    `workers` reads that many windows at once; `on_window(done)` reports progress.
+    """
+    lon, lat = np.asarray(lon, float), np.asarray(lat, float)
+    if len(lon) != len(lat) or len(lon) == 0:
+        raise ValueError("lon and lat must be non-empty and the same length")
+    if np.any(np.abs(lat) > 90) or np.any(np.abs(lon) > 180):
+        raise ValueError("Coordinates out of range; expected lon, lat in degrees")
+    cache_dir = Path(cache_dir)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    z = np.full(len(lon), np.nan)
+    used = np.full(len(lon), -1)
+    windows = []
+    env = rasterio.Env(
+        GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+        GDAL_HTTP_USERAGENT=user_agent,
+        GDAL_HTTP_TIMEOUT="60",
+        GDAL_HTTP_MAX_RETRY="3",
+        CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+    )
+    with env:
+        for j, source in enumerate(sources):
+            todo = np.flatnonzero(np.isnan(z))
+            todo = todo[source.covers_many(lon[todo], lat[todo])]
+            if len(todo) == 0:
+                continue
+            chunks = [todo[a : a + chunk_points] for a in range(0, len(todo), chunk_points)]
+
+            def read(idx, source=source):
+                try:
+                    return _read_window(source, lon[idx], lat[idx], cache_dir, buffer_m, offline)
+                except rasterio.errors.RasterioIOError as e:
+                    # Catalog entries sometimes point at removed tiles; later sources fill in.
+                    return {"source": source.name, "url": source.url, "error": str(e)}, None
+
+            with ThreadPoolExecutor(max(1, workers)) as pool:
+                results = list(pool.map(read, chunks))
+            for idx, (record, window) in zip(chunks, results):
+                windows.append(record)
+                if on_window:
+                    on_window(len(windows))
+                if window is None:
+                    continue
+                array, transform, crs, nodata = window
+                x, y = Transformer.from_crs("EPSG:4326", crs, always_xy=True).transform(
+                    lon[idx], lat[idx]
+                )
+                values = bilinear(array, transform, x, y, nodata)
+                ok = np.isfinite(values) & (values > -1000) & (values < 9000)
+                z[idx[ok]] = values[ok]
+                used[idx[ok]] = j
+    return CorridorSample(z, used, list(sources), windows, _metadata(sources, used, windows))
+
+
+def _read_window(source, lon, lat, cache_dir, buffer_m, offline):
+    """Read (or reuse) the raster window around one chunk of points.
+
+    The cache key is the source and the chunk itself, so an offline run finds exactly the
+    windows an online run wrote.
+    """
+    chunk = np.round(np.c_[lon, lat], 7).tobytes()
+    key = hashlib.sha256(source.url.encode() + chunk + str(buffer_m).encode()).hexdigest()[:16]
+    path = Path(cache_dir) / f"{source.name}_{key}.tif"
+    meta = path.with_suffix(".json")
+    cached = path.exists() and meta.exists()
+    if not cached:
+        if offline:
+            raise DemUnavailableError(f"No cached DEM window for {source.name}; run once online")
+        _download_window(source, lon, lat, buffer_m, path, meta)
+    record = json.loads(meta.read_text()) | {"downloaded": not cached}
+    if record.get("empty"):
+        return record, None
+    with rasterio.open(path) as dst:
+        return record, (dst.read(1), dst.transform, dst.crs, dst.nodata)
+
+
+def _download_window(source, lon, lat, buffer_m, path, meta):
+    with _open(source.url) as src:
+        x, y = Transformer.from_crs("EPSG:4326", src.crs, always_xy=True).transform(lon, lat)
+        pad = buffer_m + 2 * max(abs(src.res[0]), abs(src.res[1]))
+        if src.crs.is_geographic:
+            pad_y = pad / 111_320.0
+            pad_x = pad_y / math.cos(math.radians(float(np.mean(y))))
+        else:
+            pad_x = pad_y = pad
+        bounds = (x.min() - pad_x, y.min() - pad_y, x.max() + pad_x, y.max() + pad_y)
+        win = from_bounds(*bounds, transform=src.transform).round_offsets().round_lengths()
+        record = {
+            "source": source.name,
+            "url": source.url,
+            "path": path.name,
+            "crs": src.crs.to_string(),
+            "resolution": list(src.res),
+            "nodata": src.nodata,
+            "retrieved_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+        try:
+            win = win.intersection(Window(0, 0, src.width, src.height))
+        except rasterio.errors.WindowError:
+            record["empty"] = True
+        else:
+            array = src.read(1, window=win)
+            profile = {
+                "driver": "GTiff",
+                "dtype": array.dtype,
+                "count": 1,
+                "width": array.shape[1],
+                "height": array.shape[0],
+                "crs": src.crs,
+                "transform": src.window_transform(win),
+                "nodata": src.nodata,
+                "compress": "deflate",
+                "predictor": 3,
+            }
+            # Written under a temporary name so an interrupted download is never reused.
+            partial = path.with_suffix(".part.tif")
+            with rasterio.open(partial, "w", **profile) as dst:
+                dst.write(array, 1)
+            partial.replace(path)
+            record["shape"] = list(array.shape)
+    if record.get("empty"):
+        path.touch()
+    temp = meta.with_suffix(".json.tmp")
+    temp.write_text(json.dumps(record, indent=1))
+    temp.replace(meta)
+
+
+def _metadata(sources, used, windows):
+    by_source = []
+    for j, s in enumerate(sources):
+        count = int((used == j).sum())
+        if not count:
+            continue
+        w = [r for r in windows if r["source"] == s.name and "error" not in r]
+        by_source.append(
+            {
+                **{k: v for k, v in asdict(s).items() if k != "footprint"},
+                "nominal_resolution_m": NOMINAL_RESOLUTION_M.get(s.product),
+                "crs": w[0]["crs"] if w else None,
+                "pixel_size": w[0]["resolution"] if w else None,
+                "points": count,
+                "windows": len(w),
+                "retrieved_utc": max((r["retrieved_utc"] for r in w), default=None),
+            }
+        )
+    return {
+        "provider": "USGS 3DEP (staged DEM tiles, Cloud-Optimized GeoTIFF windows)",
+        "interpolation": "bilinear between pixel centres",
+        "points": int(len(used)),
+        "missing_points": int((used < 0).sum()),
+        "sources": by_source,
+        **({"failed_windows": failed} if (failed := [r for r in windows if "error" in r]) else {}),
+    }

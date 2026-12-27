@@ -1,0 +1,6 @@
+# Assumed maintenance for the "Custom events" scenario: not observed. VTrans publishes no
+# plow log for VT 108; replace these rows with records (source=record) when they exist.
+time_local,action,source,note
+2026-12-25 22:00,plowing,assumed,evening pass after the rain changes to snow
+2026-12-26 05:00,plowing,assumed,early morning pass
+2026-12-26 05:00,salting,assumed,salt has no modelled effect on freezing

@@ -1,0 +1,298 @@
+"""Frozen v1.0 model inputs for a real route, built with the training feature extractor.
+
+Training roads are 200–2000 m long, so a route is cut into equal windows of at most 1.95 km and
+each window is described the way a training road was. Window values are never shown on their
+own; they only bound the route value (see ml/frozen.py).
+"""
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+from scipy.ndimage import gaussian_filter1d
+
+from ..dataset.features import SPATIAL, extract, pilot_inputs
+from ..roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
+from ..roads.maintenance import MaintenanceObservation, MaintenancePolicy
+from ..roads.route_attributes import ROAD_TYPES, carriageway
+from ..roads.surface import SurfaceMaterial
+from ..surface import reconstruction as rc
+from ..surface.maintenance import MaintenanceEvent
+from ..terrain.curvature import point_curvature
+from ..terrain.features import interval_grades
+from ..terrain.geometry import RoadGeometry
+from ..terrain.profile import RoadProfile
+
+# Training roads were 200.6–1999.96 m long (99% under 1975 m); windows stay below that.
+WINDOW_M = 1950.0
+HISTORY_H = 48  # large_v1 history_hours, dry start
+SCENARIOS = ("none", *(f"plowed_{k}h" for k in rc.PLOW_HOURS))
+# OSM polylines are straight between vertices, so a 3-point radius at 5 m spacing measures
+# vertex angles. Positions are smoothed first; 10 m matches the 20 m heading window of the
+# terrain radius, and 5 m and 15 m are kept to show how much the choice matters.
+SMOOTHING_M = (10.0, 5.0, 15.0)
+TRAINED_MATERIALS = {"asphalt", "gravel", "dirt"}
+PLACEHOLDER = dict(
+    vehicle_type="sedan",
+    drivetrain="fwd",
+    tire_type="winter",
+    traction_device="none",
+    transmission="automatic",
+    speed_kmh=30.0,
+)
+
+
+def model_states(f: rc.Forcing, departure, events):
+    """Surface states at the departure hour after 48 h from a dry start, per scenario."""
+    start = departure - pd.Timedelta(hours=HISTORY_H)
+    base = rc.run(f, start, departure)
+    known = base.attrs["states"]
+    out = {"none": known.get(departure)}
+    for k in rc.PLOW_HOURS:
+        t0 = departure - pd.Timedelta(hours=k)
+        plowed = None
+        if t0 in known:
+            run = rc.run(
+                f, t0, departure, initial=known[t0], events=[MaintenanceEvent(t0, "plowing")]
+            )
+            plowed = run.attrs["states"].get(departure)
+        out[f"plowed_{k}h"] = plowed
+    if events is not None and len(events):
+        out["custom"] = rc.custom(f, start, departure, events).attrs["states"].get(departure)
+    return {"weather": f.window(start, departure), "states": out}
+
+
+def observation(scenario, end, events):
+    """What a training row would have known about maintenance under this scenario."""
+    if scenario == "none":
+        return MaintenanceObservation(
+            False, False, False, observation_time=end, observation_source="synthetic"
+        )
+    if scenario.startswith("plowed_"):
+        age = float(scenario.removeprefix("plowed_").removesuffix("h"))
+        return MaintenanceObservation(
+            True, False, False, age, observation_time=end, observation_source="synthetic"
+        )
+    past = events[events.time_utc <= end] if events is not None else events
+    ages = {}
+    for action in ("plowing", "salting", "sanding"):
+        times = past.time_utc[past.action == action] if past is not None else []
+        ages[action] = (end - max(times)).total_seconds() / 3600 if len(times) else None
+    flag = {a: (h is not None and h <= 24) for a, h in ages.items()}
+    return MaintenanceObservation(
+        flag["plowing"], flag["salting"], flag["sanding"],
+        ages["plowing"], ages["salting"], ages["sanding"],
+        end, "user_reported",
+    )  # fmt: skip
+
+
+def window_edges(d, window_m=WINDOW_M):
+    n = max(1, int(np.ceil(d[-1] / window_m - 1e-9)))
+    idx = np.unique(np.searchsorted(d, np.linspace(0, d[-1], n + 1)))
+    idx[-1] = len(d) - 1
+    return idx
+
+
+def window_index(d, i, j, spacing):
+    """Points i..j, merging a final step under half the spacing: its heading is noise."""
+    idx = np.arange(i, j + 1)
+    return np.delete(idx, -2) if len(idx) > 2 and d[j] - d[j - 1] < spacing / 2 else idx
+
+
+def smoothed(x, y, spacing, sigma_m):
+    s = sigma_m / spacing
+    return gaussian_filter1d(x, s, mode="nearest"), gaussian_filter1d(y, s, mode="nearest")
+
+
+def geometry(d, x, y):
+    """Window geometry; scaled by at most a few ppm so no chord exceeds its road distance."""
+    x, y = x - x[0], y - y[0]
+    chord = np.hypot(np.diff(x), np.diff(y))
+    k = min(1.0, float((np.diff(d) / chord).min())) * (1 - 1e-9)
+    return RoadGeometry(d, x * k, y * k)
+
+
+def _interval(row, a, b, scenario_obs):
+    w = row["winter"]
+    policy = w["winter_maintenance_policy"]
+    private = {"private": True, "state": False, "municipal": False}.get(w["responsibility"])
+    if policy is None and private is not True:
+        policy = True  # training convention: public roads always had a winter policy
+    return RoadInterval(
+        a,
+        b,
+        SurfaceMaterial(row["material"]),
+        RoadAttributes(
+            row["highway"] if row["highway"] in ROAD_TYPES else "unknown",
+            carriageway(row),
+            row["lanes"],
+            private,
+            {"yes": True, "-1": True, "no": False}.get(row["oneway"]),
+            w["seasonal_closure"],
+        ),
+        MaintenancePolicy(policy, w["responsibility"]),
+        scenario_obs,
+    )
+
+
+@dataclass
+class Window:
+    index: int
+    start_m: float
+    end_m: float
+    rows: list
+    cuts: list
+    units: list
+    stops: tuple
+    info: dict = field(default_factory=dict)
+
+
+def windows(d, rows, controls, unit_at, window_m=WINDOW_M, edges=None):
+    """Windows with their road sections, split wherever the weather unit changes."""
+    unit_change = d[np.flatnonzero(np.diff(unit_at)) + 1]
+    edges = window_edges(d, window_m) if edges is None else edges
+    out = []
+    for n, (i, j) in enumerate(zip(edges[:-1], edges[1:])):
+        a, b = float(d[i]), float(d[j])
+        inner = [r for r in rows if r["end_m"] > a and r["start_m"] < b]
+        cuts = sorted(
+            {a, b}
+            | {r["start_m"] for r in inner if a < r["start_m"] < b}
+            | {float(c) for c in unit_change if a < c < b}
+        )
+        mids = [(p + q) / 2 for p, q in zip(cuts[:-1], cuts[1:])]
+        sec_rows = [next(r for r in inner if r["start_m"] <= m <= r["end_m"]) for m in mids]
+        sec_units = [int(unit_at[min(np.searchsorted(d, m), len(d) - 1)]) for m in mids]
+        here = [c for c in controls if a <= c["at_m"] < b or (c["at_m"] == b == d[-1])]
+        stops = tuple(
+            sorted(
+                {
+                    round(c["at_m"] - a, 3)
+                    for c in here
+                    if c["kind"] == "stop" and c["applies_to_travel_direction"] is not False
+                }
+            )
+        )
+        length = b - a
+
+        def share(test):
+            return sum(q - p for p, q, r in zip(cuts, cuts[1:], sec_rows) if test(r)) / length
+
+        info = {
+            "unknown_material_share": share(lambda r: r["material"] == "unknown"),
+            "untrained_material_share": share(
+                lambda r: r["material"] not in TRAINED_MATERIALS | {"unknown"}
+            ),
+            "untrained_materials": sorted(
+                {r["material"] for r in sec_rows} - TRAINED_MATERIALS - {"unknown"}
+            ),
+            "traffic_signals": sum(c["kind"] == "traffic_signals" for c in here),
+            "right_of_way_width_share": share(lambda r: r.get("width_basis") == "right_of_way"),
+        }
+        out.append(Window(n, a, b, sec_rows, cuts, sec_units, stops, info))
+    return out
+
+
+@dataclass
+class Physical:
+    """One window as the simulator and the feature extractor see it."""
+
+    geometry: RoadGeometry
+    profile: RoadProfile
+    surface: SurfaceProfile
+    states: dict
+    weather: object
+    end: pd.Timestamp
+    unknown_state_share: float
+
+
+def physical(points, frame, z, wins, unit_inputs, end, events):
+    """Yield ((provider, scenario, smoothing_m, window), Physical) for every combination."""
+    d = points.distance_m
+    if not np.isfinite(z).all():
+        raise ValueError("Elevation has gaps; the model needs a complete profile")
+    spacing = float(np.median(np.diff(d)))
+    shapes = {
+        s: smoothed(frame.x_m.to_numpy(), frame.y_m.to_numpy(), spacing, s) for s in SMOOTHING_M
+    }
+    for w in wins:
+        i, j = np.searchsorted(d, [w.start_m, w.end_m])
+        idx = window_index(d, i, j, spacing)
+        dw = d[idx] - d[i]
+        profile = RoadProfile(dw, z[idx])
+        main_unit = max(set(w.units), key=w.units.count)
+        for provider in ("open_meteo", "nws"):
+            weather = unit_inputs[main_unit][provider]["weather"]
+            for scenario in unit_inputs[main_unit][provider]["states"]:
+                obs = observation(scenario, end, events)
+                parts = [
+                    _interval(r, p - w.start_m, q - w.start_m, obs)
+                    for p, q, r in zip(w.cuts, w.cuts[1:], w.rows)
+                ]
+                surface = SurfaceProfile(float(dw[-1]), tuple(parts), w.stops)
+                states = {
+                    part.start_distance_m: unit_inputs[u][provider]["states"][scenario]
+                    for part, u in zip(surface.intervals, w.units)
+                }
+                unknown = sum(
+                    p.end_distance_m - p.start_distance_m
+                    for p in surface.intervals
+                    if states[p.start_distance_m] is None
+                ) / float(dw[-1])
+                states = {k: v for k, v in states.items() if v is not None}
+                for sigma, (x, y) in shapes.items():
+                    geo = geometry(dw, x[idx], y[idx])
+                    yield (
+                        (provider, scenario, sigma, w.index),
+                        Physical(geo, profile, surface, states, weather, end, unknown),
+                    )
+
+
+def inputs(items, end):
+    """Model inputs for (key, Physical) pairs, indexed by key."""
+    records, index = [], []
+    for key, ph in items:
+        road = (ph.geometry, ph.profile, None)
+        f = extract(PLACEHOLDER, road, ph.surface, ph.weather, end, ph.states)
+        f["_unknown_state_share"] = ph.unknown_state_share
+        records.append(f)
+        index.append(key)
+    raw = pd.DataFrame(records)
+    extra = [*SPATIAL, "_unknown_state_share"]
+    x = pilot_inputs(raw.drop(columns=extra)).join(raw[extra])
+    x.index = pd.MultiIndex.from_tuples(index) if isinstance(index[0], tuple) else index
+    return x
+
+
+def locate(points, frame, z, wins, sigma=SMOOTHING_M[0]):
+    """Route position of each window's grade and curvature extremes, named in the reasons."""
+    d = points.distance_m
+    spacing = float(np.median(np.diff(d)))
+    x, y = smoothed(frame.x_m.to_numpy(), frame.y_m.to_numpy(), spacing, sigma)
+    for w in wins:
+        i, j = np.searchsorted(d, [w.start_m, w.end_m])
+        idx = window_index(d, i, j, spacing)
+        dw = d[idx] - d[i]
+        k = abs(point_curvature(geometry(dw, x[idx], y[idx])))
+        g = interval_grades(RoadProfile(dw, z[idx]))
+        at = d[idx]
+        w.info["at_m"] = {
+            "max_uphill_grade_pct": float(at[np.argmax(g)]),
+            "max_downhill_grade_pct": float(at[np.argmin(g)]),
+            "max_abs_curvature_per_m": float(at[np.argmax(k)]),
+            "min_turn_radius_m": float(at[np.argmax(k)]),
+        }
+
+
+def build(points, frame, z, rows, controls, unit_at, unit_inputs, departure, events):
+    """Vehicle-independent model inputs for every provider, scenario, smoothing and window.
+
+    unit_inputs[unit][provider] is the output of model_states. Returns (inputs, windows): a
+    frame indexed by (provider, scenario, smoothing_m, window) and the Window objects.
+    """
+    wins = windows(points.distance_m, rows, controls, unit_at)
+    locate(points, frame, z, wins)
+    end = pd.Timestamp(departure)
+    x = inputs(physical(points, frame, z, wins, unit_inputs, end, events), end)
+    x.index.names = ["provider", "scenario", "smoothing_m", "window"]
+    return x, wins

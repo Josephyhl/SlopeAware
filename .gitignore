@@ -249,3 +249,4 @@ credentials.json
 /data/experiments/
 /artifacts/models/
 /artifacts/releases/**/*.joblib
+/data/api/
