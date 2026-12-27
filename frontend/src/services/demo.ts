@@ -1,19 +1,22 @@
 import stowe from "../data/stowe_route.json";
 import { cumulativeDistance } from "../lib/geo";
+import { stoweRoadFixture } from "./road";
+import { STOWE_PLACES, surfaceSnapshot } from "./surface";
+import { stoweTerrainFixture } from "./terrain";
+import { NOW_INDEX, snapshot, STOWE_TZ } from "./weather";
 import type { Factor, LonLat, Place, Route, Vehicle } from "../types";
 import type {
-  ElevationSample,
+  Bundle,
+  DataService,
   EstimateService,
-  RoadInterval,
   RouteFeatures,
   RouteService,
   Services,
-  SurfaceService,
-  TerrainService,
 } from "./types";
 
-// Deterministic fixtures for everything Phase 9A did not measure. Only the route geometry,
-// endpoints, distance and duration are real (OSRM + Nominatim, © OpenStreetMap contributors).
+// The exceedance estimate is a hand-written demo formula. The route (OSRM + Nominatim), terrain
+// (USGS 3DEP), road attributes (OSM + VTrans) and weather (NWS, NOAA, Open-Meteo snapshot) are
+// real; the road surface is reconstructed offline from that weather.
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 
@@ -21,13 +24,6 @@ export function hash(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
-}
-
-/** Smooth deterministic noise in [0, 1] along the route. */
-function wave(seed: number, x: number): number {
-  const p1 = (seed % 997) / 997;
-  const p2 = (seed % 613) / 613;
-  return 0.5 + 0.3 * Math.sin(2 * Math.PI * (x / 1700 + p1)) + 0.2 * Math.sin(2 * Math.PI * (x / 530 + p2));
 }
 
 type Feature = { geometry: { type: string; coordinates: unknown }; properties: Record<string, unknown> };
@@ -68,118 +64,73 @@ const FORWARD = line.geometry.coordinates as LonLat[];
 
 export class UnsupportedRouteError extends Error {}
 
+/** The real Phase 9A route between the two demo places, mirrored for the return trip. */
+export function demoRoute(originId: string, destinationId: string): Route {
+  const ids = DEMO_PLACES.map((p) => p.id);
+  if (!ids.includes(originId) || !ids.includes(destinationId) || originId === destinationId) {
+    throw new UnsupportedRouteError(
+      "Demo mode only has the real route between the Stowe Visitor Center and Mansfield Base parking.",
+    );
+  }
+  const reversed = originId !== ids[0];
+  const coordinates = reversed ? [...FORWARD].reverse() : FORWARD;
+  const [origin, destination] = reversed ? [DEMO_PLACES[1], DEMO_PLACES[0]] : DEMO_PLACES;
+  return {
+    id: `stowe${reversed ? "-reversed" : ""}`,
+    origin,
+    destination,
+    coordinates,
+    distanceAlongM: cumulativeDistance(coordinates),
+    osrmDistanceM: props.osrm_distance_m,
+    osrmDurationS: props.osrm_duration_s,
+    geodesicDistanceM: props.geodesic_distance_m,
+    reversed,
+    timeZone: STOWE_TZ,
+    source: {
+      router: props.router,
+      geocoder: props.geocoder,
+      license: props.data_license,
+      retrieved: "2026-12-25",
+    },
+  } satisfies Route;
+}
+
 export const demoRoutes: RouteService = {
   places: () => DEMO_PLACES,
-  async getRoute(originId, destinationId) {
-    const ids = DEMO_PLACES.map((p) => p.id);
-    if (!ids.includes(originId) || !ids.includes(destinationId) || originId === destinationId) {
-      throw new UnsupportedRouteError(
-        "Demo mode only has the real route between the Stowe Visitor Center and Mansfield Base parking.",
-      );
-    }
-    const reversed = originId !== ids[0];
-    const coordinates = reversed ? [...FORWARD].reverse() : FORWARD;
-    const [origin, destination] = reversed ? [DEMO_PLACES[1], DEMO_PLACES[0]] : DEMO_PLACES;
-    return {
-      id: `stowe${reversed ? "-reversed" : ""}`,
-      origin,
-      destination,
-      coordinates,
-      distanceAlongM: cumulativeDistance(coordinates),
-      osrmDistanceM: props.osrm_distance_m,
-      osrmDurationS: props.osrm_duration_s,
-      geodesicDistanceM: props.geodesic_distance_m,
-      reversed,
-      source: {
-        router: props.router,
-        geocoder: props.geocoder,
-        license: props.data_license,
-        retrieved: "2026-12-25",
-      },
-    } satisfies Route;
-  },
+  getRoutes: async (origin, destination) => [demoRoute(origin.id, destination.id)],
 };
 
-/** Distance from the village end, so reversed routes see the same terrain. */
-const forwardM = (route: Route, d: number) => (route.reversed ? route.geodesicDistanceM - d : d);
-
-export const demoTerrain: TerrainService = {
-  async profile(route, spacingM) {
-    const total = route.distanceAlongM[route.distanceAlongM.length - 1];
-    const n = Math.max(2, Math.ceil(total / spacingM) + 1);
-    const out: ElevationSample[] = [];
-    for (let i = 0; i < n; i++) {
-      const d = Math.min(total, i * spacingM);
-      const u = clamp(forwardM(route, d) / route.geodesicDistanceM);
-      const elevationM =
-        216 +
-        255 * (0.55 * u + 0.45 * u ** 2.2) +
-        5 * Math.sin(2 * Math.PI * (u * 7 + 0.2)) +
-        3 * Math.sin(2 * Math.PI * (u * 19 + 0.6));
-      out.push({ distanceM: d, elevationM });
-    }
-    return out;
-  },
+/** The offline Stowe study as one bundle; the same layout the backend returns. */
+export const STOWE_BUNDLE: Bundle = {
+  source: "demo",
+  analysisId: null,
+  timeZone: STOWE_TZ,
+  terrain: stoweTerrainFixture,
+  road: stoweRoadFixture,
+  weather: snapshot,
+  surface: surfaceSnapshot,
+  places: STOWE_PLACES,
+  status: [
+    { id: "terrain", label: "Terrain (USGS 3DEP)", status: "available", detail: "Saved by scripts/real_terrain.py", retrievedUtc: stoweTerrainFixture.provenance.retrievedUtc },
+    { id: "roads", label: "Road attributes (OSM, VTrans)", status: "available", detail: "Saved by scripts/real_road_attributes.py", retrievedUtc: stoweRoadFixture.provenance.osm.retrieved_utc },
+    { id: "weather", label: "Weather (NWS, Open-Meteo)", status: "available", detail: "Snapshot saved by scripts/real_weather.py", retrievedUtc: snapshot.retrievedUtc },
+    { id: "surface", label: "Road surface estimate", status: "available", detail: "Reconstructed by scripts/real_surface.py", retrievedUtc: surfaceSnapshot.validTimeUtc },
+  ],
+  errors: {},
+  timings: null,
 };
 
-export const demoSurface: SurfaceService = {
-  async forecast(route, departure, profile) {
-    const date = new Date(departure);
-    const seed = hash(departure.slice(0, 10));
-    const hour = date.getHours() + date.getMinutes() / 60;
-    const r = (k: number) => ((seed >>> k) % 1000) / 1000;
-    const airTemperatureC = -11 + 12 * r(0) + 4 * Math.sin((2 * Math.PI * (hour - 9)) / 24);
-    const snowDepthCm = Math.round(3 + 22 * r(3));
-    const snowfallLast6hCm = Math.round(6 * r(7) ** 2 * 10) / 10;
-    const plowStartH = 1 + 6 * r(11);
-
-    const total = profile[profile.length - 1].distanceM;
-    const road: RoadInterval[] = [];
-    const step = 500;
-    for (let start = 0; start < total; start += step) {
-      const end = Math.min(total, start + step);
-      const f = forwardM(route, (start + end) / 2);
-      // The last few hundred metres are the resort parking access.
-      if (f > route.geodesicDistanceM - 350) {
-        road.push({ startM: start, endM: end, material: "unknown", plowStatus: "unknown", hoursSincePlowing: null });
-        continue;
-      }
-      const hours = Math.round((plowStartH + (f / 1000) * 0.45) * 10) / 10;
-      road.push({
-        startM: start,
-        endM: end,
-        material: "asphalt",
-        plowStatus: hours < 3 ? "plowed" : hours < 6 ? "partially_plowed" : "not_plowed",
-        hoursSincePlowing: hours,
-      });
-    }
-
-    const freezeThaw = clamp(1 - Math.abs(airTemperatureC + 2.5) / 6);
-    const snowCoverage: number[] = [];
-    const iceCoverage: number[] = [];
-    for (const s of profile) {
-      const f = forwardM(route, s.distanceM);
-      const interval = road.find((x) => s.distanceM >= x.startM && s.distanceM <= x.endM) ?? road[road.length - 1];
-      const plowRelief = { plowed: 0.35, partially_plowed: 0.15, not_plowed: 0, unknown: 0.05 }[interval.plowStatus];
-      const lapse = (s.elevationM - 216) / 255;
-      snowCoverage.push(
-        clamp(0.1 + 0.08 * snowfallLast6hCm + 0.3 * lapse + 0.25 * wave(seed, f) - plowRelief),
-      );
-      iceCoverage.push(clamp(freezeThaw * (0.15 + 0.55 * wave(seed >>> 5, f + 900)) - 0.5 * plowRelief));
-    }
-
-    const description =
-      airTemperatureC > 0
-        ? "Near-freezing, wet surfaces likely refreezing after dark"
-        : snowfallLast6hCm > 2
-          ? "Recent snowfall, packed snow on higher sections"
-          : "Cold and dry, residual snow and isolated ice";
-    return {
-      conditions: { airTemperatureC, snowDepthCm, snowfallLast6hCm, description },
-      snowCoverage,
-      iceCoverage,
-      road,
-    };
+const STOWE_HOURS = snapshot.hours.map((h) => Date.parse(h));
+export const demoData: DataService = {
+  window: () => ({
+    // The demo's clock is the snapshot time, so it offers the hours after it, as live mode offers the hours after now.
+    minUtc: STOWE_HOURS[NOW_INDEX + 1] ?? STOWE_HOURS[NOW_INDEX],
+    maxUtc: STOWE_HOURS[STOWE_HOURS.length - 1],
+    note: "The offline demo plans departures after its saved weather snapshot.",
+  }),
+  async prepare(route) {
+    if (!route.id.startsWith("stowe")) throw new UnsupportedRouteError("The offline demo only has the Stowe route.");
+    return STOWE_BUNDLE;
   },
 };
 
@@ -243,8 +194,8 @@ export function createDemoServices(latencyMs = 450): Services {
   return {
     mode: "demo",
     routes: demoRoutes,
-    terrain: { profile: (r, s) => delay(demoTerrain.profile(r, s), latencyMs / 3) },
-    surface: { forecast: (r, d, p) => delay(demoSurface.forecast(r, d, p), latencyMs / 3) },
-    estimates: { estimate: (f, v) => delay(demoEstimates.estimate(f, v), latencyMs / 3) },
+    data: { window: demoData.window, prepare: (...a) => delay(demoData.prepare(...a), latencyMs / 2) },
+    estimates: { estimate: (f, v) => delay(demoEstimates.estimate(f, v), latencyMs / 4) },
+    model: null,
   };
 }

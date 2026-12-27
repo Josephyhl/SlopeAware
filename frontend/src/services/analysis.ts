@@ -1,7 +1,6 @@
 import { sliceLine } from "../lib/geo";
+import { CATEGORY, categoryShare } from "../lib/road";
 import type {
-  Material,
-  PlowStatus,
   ProfileSample,
   Route,
   RouteAnalysis,
@@ -9,9 +8,24 @@ import type {
   Severity,
   Vehicle,
 } from "../types";
-import type { RouteFeatures, Services } from "./types";
+import { zonedToUtc } from "../lib/time";
+import { roadData, unknownRoad } from "./road";
+import { DEFAULT_ASSUMPTIONS, surfaceForecast } from "./surface";
+import { terrainProfile } from "./terrain";
+import { noWeather, weatherAt } from "./weather";
+import type {
+  Bundle,
+  EstimateService,
+  ForecastProvider,
+  Jurisdiction,
+  Maintenance,
+  MaintenanceAssumptions,
+  RoadAttributes,
+  RoadData,
+  RouteFeatures,
+  SurfaceEstimate,
+} from "./types";
 
-export const SAMPLE_SPACING_M = 25;
 export const SEGMENT_LENGTH_M = 250;
 const STEEP_PCT = 5;
 
@@ -19,47 +33,79 @@ export function severityOf(score: number): Severity {
   return score < 0.25 ? "low" : score < 0.45 ? "moderate" : "high";
 }
 
-function grades(elevation: number[], spacing: number): number[] {
-  const n = elevation.length;
-  return elevation.map((_, i) => {
-    const a = Math.max(0, i - 2);
-    const b = Math.min(n - 1, i + 2);
-    return b > a ? (100 * (elevation[b] - elevation[a])) / ((b - a) * spacing) : 0;
-  });
+function maintenanceShare(profile: ProfileSample[]) {
+  const out = new Map<string, { jurisdiction: Jurisdiction; maintenance: Maintenance; share: number }>();
+  for (const s of profile) {
+    const { jurisdiction, maintenance } = s.surface;
+    const key = `${jurisdiction}:${maintenance}`;
+    const prev = out.get(key) ?? { jurisdiction, maintenance, share: 0 };
+    out.set(key, { ...prev, share: prev.share + 1 / profile.length });
+  }
+  return [...out.values()].sort((a, b) => b.share - a.share);
 }
 
-function share<K extends string>(keys: readonly K[], items: { key: K; length: number }[]) {
-  const total = items.reduce((a, b) => a + b.length, 0) || 1;
-  const out = Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
-  for (const { key, length } of items) out[key] += length / total;
-  return out;
+const overlap = (a: { startM: number; endM: number }, start: number, end: number) =>
+  Math.max(0, Math.min(a.endM, end) - Math.max(a.startM, start));
+
+const SNOW_CM = 0.05;
+const ICE_MM = 0.01;
+const hasSnow = (s: ProfileSample) => (s.surface.snowCm ?? 0) >= SNOW_CM;
+const hasIce = (s: ProfileSample) => (s.surface.iceMm ?? 0) >= ICE_MM;
+const isUnknown = (s: ProfileSample) => s.surface.snowCm === null || s.surface.iceMm === null;
+
+/** Largest known value; null only when nothing is known. Unknown shares are reported apart. */
+function maxKnown(values: (number | null)[]) {
+  const known = values.filter((v): v is number => v !== null);
+  return known.length ? Math.max(...known) : null;
 }
 
-export function buildSegments(route: Route, profile: ProfileSample[], road: { startM: number; endM: number; material: Material; plowStatus: PlowStatus; hoursSincePlowing: number | null }[]): Segment[] {
+function rangeOf(samples: ProfileSample[], f: (e: SurfaceEstimate) => [number, number] | null): [number, number] | null {
+  const r = samples.map((s) => f(s.surface));
+  if (r.some((x) => x === null)) return null;
+  return [Math.min(...r.map((x) => x![0])), Math.max(...r.map((x) => x![1]))];
+}
+
+export function buildSegments(route: Route, profile: ProfileSample[], road: RoadData): Segment[] {
   const total = profile[profile.length - 1].distanceM;
   const segments: Segment[] = [];
   for (let start = 0, id = 0; start < total - 1; start += SEGMENT_LENGTH_M, id++) {
     const end = Math.min(total, start + SEGMENT_LENGTH_M);
     const samples = profile.filter((s) => s.distanceM >= start && s.distanceM <= end);
-    const mid = (start + end) / 2;
-    const interval = road.find((r) => mid >= r.startM && mid <= r.endM) ?? road[road.length - 1];
-    const mean = (f: (s: ProfileSample) => number) => samples.reduce((a, s) => a + f(s), 0) / samples.length;
+    const first = samples[0];
+    const last = samples[samples.length - 1];
+    const radii = samples.map((s) => s.radiusM).filter((r): r is number => r !== null).map(Math.abs);
+    const within = road.intervals.filter((r) => overlap(r, start, end) > 0);
+    const main = within.reduce<RoadAttributes>((a, r) => (overlap(r, start, end) > overlap(a, start, end) ? r : a), within[0]);
+    const share = (f: (s: ProfileSample) => boolean) => samples.filter(f).length / samples.length;
     const maxGradePct = samples.reduce((a, s) => (Math.abs(s.gradePct) > Math.abs(a) ? s.gradePct : a), 0);
-    const snowCoverage = mean((s) => s.snowCoverage);
-    const iceCoverage = mean((s) => s.iceCoverage);
+    const snowCoverage = share(hasSnow);
+    const iceCoverage = share(hasIce);
     const score = Math.min(1, 0.55 * iceCoverage + 0.25 * snowCoverage + 0.35 * Math.min(1, Math.abs(maxGradePct) / 10) * Math.max(iceCoverage, snowCoverage) + 0.1 * Math.min(1, Math.abs(maxGradePct) / 10));
+    const mid = samples[Math.floor(samples.length / 2)].surface;
     segments.push({
       id,
       startM: start,
       endM: end,
       coordinates: sliceLine(route.coordinates, route.distanceAlongM, start, end),
       maxGradePct,
-      meanGradePct: mean((s) => s.gradePct),
+      meanGradePct: (100 * (last.elevationM - first.elevationM)) / Math.max(1, last.distanceM - first.distanceM),
+      startElevationM: first.elevationM,
+      endElevationM: last.elevationM,
+      minRadiusM: radii.length ? Math.min(...radii) : null,
+      bridge: samples.some((s) => s.structure),
       snowCoverage,
       iceCoverage,
-      material: interval.material,
-      plowStatus: interval.plowStatus,
-      hoursSincePlowing: interval.hoursSincePlowing,
+      unknownSurfaceShare: share(isUnknown),
+      snowCm: maxKnown(samples.map((s) => s.surface.snowCm)),
+      iceMm: maxKnown(samples.map((s) => s.surface.iceMm)),
+      snowRange: rangeOf(samples, (e) => e.snowRange),
+      iceRange: rangeOf(samples, (e) => e.iceRange),
+      conditions: [...new Set(samples.flatMap((s) => s.surface.conditions))],
+      maintenance: mid.maintenance,
+      jurisdiction: mid.jurisdiction,
+      road: main,
+      materials: [...new Set(within.map((r) => r.material))],
+      controls: road.controls.filter((c) => c.atM >= start && c.atM < end),
       score,
       severity: severityOf(score),
     });
@@ -67,47 +113,60 @@ export function buildSegments(route: Route, profile: ProfileSample[], road: { st
   return segments;
 }
 
-export function routeFeatures(profile: ProfileSample[], segments: Segment[], snowDepthCm: number): RouteFeatures {
-  const spacing = profile[1].distanceM - profile[0].distanceM;
+export function routeFeatures(profile: ProfileSample[]): RouteFeatures {
   const total = profile[profile.length - 1].distanceM;
   let steepIce = 0;
   let steepSnow = 0;
-  for (const s of profile) {
-    if (Math.abs(s.gradePct) >= STEEP_PCT) {
-      steepIce += spacing * s.iceCoverage;
-      steepSnow += spacing * s.snowCoverage;
+  let unplowed = 0;
+  let depth = 0;
+  for (let i = 1; i < profile.length; i++) {
+    const [a, b] = [profile[i - 1], profile[i]];
+    const length = b.distanceM - a.distanceM;
+    if (Math.abs(a.gradePct + b.gradePct) / 2 >= STEEP_PCT) {
+      if (hasIce(b)) steepIce += length;
+      if (hasSnow(b)) steepSnow += length;
     }
+    if (b.surface.maintenance === "none") unplowed += length;
+    depth += length * (b.surface.snowCm ?? 0);
   }
-  const len = (s: Segment) => s.endM - s.startM;
-  const unplowed = segments.filter((s) => s.plowStatus === "not_plowed").reduce((a, s) => a + len(s), 0);
-  const avg = (f: (s: ProfileSample) => number) => profile.reduce((a, s) => a + f(s), 0) / profile.length;
+  const share = (f: (s: ProfileSample) => boolean) => profile.filter(f).length / profile.length;
+  const grades = profile.map((s) => s.gradePct);
   return {
     totalDistanceM: total,
-    maxUphillGradePct: Math.max(0, ...profile.map((s) => s.gradePct)),
-    maxDownhillGradePct: Math.max(0, ...profile.map((s) => -s.gradePct)),
-    snowCoveredRatio: avg((s) => s.snowCoverage),
-    icyRatio: avg((s) => s.iceCoverage),
+    maxUphillGradePct: Math.max(0, ...grades),
+    maxDownhillGradePct: Math.max(0, ...grades.map((g) => -g)),
+    snowCoveredRatio: share(hasSnow),
+    icyRatio: share(hasIce),
     steepIceDistanceM: steepIce,
     steepSnowDistanceM: steepSnow,
     unplowedRatio: unplowed / total,
-    snowDepthCm,
+    snowDepthCm: depth / total,
   };
 }
 
-export async function analyzeRoute(services: Services, route: Route, departure: string, vehicle: Vehicle): Promise<RouteAnalysis> {
-  const elevation = await services.terrain.profile(route, SAMPLE_SPACING_M);
-  const forecast = await services.surface.forecast(route, departure, elevation);
-  const g = grades(elevation.map((e) => e.elevationM), SAMPLE_SPACING_M);
-  const profile: ProfileSample[] = elevation.map((e, i) => ({
-    distanceM: e.distanceM,
-    elevationM: e.elevationM,
-    gradePct: g[i],
-    snowCoverage: forecast.snowCoverage[i],
-    iceCoverage: forecast.iceCoverage[i],
-  }));
-  const segments = buildSegments(route, profile, forecast.road);
-  const features = routeFeatures(profile, segments, forecast.conditions.snowDepthCm);
-  const estimate = await services.estimates.estimate(features, vehicle);
+/**
+ * Combines one data bundle into the route analysis. `departure` is wall-clock time in the
+ * route's time zone. Without an estimate service (live mode) no exceedance value is produced.
+ */
+export async function analyzeRoute(
+  bundle: Bundle,
+  route: Route,
+  departure: string,
+  vehicle: Vehicle,
+  assumptions: MaintenanceAssumptions = DEFAULT_ASSUMPTIONS,
+  provider: ForecastProvider = "open_meteo",
+  estimates: EstimateService | null = null,
+): Promise<RouteAnalysis> {
+  const terrain = terrainProfile(bundle.terrain, route);
+  const length = bundle.terrain.distanceM[bundle.terrain.distanceM.length - 1];
+  const road = roadData(bundle.road ?? unknownRoad(length, bundle.errors.roads ?? "Road attributes unavailable"), route);
+  const departureUtc = zonedToUtc(departure, route.timeZone);
+  const weather = bundle.weather ? weatherAt(bundle.weather, route, departureUtc, route.timeZone) : noWeather(departureUtc);
+  const forecast = surfaceForecast(bundle.surface, route, weather.hourIndex, terrain.samples, road, assumptions, provider);
+  const profile: ProfileSample[] = terrain.samples.map((e, i) => ({ ...e, surface: forecast.samples[i] }));
+  const segments = buildSegments(route, profile, road);
+  const features = routeFeatures(profile);
+  const estimate = estimates ? await estimates.estimate(features, vehicle) : null;
 
   let gain = 0;
   let loss = 0;
@@ -116,26 +175,47 @@ export async function analyzeRoute(services: Services, route: Route, departure: 
     if (dz > 0) gain += dz;
     else loss -= dz;
   }
-  const len = (s: Segment) => s.endM - s.startM;
+  const elevations = profile.map((s) => s.elevationM);
+  const curved = profile.filter((s) => s.radiusM !== null);
+  const sharpest = curved.reduce<ProfileSample | null>((a, s) => (!a || Math.abs(s.radiusM!) < Math.abs(a.radiusM!) ? s : a), null);
+  const total = profile[profile.length - 1].distanceM - profile[0].distanceM;
   return {
     route,
     departure,
     vehicle,
     profile,
     segments,
-    conditions: forecast.conditions,
+    conditions: weather.conditions,
+    weather,
     summary: {
       maxUphillGradePct: features.maxUphillGradePct,
       maxDownhillGradePct: features.maxDownhillGradePct,
       elevationGainM: gain,
       elevationLossM: loss,
+      minElevationM: Math.min(...elevations),
+      maxElevationM: Math.max(...elevations),
+      netGradePct: (100 * (elevations[elevations.length - 1] - elevations[0])) / total,
+      sharpestCurve: sharpest && { radiusM: Math.abs(sharpest.radiusM!), atM: sharpest.distanceM },
       snowCoverage: features.snowCoveredRatio,
       iceCoverage: features.icyRatio,
-      materialShare: share(["asphalt", "concrete", "unknown"] as const, segments.map((s) => ({ key: s.material, length: len(s) }))),
-      plowShare: share(["plowed", "partially_plowed", "not_plowed", "unknown"] as const, segments.map((s) => ({ key: s.plowStatus, length: len(s) }))),
+      unknownSurfaceShare: profile.filter(isUnknown).length / profile.length,
+      maxSnowCm: maxKnown(profile.map((s) => s.surface.snowCm)),
+      maxIceMm: maxKnown(profile.map((s) => s.surface.iceMm)),
+      roadShare: {
+        material: categoryShare(road.intervals, CATEGORY.material),
+        class: categoryShare(road.intervals, CATEGORY.class),
+        winter: categoryShare(road.intervals, CATEGORY.winter),
+        access: categoryShare(road.intervals, CATEGORY.access),
+      },
+      maintenanceShare: maintenanceShare(profile),
     },
     features,
     estimate,
-    simulated: { elevation: true, weather: true, surface: true, estimate: estimate.source !== "model_v1" },
+    bundle,
+    terrain: { provenance: terrain.provenance, structures: terrain.structures },
+    road,
+    assumptions,
+    provider,
+    simulated: { elevation: false, road: false, weather: false, surface: false, estimate: estimate !== null && estimate.source !== "model_v1" },
   };
 }

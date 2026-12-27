@@ -1,17 +1,21 @@
 import { BarChart3, Database, Navigation } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AnalysisBody, type AnalysisState, RouteHeader } from "./components/Analysis";
+import { AnalysisBody, type AnalysisState, type ModelState, RouteHeader } from "./components/Analysis";
 import Compare from "./components/Compare";
 import DataSources from "./components/DataSources";
 import Planner from "./components/Planner";
 import Profile, { type Metric } from "./components/Profile";
 import SegmentCard from "./components/SegmentCard";
-import { SimBadge } from "./components/ui";
+import { Segmented, SimBadge } from "./components/ui";
+import { formatLocal, utcToZonedInput, zonedToUtc } from "./lib/time";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import RouteMap from "./map/RouteMap";
 import { analyzeRoute } from "./services/analysis";
-import type { Services } from "./services/types";
-import type { LonLat, Route, Vehicle } from "./types";
+import { DEFAULT_ASSUMPTIONS } from "./services/surface";
+import type { CustomEventInput, ForecastProvider, MaintenanceAssumptions, Services } from "./services/types";
+import { DEFAULT_DEPARTURE, STOWE_TZ } from "./services/weather";
+import type { LonLat, Place, Route, Vehicle } from "./types";
+import { duration, km } from "./lib/format";
 
 type Tab = "plan" | "compare" | "data";
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
@@ -20,8 +24,7 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "data", label: "Data", icon: <Database size={14} /> },
 ];
 
-export const DEFAULT_DEPARTURE = "2027-01-16T07:30";
-export const DEFAULT_VEHICLE: Vehicle = { vehicleType: "suv", drivetrain: "awd", tireType: "all_season", tractionDevice: "none" };
+export const DEFAULT_VEHICLE: Vehicle = { vehicleType: "suv", drivetrain: "awd", tireType: "all_season", tractionDevice: "none", transmission: "automatic", speedKmh: 30 };
 
 function Logo() {
   return (
@@ -31,6 +34,45 @@ function Logo() {
         <path d="M5 24 L13 12 L18 18 L21 14 L27 24 Z" fill="#fff" />
       </svg>
       <span className="text-[15px] font-semibold tracking-tight text-navy">SlopeAware</span>
+    </div>
+  );
+}
+
+const HOUR = 3600_000;
+const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function ModeSwitch({ mode, onMode }: { mode: Services["mode"]; onMode?: (m: Services["mode"]) => void }) {
+  if (!onMode) return mode === "demo" ? <SimBadge>Offline demo</SimBadge> : null;
+  return (
+    <Segmented
+      label="Data mode"
+      value={mode}
+      onChange={onMode}
+      activeClass={mode === "demo" ? "bg-amber-100 text-amber-800" : "bg-white text-primary shadow-sm"}
+      options={[
+        { value: "live", label: "Live", title: "Real data from the local backend" },
+        { value: "demo", label: "Offline demo", title: "Saved Stowe study, no network" },
+      ]}
+    />
+  );
+}
+
+function RouteChoices({ routes, index, onIndex }: { routes: Route[]; index: number; onIndex: (i: number) => void }) {
+  if (routes.length < 2) return null;
+  return (
+    <div role="radiogroup" aria-label="Route alternatives" className="flex gap-1.5 overflow-x-auto">
+      {routes.map((r, i) => (
+        <button
+          key={r.id}
+          type="button"
+          role="radio"
+          aria-checked={i === index}
+          onClick={() => onIndex(i)}
+          className={`shrink-0 rounded-xl px-3 py-1.5 text-left text-xs ring-1 transition ${i === index ? "bg-ice text-primary ring-primary/40" : "bg-white text-slate-600 ring-slate-200 hover:bg-canvas"}`}
+        >
+          <span className="font-semibold">Route {i + 1}</span> · {km(r.osrmDistanceM)} · {duration(r.osrmDurationS)}
+        </button>
+      ))}
     </div>
   );
 }
@@ -54,73 +96,138 @@ function Nav({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
   );
 }
 
-export default function App({ services }: { services: Services }) {
+export default function App({ services, onMode }: { services: Services; onMode?: (m: Services["mode"]) => void }) {
   const places = services.routes.places();
+  const live = services.mode === "live";
   const desktop = useMediaQuery("(min-width: 768px)");
   const [tab, setTab] = useState<Tab>("plan");
-  const [originId, setOriginId] = useState<string | null>(places[0]?.id ?? null);
-  const [destinationId, setDestinationId] = useState<string | null>(places[1]?.id ?? null);
-  const [departure, setDeparture] = useState(DEFAULT_DEPARTURE);
+  const [origin, setOrigin] = useState<Place | null>(places[0] ?? null);
+  const [destination, setDestination] = useState<Place | null>(places[1] ?? null);
+  const [departureUtc, setDepartureUtc] = useState(() => (live ? Math.ceil(Date.now() / HOUR) * HOUR : zonedToUtc(DEFAULT_DEPARTURE, STOWE_TZ)));
   const [vehicle, setVehicle] = useState<Vehicle>(DEFAULT_VEHICLE);
-  const [route, setRoute] = useState<Route | null>(null);
+  const [events, setEvents] = useState<CustomEventInput[]>([]);
+  const [assumptions, setAssumptions] = useState<MaintenanceAssumptions>(DEFAULT_ASSUMPTIONS);
+  const [provider, setProvider] = useState<ForecastProvider>("open_meteo");
+  const [routes, setRoutes] = useState<Route[]>([]);
+  const [routeIndex, setRouteIndex] = useState(0);
   const [routeError, setRouteError] = useState<string | null>(null);
-  const [routeLoading, setRouteLoading] = useState(true);
+  const [routeLoading, setRouteLoading] = useState(false);
   const [state, setState] = useState<AnalysisState>({ status: "idle" });
+  const [model, setModel] = useState<ModelState>({ status: "idle" });
+  const [modelRetry, setModelRetry] = useState(0);
+  const [analyzedKey, setAnalyzedKey] = useState("");
   const [hoverDistance, setHoverDistance] = useState<number | null>(null);
   const [selectedSegment, setSelectedSegment] = useState<number | null>(null);
   const [focus, setFocus] = useState<{ coordinates: LonLat[]; nonce: number } | null>(null);
   const [metric, setMetric] = useState<Metric>("elevation");
   const [profileOpen, setProfileOpen] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [mapCenter, setMapCenter] = useState<LonLat | null>(null);
   const request = useRef(0);
+  const abort = useRef<AbortController | null>(null);
+
+  const route = routes[routeIndex] ?? null;
+  const zone = route?.timeZone ?? (live ? browserZone() : STOWE_TZ);
+  const departure = utcToZonedInput(departureUtc, zone);
+  const range = services.data.window(route);
 
   useEffect(() => {
     setRouteError(null);
-    if (!originId || !destinationId) {
-      setRoute(null);
-      setRouteLoading(false);
-      return;
-    }
+    setRoutes([]);
+    setRouteIndex(0);
+    if (!origin || !destination || origin.id === destination.id) return;
     let cancelled = false;
     setRouteLoading(true);
     services.routes
-      .getRoute(originId, destinationId)
-      .then((r) => !cancelled && setRoute(r))
-      .catch((e: Error) => {
-        if (cancelled) return;
-        setRoute(null);
-        setRouteError(e.message);
-      })
+      .getRoutes(origin, destination)
+      .then((r) => !cancelled && setRoutes(r))
+      .catch((e: Error) => !cancelled && setRouteError(e.message))
       .finally(() => !cancelled && setRouteLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [services, originId, destinationId]);
+  }, [services, origin, destination]);
 
   useEffect(() => {
+    abort.current?.abort();
     request.current++;
     setState({ status: "idle" });
     setSelectedSegment(null);
     setHoverDistance(null);
   }, [route?.id]);
 
+  const inputKey = `${departure}|${JSON.stringify(events)}`;
   const analysis = state.status === "ready" ? state.analysis : null;
-  const stale = !!analysis && analysis.departure !== departure;
+  const stale = !!analysis && analyzedKey !== inputKey;
+  const analysisId = analysis?.bundle.analysisId ?? null;
+  const vehicleKey = JSON.stringify(vehicle);
 
-  const analyze = useCallback(() => {
+  // Vehicle and forecast changes reuse the finished analysis; only the model runs again.
+  useEffect(() => {
+    if (!services.model || !analysisId) {
+      setModel({ status: "idle" });
+      return;
+    }
+    let cancelled = false;
+    setModel({ status: "loading" });
+    services.model
+      .estimate(analysisId, [JSON.parse(vehicleKey) as Vehicle], provider)
+      .then((data) => !cancelled && setModel({ status: "ready", data }))
+      .catch((e: Error) => !cancelled && setModel({ status: "error", message: e.message }));
+    return () => {
+      cancelled = true;
+    };
+  }, [services, analysisId, vehicleKey, provider, modelRetry]);
+
+  const analyze = useCallback(async () => {
     if (!route) return;
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
     const id = ++request.current;
-    setState({ status: "loading" });
+    setState({ status: "loading", progress: live ? { status: "queued", stage: "queued", progress: 0 } : null });
     setSelectedSegment(null);
-    analyzeRoute(services, route, departure, vehicle)
-      .then((a) => id === request.current && setState({ status: "ready", analysis: a, stale: false }))
-      .catch((e: Error) => id === request.current && setState({ status: "error", message: e.message }));
-  }, [services, route, departure, vehicle]);
+    try {
+      const bundle = await services.data.prepare(
+        route,
+        new Date(departureUtc).toISOString(),
+        live ? events : [],
+        (p) => id === request.current && setState({ status: "loading", progress: p }),
+        controller.signal,
+      );
+      const next = await analyzeRoute(bundle, route, departure, vehicle, assumptions, provider, services.estimates);
+      if (id !== request.current) return;
+      setAnalyzedKey(inputKey);
+      setState({ status: "ready", analysis: next, stale: false });
+    } catch (e) {
+      if (id !== request.current) return;
+      const error = e as Error;
+      setState({ status: "error", message: error.name === "AbortError" ? "Analysis cancelled." : error.message });
+    }
+  }, [services, live, route, departureUtc, departure, events, inputKey, vehicle, assumptions, provider]);
+
+  // Surface assumptions only change the estimate, so recompute from the same bundle without a loading state.
+  const resurface = useCallback(
+    (a: MaintenanceAssumptions, p: ForecastProvider) => {
+      setAssumptions(a);
+      setProvider(p);
+      if (!analysis) return;
+      const id = ++request.current;
+      analyzeRoute(analysis.bundle, analysis.route, analysis.departure, analysis.vehicle, a, p, services.estimates)
+        .then((next) => id === request.current && setState({ status: "ready", analysis: next, stale: false }))
+        .catch((e: Error) => id === request.current && setState({ status: "error", message: e.message }));
+    },
+    [services, analysis],
+  );
 
   const changeVehicle = useCallback(
     (v: Vehicle) => {
       setVehicle(v);
       if (!analysis) return;
+      if (!services.estimates) {
+        setState({ status: "ready", analysis: { ...analysis, vehicle: v }, stale: false });
+        return;
+      }
       const id = ++request.current;
       services.estimates
         .estimate(analysis.features, v)
@@ -131,16 +238,23 @@ export default function App({ services }: { services: Services }) {
   );
 
   const swap = () => {
-    setOriginId(destinationId);
-    setDestinationId(originId);
+    setOrigin(destination);
+    setDestination(origin);
   };
 
+  const blockedHint = !origin || !destination;
   const blockedReason = useMemo(() => {
-    if (!originId) return "Choose an origin from the list. Demo mode cannot search other addresses.";
-    if (!destinationId) return "Choose a destination from the list. Demo mode cannot search other addresses.";
-    if (originId === destinationId) return "Origin and destination are the same place.";
-    return routeError;
-  }, [originId, destinationId, routeError]);
+    const pick = live ? "start typing an address and pick a suggestion" : "choose one from the list";
+    if (!origin && !destination) return `Choose an origin and a destination: ${pick}.`;
+    if (!origin) return `Choose an origin: ${pick}.`;
+    if (!destination) return `Choose a destination: ${pick}.`;
+    if (origin.id === destination.id) return "Origin and destination are the same place.";
+    if (routeError) return routeError;
+    if (route?.limitReason) return route.limitReason;
+    if (departureUtc < range.minUtc || departureUtc > range.maxUtc)
+      return `Departures from ${formatLocal(range.minUtc, zone)} to ${formatLocal(range.maxUtc, zone)} are available. ${range.note}`;
+    return null;
+  }, [live, origin, destination, routeError, route, departureUtc, range, zone]);
 
   const segments = analysis && !stale ? analysis.segments : null;
   const selected = segments?.find((s) => s.id === selectedSegment) ?? null;
@@ -155,34 +269,46 @@ export default function App({ services }: { services: Services }) {
     <div className="space-y-5">
       <Planner
         places={places}
-        originId={originId}
-        destinationId={destinationId}
+        search={services.routes.search}
+        suggest={services.routes.suggest}
+        mapCenter={mapCenter}
+        origin={origin}
+        destination={destination}
         departure={departure}
+        departureMin={utcToZonedInput(range.minUtc, zone)}
+        departureMax={utcToZonedInput(range.maxUtc, zone)}
+        timeZone={zone}
         vehicle={vehicle}
+        modelInputs={!!services.model}
+        events={live ? events : null}
         busy={state.status === "loading" || routeLoading}
         blockedReason={blockedReason}
-        onOrigin={setOriginId}
-        onDestination={setDestinationId}
+        blockedHint={blockedHint}
+        onOrigin={setOrigin}
+        onDestination={setDestination}
         onSwap={swap}
-        onDeparture={setDeparture}
+        onDeparture={(v) => setDepartureUtc(zonedToUtc(v, zone))}
         onVehicle={changeVehicle}
-        onAnalyze={analyze}
+        onEvents={setEvents}
+        onAnalyze={() => void analyze()}
       />
+      {routeLoading && <p className="text-xs text-slate-500">Finding driving routes…</p>}
+      <RouteChoices routes={routes} index={routeIndex} onIndex={setRouteIndex} />
       {route && <RouteHeader route={route} />}
       {!desktop && analysis && (
         <div className="h-56 rounded-2xl ring-1 ring-slate-200/80">
-          <Profile profile={analysis.profile} segments={segments} selectedSegment={selectedSegment} metric={metric} hoverDistance={hoverDistance} onMetric={setMetric} onHoverDistance={setHoverDistance} />
+          <Profile profile={analysis.profile} segments={segments} structures={analysis.terrain.structures} selectedSegment={selectedSegment} metric={metric} hoverDistance={hoverDistance} onMetric={setMetric} onHoverDistance={setHoverDistance} />
         </div>
       )}
-      {route && <AnalysisBody state={state.status === "ready" ? { ...state, stale } : state} onSelectSegment={selectFromList} onRetry={analyze} />}
+      {route && <AnalysisBody state={state.status === "ready" ? { ...state, stale } : state} onSelectSegment={selectFromList} onRetry={() => void analyze()} onCancel={() => abort.current?.abort()} withEstimate={!!services.estimates || !!services.model} model={services.model ? model : undefined} onRetryModel={() => setModelRetry((n) => n + 1)} onAssumptions={(a) => resurface(a, provider)} onProvider={(p) => resurface(assumptions, p)} />}
     </div>
   );
   const content =
-    tab === "plan" ? planContent : tab === "compare" ? <Compare services={services} analysis={stale ? null : analysis} vehicle={vehicle} onVehicle={changeVehicle} /> : <DataSources route={route} />;
+    tab === "plan" ? planContent : tab === "compare" ? <Compare services={services} analysis={stale ? null : analysis} vehicle={vehicle} provider={provider} onVehicle={changeVehicle} /> : <DataSources route={route} analysis={stale ? null : analysis} mode={services.mode} />;
 
   const padding = desktop
     ? { top: 60, right: 80, bottom: profileOpen ? 300 : 110, left: 440 }
-    : { top: 80, right: 60, bottom: sheetOpen ? 120 : 310, left: 40 };
+    : { top: segments ? 250 : 80, right: 60, bottom: sheetOpen ? 120 : 310, left: 40 };
   const attributionBottom = desktop ? (profileOpen ? 248 : 62) : 0;
 
   return (
@@ -190,6 +316,9 @@ export default function App({ services }: { services: Services }) {
       <RouteMap
         route={route}
         segments={segments}
+        road={segments && analysis ? analysis.road : null}
+        profile={segments && analysis ? analysis.profile : null}
+        legend={desktop ? { bottom: profileOpen ? 260 : 74, left: 428 } : { top: 96, left: 12 }}
         selectedSegment={selectedSegment}
         hoverDistance={hoverDistance}
         focus={focus}
@@ -197,6 +326,8 @@ export default function App({ services }: { services: Services }) {
         attributionBottom={attributionBottom}
         onHoverDistance={setHoverDistance}
         onSelectSegment={setSelectedSegment}
+        demand={!!services.estimates}
+        onView={setMapCenter}
       />
 
       {desktop ? (
@@ -205,7 +336,7 @@ export default function App({ services }: { services: Services }) {
             <div className="space-y-3 px-5 pb-3 pt-4">
               <div className="flex items-center justify-between">
                 <Logo />
-                <SimBadge>Demo mode</SimBadge>
+                <ModeSwitch mode={services.mode} onMode={onMode} />
               </div>
               <Nav tab={tab} onTab={setTab} />
             </div>
@@ -215,6 +346,7 @@ export default function App({ services }: { services: Services }) {
             <Profile
               profile={analysis?.profile ?? null}
               segments={segments}
+              structures={analysis?.terrain.structures}
               selectedSegment={selectedSegment}
               metric={metric}
               hoverDistance={hoverDistance}
@@ -234,7 +366,7 @@ export default function App({ services }: { services: Services }) {
         <>
           <div className="absolute z-10 left-3 top-3 flex items-center gap-2 rounded-2xl bg-white/95 px-3 py-2 shadow-float backdrop-blur">
             <Logo />
-            <SimBadge>Demo</SimBadge>
+            <ModeSwitch mode={services.mode} onMode={onMode} />
           </div>
           {selected && (
             <div className="absolute z-20 left-3 top-16">

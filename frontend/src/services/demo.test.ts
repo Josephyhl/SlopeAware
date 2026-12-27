@@ -1,11 +1,13 @@
 import stowe from "../data/stowe_route.json";
 import type { Vehicle } from "../types";
 import { analyzeRoute } from "./analysis";
-import { DEMO_PLACES, UnsupportedRouteError, createDemoServices, demoEstimate, demoRoutes, demoSurface, demoTerrain } from "./demo";
+import { DEMO_PLACES, STOWE_BUNDLE, UnsupportedRouteError, createDemoServices, demoData, demoEstimate, demoRoute, demoRoutes } from "./demo";
+import { reverseControls } from "./road";
+import { DEFAULT_DEPARTURE } from "./weather";
 import type { RouteFeatures } from "./types";
 
 const [A, B] = DEMO_PLACES.map((p) => p.id);
-const vehicle: Vehicle = { vehicleType: "suv", drivetrain: "awd", tireType: "all_season", tractionDevice: "none" };
+const vehicle: Vehicle = { vehicleType: "suv", drivetrain: "awd", tireType: "all_season", tractionDevice: "none", transmission: "automatic", speedKmh: 30 };
 const features: RouteFeatures = {
   totalDistanceM: 12000,
   maxUphillGradePct: 7,
@@ -20,7 +22,7 @@ const features: RouteFeatures = {
 
 describe("demo route service", () => {
   it("serves the real Phase 9A route unchanged", async () => {
-    const route = await demoRoutes.getRoute(A, B);
+    const route = demoRoute(A, B);
     const line = stowe.features.find((f) => f.properties.role === "route")!;
     expect(route.coordinates).toHaveLength(425);
     expect(route.coordinates[0]).toEqual(line.geometry.coordinates[0]);
@@ -33,31 +35,23 @@ describe("demo route service", () => {
   });
 
   it("reverses the same geometry when swapped", async () => {
-    const forward = await demoRoutes.getRoute(A, B);
-    const back = await demoRoutes.getRoute(B, A);
+    const forward = demoRoute(A, B);
+    const back = demoRoute(B, A);
     expect(back.reversed).toBe(true);
     expect(back.origin.id).toBe(B);
     expect(back.coordinates[0]).toEqual(forward.coordinates[424]);
   });
 
   it("refuses routes it does not have", async () => {
-    await expect(demoRoutes.getRoute(A, A)).rejects.toBeInstanceOf(UnsupportedRouteError);
-    await expect(demoRoutes.getRoute(A, "boston")).rejects.toThrow(/Demo mode/);
+    const [a, b] = DEMO_PLACES;
+    expect(() => demoRoute(A, A)).toThrow(UnsupportedRouteError);
+    await expect(demoRoutes.getRoutes(a, { ...b, id: "boston" })).rejects.toThrow(/Demo mode/);
+    expect(await demoRoutes.getRoutes(a, b)).toHaveLength(1);
+    await expect(demoData.prepare({ ...demoRoute(A, B), id: "elsewhere" }, "", [], () => undefined)).rejects.toThrow(/only has the Stowe route/);
   });
 });
 
 describe("demo fixtures", () => {
-  it("are deterministic and depend on departure", async () => {
-    const route = await demoRoutes.getRoute(A, B);
-    const profile = await demoTerrain.profile(route, 25);
-    expect(profile).toEqual(await demoTerrain.profile(route, 25));
-    const a = await demoSurface.forecast(route, "2027-01-16T07:30", profile);
-    expect(a).toEqual(await demoSurface.forecast(route, "2027-01-16T07:30", profile));
-    const b = await demoSurface.forecast(route, "2027-02-03T07:30", profile);
-    expect(b.snowCoverage).not.toEqual(a.snowCoverage);
-    for (const x of [...a.snowCoverage, ...a.iceCoverage]) expect(x).toBeGreaterThanOrEqual(0);
-  });
-
   it("labels the estimate as a demo heuristic in [0, 1]", () => {
     const e = demoEstimate(features, vehicle);
     expect(e.source).toBe("demo_heuristic");
@@ -74,20 +68,55 @@ describe("demo fixtures", () => {
     const dry = { ...features, snowCoveredRatio: 0, icyRatio: 0, steepIceDistanceM: 0, steepSnowDistanceM: 0, unplowedRatio: 0, maxUphillGradePct: 3 };
     expect(demoEstimate(dry, vehicle).value).toBe(0);
   });
+
+  it("flips stops that apply to one direction only", () => {
+    const one = { node: "n", kind: "stop", atM: 100, direction: "forward", applies: true };
+    const flipped = reverseControls([one, { ...one, node: "m", direction: null, applies: null }], 1000);
+    expect(flipped.map((c) => [c.node, c.atM, c.applies])).toEqual([["m", 900, null], ["n", 900, false]]);
+  });
 });
 
 describe("analyzeRoute", () => {
   it("covers the route with segments and mirrors grades when reversed", async () => {
-    const services = createDemoServices(0);
-    const forward = await analyzeRoute(services, await demoRoutes.getRoute(A, B), "2027-01-16T07:30", vehicle);
-    const back = await analyzeRoute(services, await demoRoutes.getRoute(B, A), "2027-01-16T07:30", vehicle);
+    const { estimates } = createDemoServices(0);
+    const forward = await analyzeRoute(STOWE_BUNDLE, demoRoute(A, B), DEFAULT_DEPARTURE, vehicle, undefined, undefined, estimates);
+    const back = await analyzeRoute(STOWE_BUNDLE, demoRoute(B, A), DEFAULT_DEPARTURE, vehicle, undefined, undefined, estimates);
     const segs = forward.segments;
     expect(segs[0].startM).toBe(0);
     expect(segs[segs.length - 1].endM).toBeCloseTo(forward.profile[forward.profile.length - 1].distanceM);
-    expect(forward.summary.elevationGainM).toBeGreaterThan(forward.summary.elevationLossM);
-    expect(back.summary.maxUphillGradePct).toBeCloseTo(forward.summary.maxDownhillGradePct, 0);
+    // Matches data/processed/stowe_terrain_summary.json from the Python pipeline.
+    expect(forward.summary.elevationGainM).toBeCloseTo(288.9, 0);
+    expect(forward.summary.elevationLossM).toBeCloseTo(44.1, 0);
+    expect(forward.summary.maxUphillGradePct).toBeCloseTo(11.47, 1);
+    expect(forward.summary.maxDownhillGradePct).toBeCloseTo(10.68, 1);
+    expect(back.summary.elevationGainM).toBeCloseTo(forward.summary.elevationLossM, 6);
+    expect(back.summary.elevationLossM).toBeCloseTo(forward.summary.elevationGainM, 6);
+    expect(back.summary.maxUphillGradePct).toBe(forward.summary.maxDownhillGradePct);
+    expect(back.summary.netGradePct).toBeCloseTo(-forward.summary.netGradePct, 6);
+    expect(forward.simulated.elevation).toBe(false);
     expect(forward.simulated.estimate).toBe(true);
-    const share = Object.values(forward.summary.plowShare).reduce((a, b) => a + b, 0);
-    expect(share).toBeCloseTo(1);
+    expect(forward.summary.maintenanceShare.reduce((a, b) => a + b.share, 0)).toBeCloseTo(1);
+    expect(forward.simulated.surface).toBe(false);
+    expect(forward.simulated.road).toBe(false);
+    for (const key of ["material", "class", "winter", "access"] as const)
+      expect(forward.summary.roadShare[key].reduce((a, c) => a + c.share, 0)).toBeCloseTo(1);
+    expect(forward.segments[20].road.name).toBe("Mountain Road");
+    expect(back.segments[0].road.highway).toBe("service");
+    expect(back.segments[back.segments.length - 2].road.name).toBe("Mountain Road");
+  });
+
+  it("produces no estimate without an estimate service", async () => {
+    const a = await analyzeRoute(STOWE_BUNDLE, demoRoute(A, B), DEFAULT_DEPARTURE, vehicle);
+    expect(a.estimate).toBeNull();
+    expect(a.simulated.estimate).toBe(false);
+  });
+
+  it("keeps terrain and marks road and surface unknown when those stages failed", async () => {
+    const partial = { ...STOWE_BUNDLE, road: null, weather: null, surface: null, errors: { roads: "Overpass timed out", weather: "Open-Meteo failed" } };
+    const a = await analyzeRoute(partial, demoRoute(A, B), DEFAULT_DEPARTURE, vehicle);
+    expect(a.summary.maxUphillGradePct).toBeCloseTo(11.47, 1);
+    expect(a.summary.unknownSurfaceShare).toBe(1);
+    expect(a.summary.roadShare.material.every((c) => c.unknown)).toBe(true);
+    expect(a.conditions.description).toBe("Weather unavailable");
   });
 });
