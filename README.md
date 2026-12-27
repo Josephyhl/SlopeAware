@@ -571,6 +571,28 @@ The report is [docs/vehicle_dynamics_10c6b1.md](docs/vehicle_dynamics_10c6b1.md)
   - Pilot route rates: RWD up (up to +0.46), AWD/4WD down, FWD hill starts up; 4 % of routes change category.
 - **Not done.** No dataset regeneration, no retraining.
 
+### Ice friction and braking (Phase 10C.6B.2)
+
+The report is [docs/ice_friction_10c6b2.md](docs/ice_friction_10c6b2.md). Sources are in [docs/ice_friction_evidence_10c6b2.md](docs/ice_friction_evidence_10c6b2.md).
+
+- **Why ice stops were too short.**
+  - The simulator ignores the steep loss of grip near 0 °C. Paired vehicle tests lose 35–45 %; studded tyres lose 12 %.
+  - The winter ice row (0.19) is above five of six temperature-stated vehicle tests (0.095–0.20 g; median 0.117).
+  - Rig and peak friction overstate ABS vehicle performance.
+  - JAF fitted chains and socks to summer tyres, not all-season.
+- **Experimental model "ice-exp1".** It lives in `src/slopeaware/experimental/ice_friction.py`, with config `configs/experimental/ice_friction_exp1.json`. Only ice rows change:
+  - Cold-ice braking is the median of temperature-stated whole-vehicle ABS tests, for summer, winter and studded tyres only. All-season and all-weather keep v2, for lack of tests.
+  - One temperature curve applies to every ice row: factor 1 to −3 °C, then down to 0.60 at 0 °C (0.88 for studded tyres).
+  - Direction ratios, device ratios, coverage and wet-ice handling stay as in v2.
+- **Accuracy against 23 vehicle tests not used to build it.**
+  - Typical error factor: 1.57 → 1.19. Points within ±25 %: 4 → 16. JAF 2017: 2.09 → 1.29.
+  - Still off: all-season and socks on JAF ice (about 1.5×) and cold Nordic tyres (about 0.8×). Traction, lateral and downhill braking on ice lack direct tests.
+- **Effects.**
+  - Winter tyre at 0 °C: a 40 km/h level stop goes from 31 to 77 m (JAF: 79 m). The steepest stoppable downhill falls from 20 to 8 %. The FWD climb falls from 9.6 to 2.9 %.
+  - In a 300-route icy pilot, route rates rise by +0.036 (v2 rules) and +0.045 (with v3-exp1 and dyn-exp1), mostly on warm ice and winter tyres.
+  - v2 is identical to production and features are unchanged.
+- **Not done.** No dataset regeneration, no retraining; deep snow, production and frozen artifacts are unchanged.
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.

@@ -1,0 +1,8 @@
+{
+  "base": "configs/dataset_v2_dynamic_50k.json",
+  "label_rules": "v2",
+  "vehicle_dynamics": "v2",
+  "ice_friction": "ice-exp1",
+  "status": "experimental, Phase 10C.6B.2; not used by production, the app or any dataset",
+  "description": "v2 labels with ice rows from whole-vehicle ABS ice tests: cold-ice braking level where at least three temperature-stated tests exist, and one near-0 C temperature curve for every ice row. Nothing else changes."
+}
