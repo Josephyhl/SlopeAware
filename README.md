@@ -522,6 +522,17 @@ The report is [docs/label_sensitivity_10c6a.md](docs/label_sensitivity_10c6a.md)
 - **Compaction** (needed for packed snow, and for fresh over packed snow) moves labels both ways with little net effect. It makes 5.6 % of routes ineligible, because packed snow on unpaved roads has no friction row, and its rate has no evidence behind it.
 - **Decision.** A new label version (wet ice to the ice row, slush to its row) and relabelling of the roughly 10,000 affected routes are justified. Compaction and registry recalibration are not part of it. Nothing was regenerated.
 
+### Versioned v3 label rules, pilot (Phase 10C.6A.1)
+
+The report is [docs/label_v3_pilot_10c6a1.md](docs/label_v3_pilot_10c6a1.md).
+
+- **Rules and config.** The rules are in `src/slopeaware/experimental/label_rules.py`, with two versions: "v2" (frozen) and "v3-exp1". The config `configs/experimental/label_v3_exp1.json` names its base (the 50k config) and its label rules, and may override nothing else.
+- **What v3-exp1 changes.** Wet ice uses the ice row, and slush uses its own row. Coefficients, compaction (off), plan and seeds are unchanged. Production code and defaults are untouched.
+- **Pilot.** 300 routes, each run as production, "v2" and v3-exp1.
+  - "v2" matches production exactly over the whole output, and reproduces all 15 stored targets.
+  - v3 leaves features unchanged. It raises wet-ice routes by +0.31 on average and slush routes by +0.11; other routes do not change.
+- **Not done.** No v3 dataset was generated and no model was retrained.
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.
