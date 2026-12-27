@@ -207,7 +207,8 @@ def match_route_chunked(lat, lon, features, chunk_points=400, max_work=2e9, **kw
             parts[-1] = Match(*(np.r_[getattr(prev, k), getattr(prev, k)[-1:]] for k in FIELDS))
             continue
         part = match_route(a, b, [features[j] for j in near], **kwargs)
-        part.feature = np.where(part.feature >= 0, near[np.maximum(part.feature, 0)], -1)
+        ids = near[np.maximum(part.feature, 0)] if len(near) else np.full(len(part.feature), -1)
+        part.feature = np.where(part.feature >= 0, ids, -1)
         parts.append(part)
     return Match(*(np.concatenate([getattr(p, k) for p in parts]) for k in FIELDS))
 

@@ -145,3 +145,16 @@ def test_incomplete_contact_reaches_route_denominator(config):
     assert 900 < diag["route_evaluable_sample_count"] < 1100
     assert diag["route_unknown_sample_count"] + diag["route_evaluable_sample_count"] == 2000
     pd.testing.assert_series_equal(pd.Series(original["features"]), pd.Series(sample["features"]))
+
+
+def test_dynamic_speed_rows_keep_features_and_match_kinematics(config):
+    plan, roads = make_plan(config)
+    row = next(r for r in plan if r["speed_kmh"] >= 30)
+    road = roads[row["road_id"]]
+    steady = run_one(config | dict(samples=200), row, road)
+    dynamic = run_one(config | dict(samples=200, speed_profile="typical"), row, road)
+    assert "kinematics" not in steady
+    pd.testing.assert_series_equal(pd.Series(steady["features"]), pd.Series(dynamic["features"]))
+    k, d = dynamic["kinematics"], dynamic["diagnostics"]
+    assert k["dyn_min_speed_kmh"] == pytest.approx(d["min_local_speed_mps"] * 3.6)
+    assert k["dyn_max_lateral_g"] <= 0.3 + 1e-9

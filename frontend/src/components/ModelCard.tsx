@@ -1,6 +1,6 @@
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { label, pct } from "../lib/format";
-import type { Applicability, ModelEstimate, ModelPartial, ModelReason, ModelScenario } from "../services/types";
+import type { Applicability, ModelEstimate, ModelPartial, ModelReason, ModelScenario, SpeedMode } from "../services/types";
 import { SimBadge, Skeleton } from "./ui";
 
 export type ModelState =
@@ -84,7 +84,8 @@ export function Reasons({ reasons }: { reasons: ModelReason[] }) {
         <li key={`${r.status}${r.message}`} className="flex gap-2 text-xs leading-snug">
           <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ring-1 ${STATUS_CLASS[r.status]}`} aria-label={STATUS_LABEL[r.status]} />
           <span className="text-slate-600">
-            {r.message} <span className="text-slate-400">({r.where})</span>
+            {r.text ?? r.message} <span className="text-slate-400">({r.where})</span>
+            {r.text && r.text !== r.message && <span className="block font-mono text-[10.5px] text-slate-400">{r.message}</span>}
           </span>
         </li>
       ))}
@@ -110,7 +111,7 @@ export function modelHeadline(data: ModelEstimate) {
   };
 }
 
-export default function ModelCard({ state, onRetry }: { state: ModelState; onRetry: () => void }) {
+export default function ModelCard({ state, onRetry, speedMode = "constant" }: { state: ModelState; onRetry: () => void; speedMode?: SpeedMode }) {
   const head = (
     <div className="flex items-center justify-between gap-2">
       <h3 id="model-title" className="text-[13px] font-semibold text-navy">
@@ -137,6 +138,18 @@ export default function ModelCard({ state, onRetry }: { state: ModelState; onRet
         <button type="button" onClick={onRetry} className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-canvas">
           <RotateCw size={13} /> Retry
         </button>
+      </section>
+    );
+
+  if (speedMode === "dynamic")
+    return (
+      <section aria-labelledby="model-title" className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
+        {head}
+        <p className="mt-2 text-[15px] font-semibold text-navy">No v1.0 estimate for geometry-adjusted speeds</p>
+        <p className="mt-1 text-[12px] leading-snug text-slate-600">
+          Model v1.0 learned from simulations at one constant speed. Its labels have not been shown to match a driver who slows for turns and stops, so it
+          is not applied here. Switch the speed profile to Constant to see the v1.0 estimate.
+        </p>
       </section>
     );
 
@@ -188,7 +201,7 @@ export default function ModelCard({ state, onRetry }: { state: ModelState; onRet
             {status === "outside"
               ? "Part of the route lies outside the roads the model was trained on, so any number would be an extrapolation."
               : "Inputs the model needs are missing."}{" "}
-            {blocking.length > 0 && !partials.length && `${blocking[0].message} (${blocking[0].where}).`}
+            {blocking.length > 0 && !partials.length && `${blocking[0].text ?? blocking[0].message} (${blocking[0].where}).`}
           </p>
           {partials.length > 0 && <PartialResult partials={partials} />}
         </div>

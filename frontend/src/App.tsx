@@ -1,10 +1,12 @@
 import { BarChart3, Navigation } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { coverageGaps, modelCoverage } from "./lib/coverage";
+import { sliceLine } from "./lib/geo";
 import { AnalysisBody, type AnalysisState, type ModelState, RouteHeader } from "./components/Analysis";
 import Compare from "./components/Compare";
 import DataSources from "./components/DataSources";
 import Planner from "./components/Planner";
-import Profile, { type Metric } from "./components/Profile";
+import Profile, { type Metric, type SpeedState } from "./components/Profile";
 import SegmentCard from "./components/SegmentCard";
 import { Segmented, SimBadge } from "./components/ui";
 import { formatLocal, utcToZonedInput, zonedToUtc } from "./lib/time";
@@ -12,7 +14,7 @@ import { useMediaQuery } from "./hooks/useMediaQuery";
 import RouteMap from "./map/RouteMap";
 import { analyzeRoute } from "./services/analysis";
 import { DEFAULT_ASSUMPTIONS } from "./services/surface";
-import type { CustomEventInput, ForecastProvider, MaintenanceAssumptions, Services } from "./services/types";
+import type { CustomEventInput, ForecastProvider, MaintenanceAssumptions, ModeChoice, Services, SpeedMode } from "./services/types";
 import { DEFAULT_DEPARTURE, STOWE_TZ } from "./services/weather";
 import type { LonLat, Place, Route, Vehicle } from "./types";
 import { duration, km } from "./lib/format";
@@ -105,6 +107,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
   const [departureUtc, setDepartureUtc] = useState(() => (live ? Math.ceil(Date.now() / HOUR) * HOUR : zonedToUtc(DEFAULT_DEPARTURE, STOWE_TZ)));
   const [vehicle, setVehicle] = useState<Vehicle>(DEFAULT_VEHICLE);
   const [events, setEvents] = useState<CustomEventInput[]>([]);
+  const [mode, setMode] = useState<ModeChoice>({ mode: "full", lastMileKm: 5 });
   const [assumptions, setAssumptions] = useState<MaintenanceAssumptions>(DEFAULT_ASSUMPTIONS);
   const [provider, setProvider] = useState<ForecastProvider>("open_meteo");
   const [routes, setRoutes] = useState<Route[]>([]);
@@ -119,6 +122,8 @@ export default function App({ services, onMode }: { services: Services; onMode?:
   const [selectedSegment, setSelectedSegment] = useState<number | null>(null);
   const [focus, setFocus] = useState<{ coordinates: LonLat[]; nonce: number } | null>(null);
   const [metric, setMetric] = useState<Metric>("elevation");
+  const [speedMode, setSpeedMode] = useState<SpeedMode>("constant");
+  const [speed, setSpeed] = useState<SpeedState>({ status: "idle" });
   const [profileOpen, setProfileOpen] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mapCenter, setMapCenter] = useState<LonLat | null>(null);
@@ -155,7 +160,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
     setHoverDistance(null);
   }, [route?.id]);
 
-  const inputKey = `${departure}|${JSON.stringify(events)}`;
+  const inputKey = `${departure}|${JSON.stringify(events)}|${live ? `${mode.mode}${mode.lastMileKm}` : ""}`;
   const analysis = state.status === "ready" ? state.analysis : null;
   const stale = !!analysis && analyzedKey !== inputKey;
   const analysisId = analysis?.bundle.analysisId ?? null;
@@ -178,6 +183,24 @@ export default function App({ services, onMode }: { services: Services; onMode?:
     };
   }, [services, analysisId, vehicleKey, provider, modelRetry]);
 
+  const cruiseKmh = vehicle.speedKmh;
+  useEffect(() => {
+    const fetchSpeed = services.model?.speedProfile;
+    if (!fetchSpeed || !analysisId || speedMode !== "dynamic") {
+      setSpeed({ status: "idle" });
+      return;
+    }
+    let cancelled = false;
+    setSpeed({ status: "loading" });
+    fetchSpeed(analysisId, cruiseKmh)
+      .then((data) => !cancelled && setSpeed({ status: "ready", data }))
+      .catch((e: Error) => !cancelled && setSpeed({ status: "error", message: e.message }));
+    return () => {
+      cancelled = true;
+    };
+  }, [services, analysisId, cruiseKmh, speedMode]);
+  const speedProps = { cruiseKmh, speed: services.model?.speedProfile ? speed : undefined, speedMode, onSpeedMode: setSpeedMode };
+
   const analyze = useCallback(async () => {
     if (!route) return;
     abort.current?.abort();
@@ -193,6 +216,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
         live ? events : [],
         (p) => id === request.current && setState({ status: "loading", progress: p }),
         controller.signal,
+        live ? mode : undefined,
       );
       const next = await analyzeRoute(bundle, route, departure, vehicle, assumptions, provider, services.estimates);
       if (id !== request.current) return;
@@ -203,7 +227,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
       const error = e as Error;
       setState({ status: "error", message: error.name === "AbortError" ? "Analysis cancelled." : error.message });
     }
-  }, [services, live, route, departureUtc, departure, events, inputKey, vehicle, assumptions, provider]);
+  }, [services, live, route, departureUtc, departure, events, mode, inputKey, vehicle, assumptions, provider]);
 
   // Surface assumptions only change the estimate, so recompute from the same bundle without a loading state.
   const resurface = useCallback(
@@ -264,6 +288,13 @@ export default function App({ services, onMode }: { services: Services; onMode?:
     if (!desktop) setSheetOpen(false);
   };
 
+  const focusRange = (startM: number, endM: number) => {
+    if (!route) return;
+    setFocus({ coordinates: sliceLine(route.coordinates, route.distanceAlongM, startM, endM), nonce: Date.now() });
+    if (!desktop) setSheetOpen(false);
+  };
+  const gaps = useMemo(() => (analysis && !stale ? coverageGaps(analysis, modelCoverage(model.status === "ready" ? model.data : null)) : null), [analysis, stale, model]);
+
   const planContent = (
     <div className="space-y-5">
       <Planner
@@ -280,6 +311,9 @@ export default function App({ services, onMode }: { services: Services; onMode?:
         vehicle={vehicle}
         modelInputs={!!services.model}
         events={live ? events : null}
+        mode={live ? mode : undefined}
+        onMode={setMode}
+        routeKm={route ? route.osrmDistanceM / 1000 : null}
         busy={state.status === "loading" || routeLoading}
         blockedReason={blockedReason}
         blockedHint={blockedHint}
@@ -295,11 +329,11 @@ export default function App({ services, onMode }: { services: Services; onMode?:
       <RouteChoices routes={routes} index={routeIndex} onIndex={setRouteIndex} />
       {route && <RouteHeader route={route} />}
       {!desktop && analysis && (
-        <div className="h-56 rounded-2xl ring-1 ring-slate-200/80">
-          <Profile profile={analysis.profile} segments={segments} structures={analysis.terrain.structures} selectedSegment={selectedSegment} metric={metric} hoverDistance={hoverDistance} onMetric={setMetric} onHoverDistance={setHoverDistance} />
+        <div className={`${metric === "speed" ? "h-72" : "h-56"} rounded-2xl ring-1 ring-slate-200/80`}>
+          <Profile profile={analysis.profile} segments={segments} structures={analysis.terrain.structures} selectedSegment={selectedSegment} metric={metric} hoverDistance={hoverDistance} onMetric={setMetric} onHoverDistance={setHoverDistance} {...speedProps} />
         </div>
       )}
-      {route && <AnalysisBody state={state.status === "ready" ? { ...state, stale } : state} onSelectSegment={selectFromList} onRetry={() => void analyze()} onCancel={() => abort.current?.abort()} withEstimate={!!services.estimates || !!services.model} model={services.model ? model : undefined} onRetryModel={() => setModelRetry((n) => n + 1)} onAssumptions={(a) => resurface(a, provider)} onProvider={(p) => resurface(assumptions, p)} sources={<DataSources route={route} analysis={analysis} mode={services.mode} />} />}
+      {route && <AnalysisBody state={state.status === "ready" ? { ...state, stale } : state} onSelectSegment={selectFromList} onRetry={() => void analyze()} onCancel={() => abort.current?.abort()} withEstimate={!!services.estimates || !!services.model} model={services.model ? model : undefined} speedMode={speedMode} onRetryModel={() => setModelRetry((n) => n + 1)} onAssumptions={(a) => resurface(a, provider)} onProvider={(p) => resurface(assumptions, p)} onFocusRange={focusRange} sources={<DataSources route={route} analysis={analysis} mode={services.mode} />} />}
     </div>
   );
   const content =
@@ -326,6 +360,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
         onHoverDistance={setHoverDistance}
         onSelectSegment={setSelectedSegment}
         demand={!!services.estimates}
+        gaps={gaps}
         onView={setMapCenter}
       />
 
@@ -352,6 +387,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
               onMetric={setMetric}
               onHoverDistance={setHoverDistance}
               loading={state.status === "loading"}
+              {...speedProps}
               collapsible={{ open: profileOpen, onToggle: () => setProfileOpen(!profileOpen) }}
             />
           </div>

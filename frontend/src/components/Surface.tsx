@@ -4,7 +4,7 @@ import { label, pct } from "../lib/format";
 import { categoryShare } from "../lib/road";
 import { CONDITION, conditionCategory, fmtRange, MAINTENANCE_LABEL } from "../lib/surface";
 import { formatLocal, utcToZonedInput } from "../lib/time";
-import { estimateAt, intervalAt, jurisdictionOf, maintenanceOptions, scenarios } from "../services/surface";
+import { coveringAt, estimateAt, intervalAt, jurisdictionOf, maintenanceOptions, scenarios } from "../services/surface";
 import type { ForecastProvider, Jurisdiction, Maintenance, MaintenanceAssumptions, SurfaceSnapshot } from "../services/types";
 import type { RouteAnalysis } from "../types";
 import { ShareBar } from "./Analysis";
@@ -14,7 +14,9 @@ function context(analysis: RouteAnalysis) {
   const snap = analysis.bundle.surface!;
   const hours = snap.hours.map((h) => Date.parse(h));
   const valid = Date.parse(snap.validTimeUtc);
-  return { snap, hours, now: hours.filter((h) => h <= valid).length - 1, tz: analysis.bundle.timeZone, places: analysis.bundle.places };
+  // Places in stretches without a surface analysis have nothing to show.
+  const analysed = analysis.bundle.places.filter((p) => intervalAt(snap, p.forwardM).unit >= 0);
+  return { snap, hours, now: hours.filter((h) => h <= valid).length - 1, tz: analysis.bundle.timeZone, places: analysed.length ? analysed : analysis.bundle.places };
 }
 
 const JURISDICTIONS: { id: Jurisdiction; label: string }[] = [
@@ -27,9 +29,10 @@ const JURISDICTIONS: { id: Jurisdiction; label: string }[] = [
 function placeInfo(analysis: RouteAnalysis, snap: SurfaceSnapshot, forwardM: number) {
   const total = analysis.profile[analysis.profile.length - 1].distanceM;
   const d = analysis.route.reversed ? total - forwardM : forwardM;
-  const road = analysis.road.intervals.find((r) => d >= r.startM && d < r.endM) ?? analysis.road.intervals[analysis.road.intervals.length - 1];
+  const road = coveringAt(analysis.road.intervals, d);
   const jurisdiction = jurisdictionOf(road.winter.responsibility);
-  return { unit: intervalAt(snap, forwardM).unit, jurisdiction, maintenance: analysis.assumptions[jurisdiction], distanceM: d };
+  const part = intervalAt(snap, forwardM);
+  return { unit: part.unit, hour: part.hour ?? null, jurisdiction, maintenance: analysis.assumptions[jurisdiction], distanceM: d };
 }
 
 const fixed = (v: number | null, digits: number) => (v === null ? "–" : v.toFixed(digits));
@@ -271,7 +274,7 @@ function ScenarioTable({ analysis }: { analysis: RouteAnalysis }) {
             <tr key={m} className={infos.some((i) => i.maintenance === m) ? "bg-ice/50" : ""}>
               <td className="py-1 text-slate-600">{MAINTENANCE_LABEL[m].replace(" before", "")}</td>
               {infos.map((i, k) => {
-                const e = estimateAt(snap, i.unit, hour, m, analysis.provider);
+                const e = estimateAt(snap, i.unit, i.hour ?? hour, m, analysis.provider);
                 return (
                   <td key={k} className="pl-2 text-right text-navy">
                     {fixed(e.snowCm, 1)} / {fixed(e.iceMm, 2)}
@@ -284,7 +287,7 @@ function ScenarioTable({ analysis }: { analysis: RouteAnalysis }) {
             <td className="py-1 text-slate-600">Other forecast</td>
             {infos.map((i, k) => {
               const other = analysis.provider === "nws" ? "open_meteo" : "nws";
-              const e = estimateAt(snap, i.unit, hour, "none", other);
+              const e = estimateAt(snap, i.unit, i.hour ?? hour, "none", other);
               return (
                 <td key={k} className="pl-2 text-right text-slate-500">
                   {analysis.weather.kind === "forecast" ? `${fixed(e.snowCm, 1)} / ${fixed(e.iceMm, 2)}` : "–"}

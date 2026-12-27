@@ -61,9 +61,13 @@ def build_road(cfg, i, vertical, horizontal, used=()):
         grade = heights.uniform(low, high)
         if vertical.endswith("climb"):
             grade = heights.uniform(min(high, max(10, low)), high)
+        climb = None
+        if "climb_m" in cfg and vertical.endswith("climb"):
+            climb = min(heights.uniform(*cfg["climb_m"]), length)
         profile = generate_road(
             vertical,
             **args,
+            segment_length_m=climb,
             grade_pct=None if vertical in ("flat", "mixed_mountain_road") else grade,
             random_seed=elevation_seed,
             minimum_grade_pct=-high,
@@ -77,11 +81,15 @@ def build_road(cfg, i, vertical, horizontal, used=()):
             elif horizontal == "gentle_curve":
                 a = min(b, max(a, 80))
             radius = rng.uniform(a, b)
+        angle = None
+        if "turn_angle_deg" in cfg and horizontal in ("sharp_curve", "hairpin_turn"):
+            angle = rng.uniform(*cfg["turn_angle_deg"])
         try:
             geometry = generate_geometry(
                 horizontal,
                 **args,
                 turn_radius_m=radius,
+                turn_angle_deg=angle,
                 turn_direction=str(rng.choice(["left", "right"])),
                 random_seed=seed(geo_seed, attempt, 1),
             )

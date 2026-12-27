@@ -15,6 +15,7 @@ from sklearn.preprocessing import OneHotEncoder
 from xgboost import XGBRegressor
 
 from slopeaware.dataset.features import SPATIAL, pilot_inputs
+from slopeaware.dataset.kinematics import GEOMETRY, KINEMATIC
 from slopeaware.dataset.schema import CATEGORIES
 from slopeaware.surface.local import LOCAL
 
@@ -51,6 +52,17 @@ def derived(x):
         },
         index=x.index,
     )
+
+
+# Phase 10C.2.3: width has no simulator role and no predictive weight (route_domain_width.md),
+# and the speed-squared interactions assume one constant speed.
+DYNAMIC_DROPPED = ("avg_road_width_m", *INTERACTIONS)
+
+
+def dynamic_inputs(x, kinematics):
+    """Experimental inputs for dynamic-speed labels: V2 inputs plus the kinematics table."""
+    cols = [*GEOMETRY, *KINEMATIC]
+    return x.drop(columns=list(DYNAMIC_DROPPED), errors="ignore").join(kinematics[cols])
 
 
 def _with_local(x, local):

@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
@@ -9,6 +10,8 @@ from shapely.geometry import LineString, Point
 from slopeaware.dataset import real_roads as rr
 from slopeaware.dataset.sampling import surface_profile
 from slopeaware.simulation.weather import START, generate_weather
+
+ROOT = Path(__file__).parents[1]
 
 
 def test_parse_tags():
@@ -153,3 +156,24 @@ def test_streaming_write(tmp_path):
     local = pd.read_csv(tmp_path / "local.csv").set_index("scenario_id")
     assert local.hazard_run_count["s2"] == 2
     assert not list(tmp_path.glob("*.tmp"))
+
+
+@pytest.mark.skipif(not (ROOT / "data/raw/v2_real/cells").exists(), reason="no real windows")
+def test_expandable_plan_keeps_rows_and_validation():
+    from slopeaware.dataset.configuration import digest
+    from slopeaware.dataset.v2 import load_windows, make_plan_expandable, spec_key
+
+    cfg = json.loads((ROOT / "configs/dataset_v2_dynamic_smoke.json").read_text())
+    cfg |= dict(validation=dict(synthetic_roads=3, real_configurations=8))
+    small = cfg | dict(train=dict(synthetic_roads=4, real_configurations=10))
+    large = cfg | dict(train=dict(synthetic_roads=8, real_configurations=30), output_dir="x")
+    windows = load_windows([ROOT / f for f in cfg["real_folders"]], True)
+    a, _ = make_plan_expandable(small, windows)
+    b, _ = make_plan_expandable(large, windows)
+    by_id = {r["scenario_id"]: digest(r) for r in b}
+    assert all(by_id[r["scenario_id"]] == digest(r) for r in a)
+    val = sorted(r["scenario_id"] for r in a if r["split"] == "validation")
+    assert val == sorted(r["scenario_id"] for r in b if r["split"] == "validation")
+    assert len(b) - len(a) == 4 * cfg["per_road"] + 20
+    assert spec_key(small) == spec_key(large)
+    assert {r["cohort"] for r in b} <= {"train", "ordinary", "representative", "stress"}

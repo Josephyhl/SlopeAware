@@ -12,6 +12,7 @@ import pandas as pd
 from scipy.ndimage import gaussian_filter1d
 
 from ..dataset.features import SPATIAL, extract, pilot_inputs
+from ..dataset.kinematics import geometry_features, kinematic_features
 from ..roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
 from ..roads.maintenance import MaintenanceObservation, MaintenancePolicy
 from ..roads.route_attributes import ROAD_TYPES, carriageway
@@ -22,6 +23,7 @@ from ..terrain.curvature import point_curvature
 from ..terrain.features import interval_grades
 from ..terrain.geometry import RoadGeometry
 from ..terrain.profile import RoadProfile
+from ..vehicle.speed_profile import road_profile
 
 # Training roads were 200.6–1999.96 m long (99% under 1975 m); windows stay below that.
 WINDOW_M = 1950.0
@@ -282,6 +284,36 @@ def locate(points, frame, z, wins, sigma=SMOOTHING_M[0]):
             "max_abs_curvature_per_m": float(at[np.argmax(k)]),
             "min_turn_radius_m": float(at[np.argmax(k)]),
         }
+
+
+def window_kinematics(ph, cruise_kmh, driver):
+    """Phase 10C.2.3 inputs of one window, by the functions dataset generation uses."""
+    return geometry_features(ph.geometry, ph.profile) | kinematic_features(
+        ph.surface, ph.profile, ph.geometry, ph.states, cruise_kmh / 3.6, driver
+    )
+
+
+def route_speed(source, cruise_kmh, driver, step_m=10.0):
+    """The modelled driver's speed along the whole route, on the window geometry (10 m smoothing).
+
+    Assumed behaviour from geometry and mapped stops only; not a recommended speed.
+    """
+    points = source["points"]
+    d = points.distance_m
+    spacing = float(np.median(np.diff(d)))
+    frame = source["frame"]
+    g = geometry(d, *smoothed(frame.x_m.to_numpy(), frame.y_m.to_numpy(), spacing, SMOOTHING_M[0]))
+    stops = sorted(
+        {
+            float(c["at_m"])
+            for c in source["controls"]
+            if c["kind"] == "stop" and c["applies_to_travel_direction"] is not False
+        }
+    )
+    p = road_profile(g, RoadProfile(d, source["z"]), stops, cruise_kmh / 3.6, driver)
+    grid = np.r_[np.arange(0, d[-1], step_m), d[-1]]
+    local = np.interp(grid, p.edges_m, p.edge_mps) * 3.6
+    return {"distance_m": grid, "local_kmh": local, "stops_m": stops, **p.summary()}
 
 
 def build(points, frame, z, rows, controls, unit_at, unit_inputs, departure, events):

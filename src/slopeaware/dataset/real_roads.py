@@ -28,7 +28,34 @@ STRATA = {
     "private": ("service", "track"),
 }
 CLASSES = tuple(c for group in STRATA.values() for c in group)
+# Phase 10C.3B: highways, ramps and specific road situations, as edge selectors.
+LINKS = ("motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link")
+EXPANDED_CLASSES = (*CLASSES, "motorway", *LINKS)
+UNPAVED = ("gravel", "dirt", "compacted", "fine_gravel", "unpaved", "ground")
+
+
+def _service(edge):
+    return edge["tags"].get("service")
+
+
+EXPANDED = {
+    "motorway": lambda e: e["highway"] == "motorway",
+    "ramp": lambda e: e["highway"] in LINKS,
+    "main": lambda e: e["highway"] in STRATA["main"],
+    "rural": lambda e: e["highway"] in STRATA["rural"],
+    "residential": lambda e: e["highway"] in STRATA["residential"],
+    "private": lambda e: (
+        e["highway"] == "track" or (e["highway"] == "service" and _service(e) == "driveway")
+    ),
+    "parking": lambda e: e["highway"] == "service" and _service(e) in ("parking_aisle", "parking"),
+    "unpaved": lambda e: e["tags"].get("surface", "").split(";")[0] in UNPAVED,
+    "bridge": lambda e: (
+        e["tags"].get("bridge", "no") != "no" or e["tags"].get("tunnel", "no") != "no"
+    ),
+}
+SHORT = ("private", "parking", "ramp")
 BOUNDS = (-73.75, 41.0, -66.75, 47.4)
+NY_BOUNDS = (-79.85, 40.45, -73.75, 45.05)
 CELL = (0.5, 0.4)
 CORE_M = 5000.0
 DEV_BUFFER_M = 15000.0
@@ -48,11 +75,17 @@ def parse_tags(text):
     return out
 
 
-def cell_table(base_seed, development, fractions=(0.7, 0.15, 0.15)):
+def cell_table(base_seed, development, fractions=(0.7, 0.15, 0.15), bounds=BOUNDS, prefix="c"):
     """Cells with their split. development: (lon, lat) arrays of every route used so far."""
-    west, south, east, north = BOUNDS
+    west, south, east, north = bounds
     rows = [
-        dict(cell=f"c{i:02d}_{j:02d}", west=lon, south=lat, east=lon + CELL[0], north=lat + CELL[1])
+        dict(
+            cell=f"{prefix}{i:02d}_{j:02d}",
+            west=lon,
+            south=lat,
+            east=lon + CELL[0],
+            north=lat + CELL[1],
+        )
         for i, lon in enumerate(np.arange(west, east - 1e-9, CELL[0]))
         for j, lat in enumerate(np.arange(south, north - 1e-9, CELL[1]))
     ]
@@ -102,8 +135,8 @@ def _core(cell):
     return cell.west + dx, cell.south + dy, cell.east - dx, cell.north - dy
 
 
-def read_state(path):
-    where = "highway IN ({})".format(",".join(f"'{c}'" for c in CLASSES))
+def read_state(path, classes=CLASSES):
+    where = "highway IN ({})".format(",".join(f"'{c}'" for c in classes))
     lines = pyogrio.read_dataframe(
         path, layer="lines", where=where, columns=["osm_id", "name", "highway", "other_tags"]
     )
@@ -251,9 +284,21 @@ def stops_on(vertices, controls):
     return sorted(set(stop)), signals
 
 
-def describe(edge):
+# Phase 10C.3B: untagged surfaces on these classes are taken as asphalt and flagged, a labelled
+# assumption for expanded windows only (live inference still treats them as unknown).
+PAVED_CLASSES = ("motorway", "trunk", "primary", *LINKS)
+
+
+def describe(edge, infer=False):
     t = edge["tags"]
-    m, pavement, _ = material(t)
+    m, pavement, source = material(t)
+    if (
+        infer
+        and m == SurfaceMaterial.UNKNOWN
+        and edge["highway"] in PAVED_CLASSES
+        and pavement != "unpaved"
+    ):
+        m, pavement, source = SurfaceMaterial.ASPHALT, "paved", "class_default"
     private = t.get("access") in ("private", "no", "customers") or t.get("service") == "driveway"
     return dict(
         material=m.value,
@@ -265,11 +310,13 @@ def describe(edge):
         bridge=t.get("bridge", "no") != "no" or t.get("tunnel", "no") != "no",
         oneway=t.get("oneway"),
         maxspeed=t.get("maxspeed"),
+        **({"material_source": source} if infer else {}),
     )
 
 
-def candidates(lines, points, cell, rng, wanted, corridors, split):
-    """Walk up to wanted windows per stratum in the cell core."""
+def candidates(lines, points, cell, rng, wanted, corridors, split, select=None, taken=()):
+    """Walk up to wanted windows per stratum in the cell core. select maps strata to edge
+    predicates (default: STRATA by highway class); edges of OSM ways in taken are not reused."""
     core = _core(cell)
     west, south, east, north = core
     if "mx" not in lines:
@@ -280,10 +327,16 @@ def candidates(lines, points, cell, rng, wanted, corridors, split):
         return [], Counter()
     graph = Graph(inside, (south + north) / 2)
     controls = {_key(p.x, p.y): h for p, h in zip(points.geometry, points.highway, strict=True)}
-    reasons, out, used = Counter(), [], set()
+    reasons, out = Counter(), []
+    used = {e for e, edge in enumerate(graph.edges) if int(edge["osm_id"]) in taken}
     by_class = defaultdict(list)
     for e, edge in enumerate(graph.edges):
-        by_class[next(k for k, v in STRATA.items() if edge["highway"] in v)].append(e)
+        if select is None:
+            by_class[next(k for k, v in STRATA.items() if edge["highway"] in v)].append(e)
+        else:
+            for k, keep in select.items():
+                if keep(edge) and e not in used:
+                    by_class[k].append(e)
     for stratum, n in wanted.items():
         pool = by_class.get(stratum, [])
         tries = 0
@@ -291,14 +344,15 @@ def candidates(lines, points, cell, rng, wanted, corridors, split):
         while made < n and tries < 40 * n and pool:
             tries += 1
             start = pool[int(rng.integers(len(pool)))]
-            hi = 800.0 if stratum == "private" else MAX_LENGTH_M
-            target = float(rng.uniform(MIN_LENGTH_M if stratum == "private" else 400.0, hi))
+            short = stratum in SHORT
+            hi = 800.0 if short else MAX_LENGTH_M
+            target = float(rng.uniform(MIN_LENGTH_M if short else 400.0, hi))
             path, length, turned = walk(graph, start, rng, target, used, core)
             if length < MIN_LENGTH_M:
                 reasons["too short"] += 1
                 continue
             edges = [graph.edges[e] for e, _ in path]
-            info = [describe(x) for x in edges]
+            info = [describe(x, select is not None) for x in edges]
             if any(i["material"] == SurfaceMaterial.UNKNOWN.value for i in info):
                 reasons["unknown material"] += 1
                 continue
@@ -318,7 +372,7 @@ def candidates(lines, points, cell, rng, wanted, corridors, split):
                     start_m=a,
                     end_m=b,
                     osm_id=int(graph.edges[e]["osm_id"]),
-                    **describe(graph.edges[e]),
+                    **describe(graph.edges[e], select is not None),
                 )
                 for a, b, e in pieces
             ]

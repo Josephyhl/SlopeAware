@@ -50,7 +50,7 @@ class Settings:
     osrm_url: str = field(
         default_factory=lambda: _env("OSRM_URL", "https://router.project-osrm.org")
     )
-    max_route_km: float = field(default_factory=lambda: float(_env("MAX_ROUTE_KM", 50)))
+    max_route_km: float = field(default_factory=lambda: float(_env("MAX_ROUTE_KM", 500)))
     job_timeout_s: float = field(default_factory=lambda: float(_env("JOB_TIMEOUT_S", 600)))
     request_timeout_s: float = field(default_factory=lambda: float(_env("REQUEST_TIMEOUT_S", 30)))
     max_jobs: int = field(default_factory=lambda: int(_env("MAX_JOBS", 2)))

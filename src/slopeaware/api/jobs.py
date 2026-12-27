@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..pipeline import Cancelled, Context, analyze
+from ..pipeline import Cancelled, Context
+from ..pipeline.segmented import analyze_route
 
 REUSE_S = 3600
 
@@ -64,7 +65,10 @@ class JobStore:
     def key(request):
         """Same route, departure hour and events within the weather cache age: same job."""
         body = json.dumps(
-            {k: request[k] for k in ("route_id", "departure_utc", "custom_events")},
+            {
+                k: request.get(k)
+                for k in ("route_id", "departure_utc", "custom_events", "mode", "last_mile_km")
+            },  # fmt: skip
             sort_keys=True,
             default=str,
         )
@@ -106,7 +110,13 @@ class JobStore:
         job.updated = now_iso()
 
     def _run(self, job):
-        deadline = time.monotonic() + self.settings.job_timeout_s
+        # Long routes run in sections; the timeout scales with the distance analysed.
+        km = job.route.get("geodesic_m", 0) / 1000
+        mode = job.request.get("mode", "full")
+        if mode == "last_mile":
+            km = job.request.get("last_mile_km", 5)
+        timeout = self.settings.job_timeout_s * max(1.0, km / 50)
+        deadline = time.monotonic() + timeout
         if job.cancel.is_set():
             self._update(job, status="cancelled", message="Cancelled before it started")
             return self._save(job)
@@ -129,15 +139,22 @@ class JobStore:
         lat = [c[1] for c in job.route["coordinates"]]
         lon = [c[0] for c in job.route["coordinates"]]
         try:
-            result = analyze(ctx, lat, lon, job.request["departure_utc"], events)
+            result = analyze_route(
+                ctx,
+                lat,
+                lon,
+                job.request["departure_utc"],
+                job.route["duration_s"],
+                events,
+                mode=mode,
+                last_km=job.request.get("last_mile_km", 5),
+            )
         except Cancelled:
             timed_out = not job.cancel.is_set()
             self._update(
                 job,
                 status="timeout" if timed_out else "cancelled",
-                message=f"Stopped after {self.settings.job_timeout_s:.0f} s"
-                if timed_out
-                else "Cancelled",
+                message=f"Stopped after {timeout:.0f} s" if timed_out else "Cancelled",
             )
         except Exception as error:  # an unexpected failure must not kill the worker
             self._update(job, status="failed", message=f"{type(error).__name__}: {error}")

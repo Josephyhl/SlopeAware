@@ -1,9 +1,11 @@
 import { AlertTriangle, Info, RotateCw, Snowflake, X } from "lucide-react";
 import { duration, grade, km, label, pct } from "../lib/format";
 import { severityOf } from "../services/analysis";
-import type { ForecastProvider, MaintenanceAssumptions, Progress } from "../services/types";
+import type { ForecastProvider, MaintenanceAssumptions, Progress, SpeedMode } from "../services/types";
 import type { CategoryShare, Route, RouteAnalysis } from "../types";
 import ModelCard, { type ModelState } from "./ModelCard";
+import { CoverageSection } from "./Coverage";
+import { modelCoverage } from "../lib/coverage";
 import type { ReactNode } from "react";
 import { availabilitySummary } from "./DataSources";
 import { DetailSection, TripSummary, weatherWords } from "./Summary";
@@ -216,9 +218,14 @@ export function AnalysisBody({
   onCancel,
   withEstimate = true,
   model,
+  speedMode = "constant",
   onRetryModel = () => undefined,
+  onFocusRange,
   sources,
 }: {
+  /** Show a stretch of the route on the map. */
+  onFocusRange?: (startM: number, endM: number) => void;
+  speedMode?: SpeedMode;
   /** Provenance for the finished analysis, shown as the last, collapsed section. */
   sources?: ReactNode;
   withEstimate?: boolean;
@@ -267,6 +274,7 @@ export function AnalysisBody({
     );
 
   const { analysis, stale } = state;
+  const coverage = modelCoverage(model?.status === "ready" ? model.data : null);
   const s = analysis.summary;
   const worst = [...analysis.segments].sort((a, b) => b.score - a.score).slice(0, 3);
   const c = analysis.weather.conditions;
@@ -288,18 +296,20 @@ export function AnalysisBody({
         </p>
       )}
       <AccessAlert analysis={analysis} />
-      <TripSummary analysis={analysis} model={model} onSelectSegment={onSelectSegment} />
+      <TripSummary analysis={analysis} model={model && speedMode === "dynamic" ? { status: "idle" } : model} coverage={coverage} onSelectSegment={onSelectSegment} />
 
       <h3 className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Details</h3>
 
       {(model || analysis.estimate) && (
         <DetailSection title="Simulated exceedance" summary={estimateSummary} badge={<SimBadge>{model ? "Model v1.0" : "Demo heuristic"}</SimBadge>}>
           <div className="space-y-4">
-            {model ? <ModelCard state={model} onRetry={onRetryModel} /> : <EstimateCard analysis={analysis} />}
+            {model ? <ModelCard state={model} onRetry={onRetryModel} speedMode={speedMode} /> : <EstimateCard analysis={analysis} />}
             <Factors analysis={analysis} />
           </div>
         </DetailSection>
       )}
+
+      <CoverageSection sections={analysis.bundle.sections} coverage={coverage} onFocusRange={onFocusRange} />
 
       {analysis.estimate && (
         <DetailSection title="Most demanding segments" summary={`${worst.length} stretches to watch, tap one to see it on the map`} badge={<SimBadge>Demo formula</SimBadge>}>

@@ -1,7 +1,7 @@
-import { ArrowUpDown, CalendarClock, Car, Info, Loader2, Plus, Route as RouteIcon, Wrench, X } from "lucide-react";
+import { ArrowUpDown, CalendarClock, Car, Info, Layers, Loader2, Plus, Route as RouteIcon, Wrench, X } from "lucide-react";
 import { label } from "../lib/format";
 import { utcToZonedInput, zonedToUtc } from "../lib/time";
-import type { CustomEventInput } from "../services/types";
+import { type AnalysisMode, type CustomEventInput, LAST_MILE_KM, type LastMileKm, type ModeChoice } from "../services/types";
 import type { Drivetrain, LonLat, Place, TireType, TractionDevice, Transmission, Vehicle, VehicleType } from "../types";
 import { DateTimeFields } from "./DateTimeFields";
 import LocationField from "./LocationField";
@@ -46,6 +46,10 @@ interface Props {
   vehicle: Vehicle;
   /** Show transmission and assumed speed, which only the frozen model uses. */
   modelInputs?: boolean;
+  /** Live mode: which stretches get the full analysis. */
+  mode?: ModeChoice;
+  onMode?: (mode: ModeChoice) => void;
+  routeKm?: number | null;
   /** Null hides the editor (the offline demo has its own saved events). */
   events: CustomEventInput[] | null;
   busy: boolean;
@@ -129,6 +133,54 @@ function VehicleSelect<K extends keyof Vehicle>({ field, vehicle, options, forma
   );
 }
 
+const MODES: { id: AnalysisMode; label: string; hint: string }[] = [
+  { id: "full", label: "Full route", hint: "Every kilometre gets the full terrain, road, weather and surface analysis." },
+  { id: "mountain", label: "Mountain sections", hint: "Steep climbs, sharp curves, high relief and the destination approach get the full analysis; the rest gets basic terrain only." },
+  { id: "last_mile", label: "Last mile", hint: "Only the final stretch to the destination gets the full analysis; the rest gets basic terrain only." },
+];
+
+function ModeField({ mode, routeKm, onMode }: { mode: ModeChoice; routeKm?: number | null; onMode: (m: ModeChoice) => void }) {
+  const current = MODES.find((m) => m.id === mode.mode) ?? MODES[0];
+  return (
+    <Disclosure icon={<Layers size={15} />} summary={`Analysis: ${current.label.toLowerCase()}${mode.mode === "last_mile" ? `, ${mode.lastMileKm} km` : ""}${routeKm && routeKm > 50 && mode.mode === "full" ? ` · ${Math.ceil(routeKm / 40)} sections` : ""}`} defaultOpen={!!routeKm && routeKm > 50}>
+      <div className="space-y-2">
+        <div role="radiogroup" aria-label="Analysis mode" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={m.id === mode.mode}
+              onClick={() => onMode({ ...mode, mode: m.id })}
+              className={`rounded-lg px-1.5 py-1.5 text-[12px] font-medium transition ${m.id === mode.mode ? "bg-white text-primary shadow-sm" : "text-slate-600 hover:text-navy"}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        {mode.mode === "last_mile" && (
+          <label className="flex items-center gap-2 text-[12px] text-slate-600">
+            Final
+            <Select size="md" aria-label="Last mile distance" value={String(mode.lastMileKm)} onChange={(e) => onMode({ ...mode, lastMileKm: Number(e.target.value) as LastMileKm })}>
+              {LAST_MILE_KM.map((k) => (
+                <option key={k} value={k}>
+                  {k} km
+                </option>
+              ))}
+            </Select>
+            to the destination
+          </label>
+        )}
+        <p className="text-[11px] leading-snug text-slate-500">
+          {current.hint}
+          {routeKm && routeKm > 50 ? ` Routes over 50 km are analysed in sections, which takes longer.` : ""} Stretches without the full analysis are marked
+          on the map; they are not assumed to be safe.
+        </p>
+      </div>
+    </Disclosure>
+  );
+}
+
 function zoneName(timeZone: string, at: string) {
   const part = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(new Date(zonedToUtc(at, timeZone))).find((x) => x.type === "timeZoneName");
   return part?.value ?? timeZone;
@@ -177,6 +229,12 @@ export default function Planner(p: Props) {
           {p.modelInputs && (
             <>
               <VehicleSelect field="transmission" vehicle={p.vehicle} options={MODEL_OPTIONS.transmission} onVehicle={p.onVehicle} />
+              {p.vehicle.transmission === "manual" && (
+                <p className="col-span-2 rounded-lg bg-sky-50 px-2.5 py-1.5 text-[11px] leading-snug text-slate-600">
+                  Starting on a steep uphill, especially on snow or ice, takes careful clutch control with a manual. The simulator has no
+                  transmission physics, so this choice does not change any simulated limit.
+                </p>
+              )}
               <VehicleSelect field="speedKmh" vehicle={p.vehicle} options={MODEL_OPTIONS.speedKmh} format={(o) => `${o} km/h`} onVehicle={p.onVehicle} />
               <p className="col-span-2 text-[11px] leading-snug text-slate-500">
                 The model holds one steady speed for the whole route and was trained at 5–40 km/h. This is an assumption, not
@@ -186,6 +244,8 @@ export default function Planner(p: Props) {
           )}
         </div>
       </Disclosure>
+
+      {p.mode && p.onMode && <ModeField mode={p.mode} routeKm={p.routeKm} onMode={p.onMode} />}
 
       {p.events && <EventsEditor events={p.events} departure={p.departure} timeZone={p.timeZone} onEvents={p.onEvents} />}
 

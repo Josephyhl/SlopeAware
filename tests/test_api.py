@@ -160,7 +160,7 @@ def test_routes_validate_coordinates_and_limit_length(make):
         assert back["coordinates"][0] == out["coordinates"][-1]
     with make(long=True, max_route_km=10) as c:
         long = c.post("/api/routes", json={"origin": A, "destination": B}).json()["routes"][0]
-        assert not long["analyzable"] and "limited to 10 km" in long["limit_reason"]
+        assert not long["analyzable"] and "analysed up to 10 km" in long["limit_reason"]
         r = c.post(
             "/api/analysis", json={"route_id": long["id"], "departure_utc": "2026-12-26T12:00Z"}
         )
@@ -236,7 +236,7 @@ def test_analysis_can_be_cancelled_and_times_out(make, monkeypatch):
             ctx.check()
             time.sleep(0.02)
 
-    monkeypatch.setattr("slopeaware.api.jobs.analyze", slow)
+    monkeypatch.setattr("slopeaware.api.jobs.analyze_route", slow)
     with make() as c:
         route = c.post("/api/routes", json={"origin": A, "destination": B}).json()["routes"][0]
         job = c.post(

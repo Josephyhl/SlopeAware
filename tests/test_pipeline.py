@@ -258,3 +258,11 @@ def test_chunked_matching_matches_the_single_pass_on_short_routes():
     many = match_route_chunked(lat, lon, [way, side], chunk_points=37, max_work=0)
     assert np.array_equal(one.feature, many.feature)
     assert (many.feature == 0).all() and set(many.confidence) == {"high"}
+
+
+def test_chunked_matching_leaves_chunks_without_nearby_lines_unmatched():
+    lat = np.linspace(39.6, 39.7, 400)
+    lon = np.full(400, -105.9)
+    way = Feature(1, tuple(lon[:100]), tuple(lat[:100]), {"highway": "secondary"}, (1, 2))
+    many = match_route_chunked(lat, lon, [way], chunk_points=50, max_work=0)
+    assert (many.feature[:90] == 0).all() and (many.feature[-100:] == -1).all()

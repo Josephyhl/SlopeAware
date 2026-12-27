@@ -20,6 +20,8 @@ from starlette.exceptions import HTTPException
 from ..maps.client import GeoClient, GeoServiceError, LatLon, RouteNotFoundError
 from ..maps.route import Route
 from ..ml import frozen
+from ..pipeline import segmented
+from ..vehicle.speed_profile import DRIVERS
 from . import geocode
 from .config import Settings
 from .jobs import JobStore, now_iso
@@ -245,6 +247,7 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
             rid = hashlib.sha256(json.dumps(coords).encode()).hexdigest()[:16]
             km = route.geodesic_length_m / 1000
             too_long = km > settings.max_route_km
+            sectioned = km > segmented.SINGLE_M / 1000
             item = RouteOut(
                 id=rid,
                 coordinates=coords,
@@ -257,10 +260,10 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
                 snapped_destination=(route.snapped_destination.lon, route.snapped_destination.lat),
                 snap_m=route.snap_m,
                 analyzable=not too_long,
+                sectioned=sectioned,
                 limit_reason=(
-                    f"This route is {km:.1f} km. Analysis is limited to "
-                    f"{settings.max_route_km:.0f} km because terrain, road matching and the "
-                    "surface model run on 5 m samples; split the trip into shorter legs."
+                    f"This route is {km:.0f} km. Routes are analysed up to "
+                    f"{settings.max_route_km:.0f} km, in sections; split the trip into legs."
                 )
                 if too_long
                 else None,
@@ -340,9 +343,34 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
             }
             for v in body.vehicles
         ]
-        m = job.model_inputs
-        out = frozen.estimate(m["rows"], m["windows"], vehicles, body.provider)
-        return out | {"departure_utc": m["departure"].isoformat(), "analysis_id": id}
+        parts = job.model_inputs
+        sections = found["result"]["sections"]
+        try:
+            out = segmented.estimate(
+                parts, vehicles, body.provider, sections["distance_m"], sections["basic"]
+            )
+        except ValueError as e:
+            raise ApiError(422, "model_inputs_unavailable", str(e)) from e
+        departure = parts[0]["inputs"]["departure"]
+        return out | {"departure_utc": departure.isoformat(), "analysis_id": id}
+
+    @app.get("/api/analysis/{id}/speed")
+    def speed(
+        id: str,
+        cruise_kmh: float = Query(30, ge=5, le=60),
+        driver: str = Query("typical", pattern="^(typical|cautious|assertive)$"),
+    ):
+        """Assumed geometry-adjusted speed along the route; a simulation input, not advice."""
+        job = state["jobs"].jobs.get(id)
+        if job is None or not job.model_inputs:
+            raise ApiError(422, "model_inputs_unavailable", "Run the analysis again")
+        total = job.result["sections"]["distance_m"]
+        out = segmented.speed(job.model_inputs, cruise_kmh, DRIVERS[driver], total)
+        return {
+            "cruise_kmh": cruise_kmh,
+            "distance_m": [round(float(x), 1) for x in out.pop("distance_m")],
+            "local_kmh": [round(float(x), 2) for x in out.pop("local_kmh")],
+        } | out
 
     app.state.settings, app.state.client, app.state.runtime = settings, client, state
     return app

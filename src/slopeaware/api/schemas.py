@@ -61,6 +61,7 @@ class RouteOut(BaseModel):
     snapped_destination: tuple[float, float]
     snap_m: tuple[float, float]
     analyzable: bool
+    sectioned: bool = False
     limit_reason: str | None
     time_zone: str | None
     source: dict[str, Any]
@@ -106,6 +107,8 @@ class AnalysisRequest(BaseModel):
     vehicle: Vehicle | None = None
     maintenance: dict[Literal["state", "municipal", "private", "unknown"], Maintenance] = {}
     custom_events: list[CustomEvent] = Field(default=[], max_length=50)
+    mode: Literal["full", "mountain", "last_mile"] = "full"
+    last_mile_km: Literal[1, 3, 5, 10] = 5
 
     @field_validator("departure_utc")
     @classmethod

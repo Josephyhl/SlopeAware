@@ -16,6 +16,7 @@ from slopeaware.vehicle.forces import calculate_normal_force
 from slopeaware.vehicle.resistance import clearance
 from slopeaware.vehicle.sensitivity import parameter_draws, scaled_state
 from slopeaware.vehicle.snow_resistance import SnowModel, estimate_snow
+from slopeaware.vehicle.speed_profile import speed_profile
 
 from .aggregation import aggregate
 from .constraints import ROAD, classify, interval_states
@@ -133,8 +134,14 @@ def simulate(
     weighting="equal",
     weights=None,
     registry=REGISTRY,
+    driver=None,
 ):
-    """Evaluate a synchronized Phase 6A route under steady forward travel."""
+    """Evaluate a synchronized Phase 6A route under steady forward travel.
+
+    With a driver (speed_profile.Driver), speed_mps is the requested cruising speed and each
+    interval uses the profile's local speed and acceleration instead. Friction lookups keep
+    the cruising speed, the profile's upper bound.
+    """
     start = perf_counter()
     if config is None:
         config = Settings(uncertainty="none" if mode == "evidence_only" else "combined")
@@ -178,6 +185,11 @@ def simulate(
     curve = np.array([r["curvature_per_m"] for r in rows])
     normal = np.array([r["normal_force_per_kg"] for r in rows])
     side = np.array([r["lateral_acceleration_required_mps2"] for r in rows])
+    local, accel, speeds = speed_mps, 0.0, None
+    if driver is not None:
+        speeds = speed_profile(edges, curve, speed_mps, locations or (), driver)
+        local, accel = speeds.speed_mps, speeds.accel_mps2
+        side = local**2 * np.abs(curve)
     # Effective rolling can vary by interval. Its common draw scales nominal local values.
     variable = parameters is None
     if variable:
@@ -195,7 +207,7 @@ def simulate(
             crr = np.array([p.crr for _, p, _ in draws], float)[:, None]
             snow = _snow_draws(draws, intervals, vehicle.ground_clearance_mm)
 
-            def balance(indices, grades, normals, roll, acceleration, starting):
+            def balance(indices, grades, normals, roll, acceleration, starting, requested=0.0):
                 added = snow[:, indices, int(starting)]
                 if snow_model.mode == "constant" and parameters.snow_resistance_n != 0:
                     force = parameters.snow_resistance_n
@@ -214,13 +226,26 @@ def simulate(
                     mu[:, indices, 2],
                     normals,
                     acceleration,
+                    requested,
                 )
 
-            _, _, margin, decel, fx, _, _, _, uy, u = balance(
-                ids, grade, normal, crr * rolling, side, False
+            _, available, margin, decel, fx, _, _, _, uy, u = balance(
+                ids, grade, normal, crr * rolling, side, False, accel
             )
+            if speeds is not None:
+                margin = available - fx
             states = interval_states(
-                fx, margin, decel, uy, u, snow[:, ids, 2], speed_mps, grade, curve, config.tolerance
+                fx,
+                margin,
+                decel,
+                uy,
+                u,
+                snow[:, ids, 2],
+                local,
+                grade,
+                curve,
+                config.tolerance,
+                None if speeds is None else np.maximum(-accel, 0.0),
             )
             events = None
             if locations is not None:
@@ -252,6 +277,10 @@ def simulate(
             result.segments[f"interval_{k}_{field}_sample_count"] / config.n_samples for k in ROAD
         )
     result.stops["hill_start_grade_pct"] = stop_grade
+    if speeds is not None:
+        result.segments["local_speed_mps"] = speeds.speed_mps
+        result.segments["acceleration_mps2"] = speeds.accel_mps2
+        result.route.update(speeds.summary())
     if groups:
         result.route.update(
             mixed_surface.diagnostics(groups, intervals, mixed_surface_policy, weighting)

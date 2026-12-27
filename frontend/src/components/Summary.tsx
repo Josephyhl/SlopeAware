@@ -1,6 +1,8 @@
-import { ChevronDown, ChevronRight, Mountain, Snowflake, Thermometer, TrendingUp } from "lucide-react";
+import { ChevronDown, ChevronRight, Flag, Mountain, Snowflake, Spline, Thermometer, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
+import { routeHighlights, SHARP_RADIUS_M, STEEP_PCT } from "../lib/coverage";
 import { grade, label, pct } from "../lib/format";
+import type { Coverage } from "../services/types";
 import { severityOf } from "../services/analysis";
 import type { Conditions, RouteAnalysis, Severity } from "../types";
 import { modelHeadline, StatusPill, type ModelState } from "./ModelCard";
@@ -39,7 +41,10 @@ const TONE: Record<Severity, string> = {
 /** One sentence on the road at departure, from the reconstructed surface. */
 export function verdict(a: RouteAnalysis): { text: string; severity: Severity } {
   const { iceCoverage: ice, snowCoverage: snow, unknownSurfaceShare: unknown } = a.summary;
-  if (unknown > 0.5) return { text: "Road surface mostly unknown at departure", severity: "moderate" };
+  if (unknown > 0.5)
+    return a.bundle.sections?.basic.length
+      ? { text: `Road surface estimated on ${pct(1 - unknown)} of the route only`, severity: "moderate" }
+      : { text: "Road surface mostly unknown at departure", severity: "moderate" };
   if (ice >= 0.15) return { text: `Ice expected on ${pct(ice)} of the route`, severity: "high" };
   if (ice >= 0.02) return { text: `Icy patches expected on ${pct(ice)} of the route`, severity: "moderate" };
   if (snow >= 0.3) return { text: `Snow on the road for ${pct(snow)} of the route`, severity: "moderate" };
@@ -95,12 +100,20 @@ function Headline({ analysis, model }: { analysis: RouteAnalysis; model?: ModelS
 }
 
 /** The few things to know before driving, with everything else in the sections below. */
-export function TripSummary({ analysis, model, onSelectSegment }: { analysis: RouteAnalysis; model?: ModelState; onSelectSegment: (id: number) => void }) {
+export function TripSummary({ analysis, model, coverage, onSelectSegment }: { analysis: RouteAnalysis; model?: ModelState; coverage?: Coverage | null; onSelectSegment: (id: number) => void }) {
   const s = analysis.summary;
   const v = verdict(analysis);
   const c = analysis.weather.conditions;
-  const steepUp = s.maxUphillGradePct >= s.maxDownhillGradePct;
-  const steep = steepUp ? s.maxUphillGradePct : s.maxDownhillGradePct;
+  const h = routeHighlights(analysis);
+  const approach = [
+    `up to ${grade(h.approach.maxGradePct)} grade`,
+    h.approach.unpaved && "unpaved",
+    h.approach.privateRoad && "private road, plowing unknown",
+    !h.approach.privateRoad && h.approach.unknownMaintenance && "winter maintenance unknown",
+  ].filter(Boolean);
+  const sections = analysis.bundle.sections;
+  const analysed = sections ? sections.analysedM / sections.distanceM : 1;
+  const modelShare = coverage ? (coverage.classes.supported?.share ?? 0) + (coverage.classes.limited?.share ?? 0) : null;
   const hotspot = analysis.estimate ? [...analysis.segments].sort((a, b) => b.score - a.score)[0] : null;
   const headline = model ? model.status !== "idle" : !!analysis.estimate;
   const estimateBadge = model ? <SimBadge>Model v1.0</SimBadge> : analysis.estimate ? <SimBadge>Demo heuristic</SimBadge> : null;
@@ -141,9 +154,31 @@ export function TripSummary({ analysis, model, onSelectSegment }: { analysis: Ro
             value={c.airTemperatureC === null ? "—" : `${c.airTemperatureC.toFixed(0)} °C`}
             sub={weatherWords(c) || (c.snowfallLast6hCm ? `${c.snowfallLast6hCm.toFixed(1)} cm snow in 6 h` : undefined)}
           />
-          <Fact icon={<TrendingUp size={12} />} label="Steepest grade" value={grade(steep)} sub={steepUp ? "uphill" : "downhill"} />
+          <Fact icon={<TrendingUp size={12} />} label="Steepest grades" value={`↑ ${grade(s.maxUphillGradePct)}`} sub={`↓ ${grade(s.maxDownhillGradePct)} downhill`} />
           <Fact icon={<Mountain size={12} />} label="Climb" value={`+${Math.round(s.elevationGainM)} m`} sub={`−${Math.round(s.elevationLossM)} m · ${Math.round(s.minElevationM)}–${Math.round(s.maxElevationM)} m`} />
+          <Fact
+            icon={<TrendingUp size={12} />}
+            label={`Longest stretch ≥ ${STEEP_PCT}%`}
+            value={h.longestSteep ? `${Math.max(10, Math.round((h.longestSteep.endM - h.longestSteep.startM) / 10) * 10)} m` : "None"}
+            sub={h.longestSteep ? `at km ${(h.longestSteep.startM / 1000).toFixed(1)}` : undefined}
+          />
+          <Fact icon={<Spline size={12} />} label="Sharp curves" value={String(h.sharpCurves)} sub={`radius under ${SHARP_RADIUS_M} m`} />
         </div>
+
+        <div className="flex items-start gap-2 rounded-xl bg-canvas px-3 py-2 text-[12px] leading-snug">
+          <Flag size={13} className="mt-0.5 shrink-0 text-slate-400" aria-hidden />
+          <span className="text-slate-600">
+            <span className="font-medium text-navy">Final {+(h.approach.lengthM / 1000).toFixed(1)} km to the destination:</span> {approach.join(" · ")}
+          </span>
+        </div>
+
+        {(analysed < 0.999 || (modelShare !== null && modelShare < 0.999)) && (
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] leading-snug text-amber-900 ring-1 ring-amber-200">
+            {analysed < 0.999 && `Full analysis on ${pct(analysed)} of the route. `}
+            {modelShare !== null && modelShare < 0.999 && `The model has a value on ${pct(modelShare)} of the route. `}
+            Uncovered stretches are not assumed to be safe; see Data coverage.
+          </p>
+        )}
 
         {hotspot && (
           <button

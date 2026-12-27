@@ -167,7 +167,7 @@ cd frontend && npm run dev                                      # Live mode at h
 | `POST /api/analysis/{id}/estimate` | Frozen v1.0 model for up to 24 vehicles on a finished analysis: applicability status, maintenance range, diagnostic window bounds and the measured simulator disagreement (`simulator_check`) |
 
 Errors are `{"error": {"code", "message", "details"}}`. Settings are environment variables:
-`SLOPEAWARE_MAX_ROUTE_KM` (50), `SLOPEAWARE_JOB_TIMEOUT_S` (600), `SLOPEAWARE_REQUEST_TIMEOUT_S`
+`SLOPEAWARE_MAX_ROUTE_KM` (500), `SLOPEAWARE_JOB_TIMEOUT_S` (600), `SLOPEAWARE_REQUEST_TIMEOUT_S`
 (30), `SLOPEAWARE_MAX_JOBS` (2), `SLOPEAWARE_WORKERS` (4), `SLOPEAWARE_WEATHER_MAX_AGE_S` (3600),
 `SLOPEAWARE_GEOCODER` (`nominatim` or `census`), `SLOPEAWARE_NOMINATIM_URL`, `SLOPEAWARE_OSRM_URL`,
 `SLOPEAWARE_CORS_ORIGINS`, `SLOPEAWARE_CACHE_DIR`, `SLOPEAWARE_DEM_CACHE` and `SLOPEAWARE_DATA_DIR`.
@@ -180,9 +180,10 @@ requests limited to the configured provider hosts. The public OSRM and Nominatim
 for light use; point the URLs at your own instances for anything more. Input coordinates must lie in
 the United States, bodies are limited to 64 KB, requests are rate limited per client, CORS allows
 only the configured origins, and access logs drop query strings so searched addresses are not
-logged. Routes longer than 50 km are returned but not analysed, with the reason: DEM sampling every
-5 m and the weather grid grow with length, and the surface model was built for short mountain
-roads.
+logged. Routes up to 50 km are analysed in one pass. Longer ones, up to 500 km
+(`SLOPEAWARE_MAX_ROUTE_KM`), are analysed in 40 km sections, each at its own arrival time.
+The analysis can cover the full route, only mountain sections, or only the last 1–10 km
+(Phase 10C.3C).
 
 ### Route experiments
 
@@ -356,6 +357,113 @@ Two live routes were rejected by the frozen model and investigated offline. The 
   could hold through that turn. 61% of its tight-turn rows run faster than 0.3 g allows.
   - The report proposes a 20 m grade base, junction radii down to 5 m, curve-feasible speeds and
     explicit urban, suburban, rural, mountain and private strata.
+
+### Dynamic speed profiles (Phase 10C.2.3)
+
+An optional, versioned speed profile (`dsp-1`) replaces the steady speed in experimental V2
+generation. The full report and figures are in
+[docs/dynamic_speed_10c23.md](docs/dynamic_speed_10c23.md).
+
+- **Speed profile.**
+  - A modelled driver slows for turns and stops and speeds up again afterwards.
+  - Cautious, typical and assertive drivers are assumed and uncalibrated.
+  - The profile never reads friction or simulated outcomes.
+  - Constant speed remains the default, so V1 reproduces exactly.
+- **Simulator.**
+  - Lateral demand uses the local speed.
+  - Traction and a new braking check include the profile's acceleration.
+- **Experiments.**
+  - The typical driver lowers the largest lateral demand from up to 2.1 g to 0.3 g, and junction
+    exceedance from 0.80 to 0.45.
+  - Restarts after an uphill stop rise from 0.16 to 0.47.
+  - On the Stowe driveway the turn stops mattering. The 25% climb still gives 0.49 when dry and
+    0.94 on packed snow, using extrapolated unpaved friction.
+- **Pilot.** 2,000 configurations × 2,000 trials:
+  - new driveway, urban junction and mountain strata;
+  - 20 m and 30 m grade windows;
+  - genuine and artifact turns counted separately;
+  - road width removed from the dynamic inputs;
+  - exact feature–simulator parity; reproducible;
+  - 175 s on six workers, 1.1 GB peak memory.
+- **Labels are not compatible.** Dynamic labels differ from constant-speed labels by 0.088 on
+  average, and by −0.54 on junctions. Phase 10C.3 should regenerate every label with one profile
+  version.
+- **App.** The route profile has a Speed tab:
+  - It switches between constant and geometry-adjusted speeds and shows requested and simulated
+    speeds.
+  - The frozen v1.0 estimate is withheld in geometry-adjusted mode.
+
+### Dynamic-speed dataset and first models (Phase 10C.3A)
+
+A 20,000-configuration dataset was labelled entirely with the dynamic-speed simulator, and seven
+models were trained on it. The full report is
+[docs/v2_dynamic_20k_10c3a.md](docs/v2_dynamic_20k_10c3a.md).
+
+- **Specification.** `dsp-1`, the typical driver, 20 m grades, `unpaved-v2-evidence` friction,
+  and no road width. No constant-speed label is reused.
+- **Data.** 20,000 configurations × 2,000 trials, half real and half synthetic:
+  - one third of training under ordinary weather;
+  - new deep-snow and uphill-stop strata;
+  - 14,496 eligible rows;
+  - 24 min on six workers, 1.16 GB peak memory, 475 MiB on disk.
+- **Expandable.** A larger plan keeps every existing row and the fixed validation cohorts, and
+  computes only new rows.
+- **Models.**
+  - XGBoost `reg:logistic` with dynamic-speed interactions is best: validation MAE 0.029, R² 0.976.
+  - On partial ice its MAE is 0.035, against 0.070 without the interactions.
+  - LightGBM and XGBoost tie on representative real rows (0.023).
+- **Development routes.** MAE 0.057 against matching dynamic simulations. The interactions do not
+  help significantly there, and every model underestimates.
+- **Controlled 5% ice.** The simulator gives 1.00 and the best model 0.90.
+- **Next.** Expanding to 50,000 is justified for validation accuracy, but more real windows
+  should be built first.
+
+### Geographic expansion and 50,000 configurations (Phase 10C.3B)
+
+The full report is [docs/v2_dynamic_50k_10c3b.md](docs/v2_dynamic_50k_10c3b.md).
+
+- **Audit.** A coverage matrix of road categories, features and hard rules against the 1,194 km
+  of development-route windows.
+  - The frozen rule that rejects turn radii *above* 495 m blocks a third of long-route distance.
+    It should become one-sided in a future versioned release; it was not changed.
+- **Physics.** dsp-1 has no aerodynamic drag and no speed-dependent friction. Requested speeds
+  stay ≤ 60 km/h, and highway speeds need a separately versioned simulator.
+- **Real windows.** 4,468 new training windows across New England and New York, including
+  motorways, ramps and bridges; 5,842 training windows in all.
+- **Dataset.** 50,000 configurations, of which only the 30,006 new rows were simulated. All
+  20,000 earlier labels are identical.
+- **Models.**
+  - XGBoost with dynamic interactions on 50k: MAE 0.023 against 0.029 on the fixed cohorts, and
+    0.039 against 0.057 on the development routes.
+  - The gain comes almost entirely from more rows; new geography helps only the new regions.
+- **Long routes.** A development-only harness analysed 1,737 km (8 routes up to 338 km) in
+  65 min with under 1 GB of memory.
+  - The frozen model supports 51% of the distance.
+  - The experimental model covers 4%, because 94% of the distance is posted above 60 km/h.
+
+### Feature selection and long-route coverage (Phase 10C.3C)
+
+The full report is [docs/feature_selection_10c3c.md](docs/feature_selection_10c3c.md).
+
+- **Features.** Removing eight inputs from the experimental model (125 → 117) does not reduce
+  accuracy on 50k with five seeds:
+  - net grade, elevation gain and loss;
+  - total turning angle;
+  - three stop counts;
+  - transmission.
+
+  The frozen v1.0 schema (84 inputs) is unchanged. No weather variable was a direct model input.
+- **Transmission** enters no constraint or label. It remains a vehicle choice with a qualitative
+  note about uphill starts on snow and ice.
+- **Long routes.** Routes up to 500 km are analysed in 40 km sections at their arrival times.
+  - Modes: Full route, Mountain sections and Last mile (1, 3, 5 or 10 km).
+  - Coverage is reported in five classes by distance: model supported, limited confidence,
+    outside the model domain, insufficient data and basic analysis only.
+  - Uncovered stretches are dashed on the map and never treated as zero risk.
+- **Coverage.**
+  - On three long development routes the frozen model has a value on 43–81% of the distance.
+  - Most of the rest is blocked by its rule against curves gentler than 495 m.
+  - A last-mile analysis takes 15–85 s cold and a few seconds warm.
 
 ## Limitations
 

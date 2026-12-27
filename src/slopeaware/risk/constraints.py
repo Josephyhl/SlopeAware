@@ -30,12 +30,33 @@ def classify(value, applicable=True, tolerance=1e-12):
 
 
 def interval_states(
-    demand, margin, deceleration, lateral, combined, gap, speed, grade, curve, tolerance=1e-12
+    demand,
+    margin,
+    deceleration,
+    lateral,
+    combined,
+    gap,
+    speed,
+    grade,
+    curve,
+    tolerance=1e-12,
+    required_deceleration=None,
 ):
-    """Classify steady forward travel. Clearance has its own geometric tolerance of zero."""
+    """Classify forward travel. Clearance has its own geometric tolerance of zero.
+
+    required_deceleration (dynamic speeds) also counts braking the road cannot supply.
+    """
     moving = speed > 0
     no_stop = np.where(np.isnan(deceleration), np.nan, deceleration <= 0)
-    braking = classify(no_stop, moving & ((grade < 0) | (no_stop == 1)), 0.0)
+    over, slowing = no_stop, False
+    if required_deceleration is not None:
+        slowing = required_deceleration > 0
+        over = np.where(
+            np.isnan(deceleration),
+            np.nan,
+            (deceleration <= 0) | (required_deceleration > deceleration),
+        )
+    braking = classify(over, moving & ((grade < 0) | (no_stop == 1) | slowing), 0.0)
     return dict(
         traction=classify(-margin, moving & np.logical_not(demand <= 0), tolerance),
         braking=braking,

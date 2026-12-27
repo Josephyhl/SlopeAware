@@ -290,12 +290,19 @@ def test_estimate_endpoint(make, monkeypatch):  # noqa: F811
         assert any("min_turn_radius_m" in q["message"] for q in scenarios[0]["reasons"])
         assert "accident" in " ".join(out["limitations"])
         assert out["simulator_check"]["route_bounds_validated"] is False
+        speed = c.get(f"/api/analysis/{job['id']}/speed?cruise_kmh=30").json()
+        assert speed["speed_profile"] == "dsp-1" and len(speed["distance_m"]) == len(
+            speed["local_kmh"]
+        )
+        assert max(speed["local_kmh"]) <= 30 + 1e-6 and speed["min_local_speed_mps"] * 3.6 < 30
+        assert c.get(f"/api/analysis/{job['id']}/speed?driver=reckless").status_code == 422
         too_many = {"vehicles": body["vehicles"] * 25}
         assert c.post(f"/api/analysis/{job['id']}/estimate", json=too_many).status_code == 422
         fast = {"vehicles": [body["vehicles"][0] | {"speedKmh": 500}]}
         assert c.post(f"/api/analysis/{job['id']}/estimate", json=fast).status_code == 422
         assert c.post("/api/analysis/0000/estimate", json=body).status_code == 404
         c.app.state.runtime["jobs"].jobs[job["id"]].model_inputs = None
+        assert c.get(f"/api/analysis/{job['id']}/speed").status_code == 422
         missing = c.post(f"/api/analysis/{job['id']}/estimate", json=body)
         assert (
             missing.status_code == 422

@@ -19,9 +19,11 @@ from slopeaware.vehicle.configuration import Assumptions, VehicleConfiguration
 from slopeaware.vehicle.forces import kmh_to_mps
 from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
 from slopeaware.vehicle.snow_resistance import SnowModel
+from slopeaware.vehicle.speed_profile import DRIVERS
 
 from .configuration import digest
 from .features import extract
+from .kinematics import geometry_features, kinematic_features
 from .sampling import in_patch, spans, surface_profile, weather_history
 
 RATES = {k: k + "_exceedance_rate" for k in (*PHYSICAL, "route")} | {
@@ -122,6 +124,7 @@ def run_one(cfg, row, road):
         *cfg["presets"][row["vehicle_type"]],
     )
     speed = kmh_to_mps(row["speed_kmh"])
+    driver = DRIVERS[cfg["speed_profile"]] if cfg.get("speed_profile") else None
     table = registry(cfg.get("friction_registry", "v1"))
     sections = friction_profile(
         row["road_id"],
@@ -158,6 +161,7 @@ def run_one(cfg, row, road):
         snow_model=model,
         mode="synthetic",
         registry=table,
+        driver=driver,
         **cfg.get("contact", {}),
         config=Settings(
             cfg["samples"], row["simulation_seed"], cfg["mc_batch_size"], cfg["uncertainty"]
@@ -239,6 +243,10 @@ def run_one(cfg, row, road):
     out = dict(features=features, targets=targets, diagnostics=route, metadata=meta)
     if cfg.get("local_features"):
         out["local"] = local_features(surface, profile, geometry, states)
+    if driver is not None:
+        out["kinematics"] = geometry_features(geometry, profile) | kinematic_features(
+            surface, profile, geometry, states, speed, driver
+        )
     return out
 
 

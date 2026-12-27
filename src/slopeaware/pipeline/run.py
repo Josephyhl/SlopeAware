@@ -71,12 +71,15 @@ def _stage(ctx, name, errors, fn, *args):
         ctx.timings[name] = round(time.perf_counter() - start, 2)
 
 
-def analyze(ctx: Context, lat, lon, departure, events=None, now=None):
+def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
     """Fixtures for the route through (lat, lon), resampled every 5 m.
 
     Terrain is required; the other stages may fail and leave a partial result with errors.
+    `eta`, for one section of a longer trip, is when surface states are read; the weather window
+    still follows the trip's departure so that every section shares the same hours.
     """
     departure = pd.Timestamp(departure).tz_convert("UTC")
+    eta = departure if eta is None else pd.Timestamp(eta).tz_convert("UTC")
     now = pd.Timestamp(now).tz_convert("UTC") if now is not None else pd.Timestamp.now(tz="UTC")
     points = RoutePoints.from_latlon(lat, lon).resample(5.0)
     frame = points.frame()
@@ -120,7 +123,7 @@ def analyze(ctx: Context, lat, lon, departure, events=None, now=None):
             rows,
             valid,
             events,
-            departure,
+            eta,
             ctx.pool,
         )
         if got:
