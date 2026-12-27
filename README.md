@@ -553,6 +553,24 @@ The report is [docs/vehicle_validation_10c6b.md](docs/vehicle_validation_10c6b.m
     - deep-snow immobilisation is missing from the route label.
 - **Ranked corrections** are listed in the report. None was implemented. Labels, equations, datasets and models are unchanged.
 
+### Drivetrain, weight transfer and hill starts (Phase 10C.6B.1)
+
+The report is [docs/vehicle_dynamics_10c6b1.md](docs/vehicle_dynamics_10c6b1.md). Sources are in [docs/vehicle_dynamics_evidence_10c6b1.md](docs/vehicle_dynamics_evidence_10c6b1.md).
+
+- **Experimental model "dyn-exp1".** It lives in `src/slopeaware/experimental/vehicle_dynamics.py`, with config `configs/experimental/vehicle_dynamics_exp1.json`.
+  - Driven-axle load comes from a moment balance, with weight transfer from grade and acceleration. Geometry is the measured median for each class (NHTSA inertial database).
+  - AWD is limited by its coupling's rear-torque range (manufacturer data).
+  - A hill start must reach 0.3 m/s², the lowest successful instrumented hill start on snow (Michigan State Police 2015).
+  - Labels only. Friction (including ice), snow, braking, cornering, features and production are unchanged.
+- **Correctness.** Closed forms match an independent force balance to 2e−14 %. "v2" reproduces production and all stored targets in a 320-route paired pilot.
+- **Against measurements.**
+  - JAF 2017 test (original pages): 16 of 18 outcomes agree, 2 within the friction band. v2 gets two hill starts at 12 % wrong.
+  - Michigan State Police RWD vs AWD Charger: measured AWD/RWD acceleration 2.04×; dyn-exp1 2.16×, v2 1.36×.
+- **Effects.**
+  - Packed snow, all-season tyres: RWD pickup climb 13.1 → 9.2 %, AWD 17.9 → 22.7 %. Restart limits fall by about 3 points.
+  - Pilot route rates: RWD up (up to +0.46), AWD/4WD down, FWD hill starts up; 4 % of routes change category.
+- **Not done.** No dataset regeneration, no retraining.
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.
