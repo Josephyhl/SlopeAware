@@ -113,6 +113,22 @@ def local_weather(row, surface, weather):
     }
 
 
+def unsupported_reasons(sections, route):
+    """Strict-lookup failures the labels depend on. A synthetic mixture replaces the strict
+    lookup of every mixed and slush section with its contact candidates, so there only
+    unsupported candidates count."""
+    mixture = route.get("mixed_surface_policy") == "synthetic_mixture"
+    reasons = [
+        s.estimate.uncertainty_reason
+        for s in sections
+        if s.estimate.mu_traction is None
+        and not (mixture and s.as_record()["condition"] in ("mixed", "slush"))
+    ]
+    if mixture and route["unsupported_candidate_count"]:
+        reasons.append("unsupported dominant contact")
+    return reasons
+
+
 def run_one(cfg, row, road):
     geometry, profile, _ = road
     features, end, surface, states, trace, weather_hash = prepare_features(cfg, row, road)
@@ -168,15 +184,7 @@ def run_one(cfg, row, road):
         ),
     )
     route = result.route.copy()
-    mixture = route.get("mixed_surface_policy") == "synthetic_mixture"
-    unsupported = [
-        s.estimate.uncertainty_reason
-        for s in sections
-        if s.estimate.mu_traction is None
-        and not (mixture and s.as_record()["condition"] == "mixed")
-    ]
-    if mixture and route["unsupported_candidate_count"]:
-        unsupported.append("unsupported dominant contact")
+    unsupported = unsupported_reasons(sections, route)
     targets = {k: route.pop(k) for k in TARGETS}
     status = quality(
         targets["route_exceedance_rate"],

@@ -494,6 +494,21 @@ calling production physics helpers.
 - **The 50k dataset does not need regeneration.** It is ready for independent ML evaluation as a
   synthetic benchmark, not as a validated safety model.
 
+### Surface model final audit (Phase 10C.5D)
+
+The report is [docs/surface_audit_10c5d.md](docs/surface_audit_10c5d.md), and the script is
+`scripts/surface_audit_10c5d.py`. The precipitation-type audit that preceded it is
+[docs/precipitation_type_audit.md](docs/precipitation_type_audit.md).
+
+- **Precipitation evaluation fixed.** The 10C.4C rule matched freezing fog and counted shared airports per site. Freezing rain reaches the surface model as snow in 31–34 % of airport freezing-rain hours, not 66–74 %.
+- **Conditions.** The classifier distinguishes dry, wet, fresh snow, packed snow, ice and slush as defined. Packed snow never occurs in the 50k data, because compaction is off, and fresh snow over packed snow would classify as "mixed" anyway. It can be evaluated directly as an explicit state through the label path.
+- **Vehicle connections.**
+  - Snow depth changes rolling resistance and clearance, but not friction.
+  - Ice thickness changes nothing beyond 0.011 mm.
+  - Plowing never restores friction, and salt and sand have no physical effect.
+  - Under the 50k mixture policy, wet ice and slush draw wet-pavement friction in half of their trials. That is optimistic, and changing it needs a new label version.
+- **Bug fixed.** Slush sections under the mixture policy were wrongly flagged as unsupported in the metadata. Labels are unchanged.
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.
