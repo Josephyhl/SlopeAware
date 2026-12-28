@@ -20,12 +20,6 @@ import type {
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 
-export function hash(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
 type Feature = { geometry: { type: string; coordinates: unknown }; properties: Record<string, unknown> };
 const features = (stowe as { features: Feature[] }).features;
 const line = features.find((f) => f.properties.role === "route")!;
@@ -111,10 +105,10 @@ export const STOWE_BUNDLE: Bundle = {
   surface: surfaceSnapshot,
   places: STOWE_PLACES,
   status: [
-    { id: "terrain", label: "Terrain (USGS 3DEP)", status: "available", detail: "Saved by scripts/real_terrain.py", retrievedUtc: stoweTerrainFixture.provenance.retrievedUtc },
-    { id: "roads", label: "Road attributes (OSM, VTrans)", status: "available", detail: "Saved by scripts/real_road_attributes.py", retrievedUtc: stoweRoadFixture.provenance.osm.retrieved_utc },
-    { id: "weather", label: "Weather (NWS, Open-Meteo)", status: "available", detail: "Snapshot saved by scripts/real_weather.py", retrievedUtc: snapshot.retrievedUtc },
-    { id: "surface", label: "Road surface estimate", status: "available", detail: "Reconstructed by scripts/real_surface.py", retrievedUtc: surfaceSnapshot.validTimeUtc },
+    { id: "terrain", label: "Terrain (USGS 3DEP)", status: "available", detail: "Saved by scripts/routes/real_terrain.py", retrievedUtc: stoweTerrainFixture.provenance.retrievedUtc },
+    { id: "roads", label: "Road attributes (OSM, VTrans)", status: "available", detail: "Saved by scripts/routes/real_road_attributes.py", retrievedUtc: stoweRoadFixture.provenance.osm.retrieved_utc },
+    { id: "weather", label: "Weather (NWS, Open-Meteo)", status: "available", detail: "Snapshot saved by scripts/routes/real_weather.py", retrievedUtc: snapshot.retrievedUtc },
+    { id: "surface", label: "Road surface estimate", status: "available", detail: "Reconstructed by scripts/routes/real_surface.py", retrievedUtc: surfaceSnapshot.validTimeUtc },
   ],
   errors: {},
   timings: null,
@@ -140,10 +134,6 @@ export const DEVICE = { none: 1, snow_socks: 0.78, snow_chains: 0.55 };
 export const BODY = { sedan: 1.04, hatchback: 1.04, crossover: 0.96, suv: 0.92, pickup: 1.08, van: 1.1 };
 /** Scales hazard × multiplier into the 0–1 output. */
 export const DEMO_RATE = 1.6;
-
-export function vehicleMultiplier(v: Vehicle): number {
-  return TIRE[v.tireType] * DRIVE[v.drivetrain] * DEVICE[v.tractionDevice] * BODY[v.vehicleType];
-}
 
 export interface HazardTerm {
   key: string;

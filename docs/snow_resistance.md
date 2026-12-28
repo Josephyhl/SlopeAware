@@ -114,7 +114,7 @@ snow contact and friction can evolve together, so a braking improvement is unver
 
 ## Experiments and reproducibility
 
-Run `python scripts/demo_snow_resistance.py` after installing the project. Five
+Run `python scripts/demos/demo_snow_resistance.py` after installing the project. Five
 snow_resistance CSVs are written to data/processed and the figures to outputs. Blank
 numeric cells indicate missing or undefined values. Positive infinity is written as inf.
 Use scenario_id to join route and profile rows. Parameter fields apply only to their

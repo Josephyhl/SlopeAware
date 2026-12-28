@@ -295,7 +295,7 @@ function WeatherRecord({ w, demo, error }: { w: WeatherSnapshot | null; demo: bo
         <dt className="text-slate-500">{demo ? "Snapshot" : "Retrieved"}</dt>
         <dd>
           {demo
-            ? `Valid ${formatLocal(Date.parse(w.validTimeUtc))}. Exported once by scripts/real_weather.py; this is not live data.`
+            ? `Valid ${formatLocal(Date.parse(w.validTimeUtc))}. Exported once by scripts/routes/real_weather.py; this is not live data.`
             : `${formatLocal(Date.parse(w.retrievedUtc))} for this analysis; cached for up to an hour.`}
         </dd>
         <dt className="text-slate-500">Window</dt>
@@ -383,7 +383,7 @@ function SurfaceRecord({ w, demo }: { w: SurfaceSnapshot | null; demo: boolean }
         <dd>
           Single-layer surface model (docs/surface_model.md) with the v1.0 training settings: no compaction,
           10 min steps, a dry road at the start of the history.{" "}
-          {demo ? "Run offline by scripts/real_surface.py." : "Run by the backend for this analysis; the first 24 hours are spin-up and not shown."}
+          {demo ? "Run offline by scripts/routes/real_surface.py." : "Run by the backend for this analysis; the first 24 hours are spin-up and not shown."}
         </dd>
         <dt className="text-slate-500">Spatial detail</dt>
         <dd>

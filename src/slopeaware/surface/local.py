@@ -10,12 +10,11 @@ from collections.abc import Mapping
 
 import numpy as np
 
-from slopeaware.roads.attributes import SurfaceProfile
-from slopeaware.terrain.curvature import aligned_intervals
-from slopeaware.terrain.features import longest_run, run_bounds
-from slopeaware.terrain.geometry import RoadGeometry
-from slopeaware.terrain.profile import RoadProfile
-
+from ..roads.attributes import SurfaceProfile
+from ..terrain.curvature import aligned_intervals
+from ..terrain.features import longest_run, run_bounds
+from ..terrain.geometry import RoadGeometry
+from ..terrain.profile import RoadProfile
 from .classification import classify
 from .state import SurfaceState
 

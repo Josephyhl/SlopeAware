@@ -5,11 +5,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from slopeaware.dataset.checkpoint import atomic, now, read
-from slopeaware.dataset.features import pilot_inputs
-from slopeaware.simulation.geometry import generate_geometry
-from slopeaware.simulation.roads import generate_road
-
+from ..dataset.checkpoint import atomic, now, read
+from ..dataset.features import pilot_inputs
+from ..simulation.geometry import generate_geometry
+from ..simulation.roads import generate_road
 from .artifacts import snapshot
 from .cross_validation import sample
 from .dataset import COLUMNS, GROUPS, SPATIAL, validate_inputs

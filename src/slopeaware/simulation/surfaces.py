@@ -5,12 +5,12 @@ from dataclasses import replace
 
 import numpy as np
 
-from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
-from slopeaware.roads.maintenance import MaintenanceObservation, MaintenancePolicy
-from slopeaware.roads.surface import SurfaceMaterial
-from slopeaware.simulation.geometry import generate_geometry
-from slopeaware.simulation.roads import generate_road
-from slopeaware.terrain.geometry import RoadGeometry
+from ..roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
+from ..roads.maintenance import MaintenanceObservation, MaintenancePolicy
+from ..roads.surface import SurfaceMaterial
+from ..terrain.geometry import RoadGeometry
+from .geometry import generate_geometry
+from .roads import generate_road
 
 PRESETS = {
     "maintained_asphalt": ("asphalt", True, True),

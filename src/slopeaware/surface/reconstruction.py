@@ -9,8 +9,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import pandas as pd
 
-from slopeaware.weather.profile import VARIABLES, WeatherProfile
-
+from ..weather.profile import VARIABLES, WeatherProfile
 from .classification import classify
 from .maintenance import MaintenanceEvent
 from .simulation import simulate
@@ -238,7 +237,3 @@ def mask_spin_up(frames, start):
         early = fr.index < spin
         fr.loc[early, ["snow_depth_cm", "ice_thickness_mm", "liquid_water_mm"]] = np.nan
         fr.loc[early, ["condition", "status"]] = ["unknown", "insufficient_history"]
-
-
-def history_status(hours: float):
-    return "known" if hours >= MIN_HISTORY_H else "insufficient_history"

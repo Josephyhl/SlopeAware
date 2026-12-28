@@ -4,8 +4,7 @@ from dataclasses import dataclass
 from math import isfinite
 from typing import Literal, get_args
 
-from slopeaware.roads.surface import SurfaceMaterial
-
+from ..roads.surface import SurfaceMaterial
 from .tires import Device, TireConfiguration, TireType
 
 Direction = Literal["traction", "braking", "lateral"]

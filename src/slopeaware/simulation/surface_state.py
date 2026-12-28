@@ -2,13 +2,12 @@
 
 from dataclasses import dataclass, replace
 
-from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
-from slopeaware.roads.maintenance import MaintenanceObservation
-from slopeaware.surface.maintenance import MaintenanceEvent, observed_events
-from slopeaware.surface.simulation import simulate, simulate_route
-from slopeaware.surface.state import SurfaceParameters, SurfaceState
-from slopeaware.weather.profile import WeatherProfile
-
+from ..roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
+from ..roads.maintenance import MaintenanceObservation
+from ..surface.maintenance import MaintenanceEvent, observed_events
+from ..surface.simulation import simulate, simulate_route
+from ..surface.state import SurfaceParameters, SurfaceState
+from ..weather.profile import WeatherProfile
 from .geometry import generate_geometry
 from .roads import generate_road
 from .weather import controlled_experiments, generate_weather

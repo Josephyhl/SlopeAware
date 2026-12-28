@@ -408,14 +408,14 @@ The evidence supports the direction of each module. It is too small to establish
 ## 12. Reproduce
 
 ```bash
-python scripts/integrated_physics_10c6c.py integrity
-python scripts/integrated_physics_10c6c.py controlled --workers 7
-python scripts/integrated_physics_10c6c.py monotone
-python scripts/integrated_physics_10c6c.py evidence
-python scripts/integrated_physics_10c6c.py pilot --workers 7
-python scripts/integrated_physics_10c6c.py report
-python scripts/integrated_physics_10c6c.py schema
-python scripts/integrated_physics_10c6c.py plots
+python scripts/physics/integrated_physics_10c6c.py integrity
+python scripts/physics/integrated_physics_10c6c.py controlled --workers 7
+python scripts/physics/integrated_physics_10c6c.py monotone
+python scripts/physics/integrated_physics_10c6c.py evidence
+python scripts/physics/integrated_physics_10c6c.py pilot --workers 7
+python scripts/physics/integrated_physics_10c6c.py report
+python scripts/physics/integrated_physics_10c6c.py schema
+python scripts/physics/integrated_physics_10c6c.py plots
 ```
 
 Outputs: `data/experiments/integrated_physics_10c6c/`; figures: `docs/figures/integrated_physics_10c6c/`.

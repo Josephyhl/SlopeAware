@@ -6,28 +6,34 @@ build-backend = "setuptools.build_meta"
 name = "slopeaware"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
+# Route analysis, the simulator and the frozen v1.0 model.
 dependencies = [
     "numpy",
     "pandas",
-    "geopandas",
+    "scipy",
     "shapely",
     "requests==2.34.2",
-    "matplotlib",
-    "folium==1.0.0",
     "pyproj==3.8.0",
     "rasterio==1.5.2",
     "scikit-learn==1.10.0",
     "xgboost==3.5.0",
     "joblib==1.6.0",
+]
+
+[project.optional-dependencies]
+# The HTTP backend.
+api = ["fastapi>=0.115", "pydantic>=2", "uvicorn>=0.30"]
+# Hyperparameter search and the compared boosting libraries.
+training = [
     "optuna==5.1.0",
     "lightgbm==4.7.0",
     "catboost==1.2.10",
     "threadpoolctl>=3.5",
 ]
-
-[project.optional-dependencies]
-dev = ["pytest", "ruff", "httpx>=0.27"]
-api = ["fastapi>=0.115", "uvicorn>=0.30"]
+# Figures, Folium maps and the OSM extracts behind the real road windows.
+research = ["matplotlib", "folium==1.0.0", "geopandas", "pyogrio"]
+# Everything the test suite covers.
+dev = ["slopeaware[api,training,research]", "pytest", "ruff", "httpx>=0.27"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

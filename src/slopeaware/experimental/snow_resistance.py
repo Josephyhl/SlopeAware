@@ -39,11 +39,11 @@ from typing import NamedTuple
 
 import numpy as np
 
-from slopeaware.dataset.sampling import seed
-from slopeaware.risk.constraints import CATEGORIES, State
-from slopeaware.risk.monte_carlo import applying
-from slopeaware.vehicle.sensitivity import scaled_state
-from slopeaware.vehicle.snow_resistance import SnowModel
+from ..dataset.sampling import seed
+from ..risk.constraints import CATEGORIES, State
+from ..risk.monte_carlo import applying
+from ..vehicle.sensitivity import scaled_state
+from ..vehicle.snow_resistance import SnowModel
 
 # Undeflected radius (m) of a typical tyre size per class (calc from the size designation).
 RADIUS_M = {

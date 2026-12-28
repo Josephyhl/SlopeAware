@@ -3,9 +3,8 @@ from math import inf, isnan, nan, sqrt
 
 import numpy as np
 
-from slopeaware.friction.model import FrictionEstimate
-from slopeaware.roads.features import forward_grade
-
+from ..friction.model import FrictionEstimate
+from ..roads.features import forward_grade
 from .braking import braking_stop
 from .configuration import Assumptions, VehicleConfiguration, number
 from .cornering import combined_utilization, lateral_acceleration, remaining_capacity, utilization

@@ -47,8 +47,8 @@ The planned evaluation will compare a weather-only baseline with a model that al
 `slopeaware.maps` geocodes with Nominatim, routes with OSRM and draws the result with Folium. Routes keep OSRM's full geometry and snapped endpoints alongside an independent WGS84 geodesic length, and can be resampled (5 m by default) or converted to a local `RoadGeometry`.
 
 ```sh
-python scripts/demo_real_route.py
-python scripts/demo_real_route.py --origin "lat,lon or address" --destination "lat,lon or address" --name my_route
+python scripts/routes/demo_real_route.py
+python scripts/routes/demo_real_route.py --origin "lat,lon or address" --destination "lat,lon or address" --name my_route
 ```
 
 The defaults use the public servers, whose usage policies allow at most one request per second with an identifying User-Agent, require local caching and forbid bulk or autocomplete use: [Nominatim](https://operations.osmfoundation.org/policies/nominatim/), [OSRM (FOSSGIS)](https://routing.openstreetmap.de/about.html). The client enforces the rate limit and caches responses in `data/raw/api_cache`; use `--nominatim-url` and `--osrm-url` for your own instances. The map basemap is OpenFreeMap's vector Positron style with the standard OpenStreetMap layer as a toggle. Map and route data © OpenStreetMap contributors, ODbL.
@@ -58,8 +58,8 @@ The defaults use the public servers, whose usage policies allow at most one requ
 `slopeaware.elevation` samples USGS 3DEP elevation along a resampled route. It finds tiles through the 3DEP catalog, prefers 1 m lidar over the 1/3 arc-second seamless DEM, and within a product the newest survey. It reads only small windows of the Cloud-Optimized GeoTIFFs around each chunk of the route rather than requesting single points. Windows are cached as GeoTIFFs with their source, CRS, resolution and retrieval time in `data/raw/dem_cache`, so `--offline` reruns need no network.
 
 ```sh
-python scripts/real_terrain.py            # after scripts/demo_real_route.py
-python scripts/real_terrain.py --offline
+python scripts/routes/real_terrain.py            # after scripts/routes/demo_real_route.py
+python scripts/routes/real_terrain.py --offline
 ```
 
 Processing keeps the raw bilinear values and builds the road profile in steps:
@@ -80,8 +80,8 @@ The DEM is bare earth, not the road deck. Bridges, tunnels, retaining walls and 
 `slopeaware.roads` matches OpenStreetMap ways (one Overpass request for the route's bounding box) and VTrans road centerlines to the route. Matching is a Viterbi pass over every 5 m sample: candidates within 15 m are scored by offset and heading difference, switching ways costs more unless they share a node, and an explicit unmatched state absorbs gaps. Parallel roads, side streets at intersections, footways and ski pistes therefore do not capture the route. Route geometry and distance are left unchanged; attributes are assigned to intervals that keep the OSM way ID, original tags, matching confidence, source and retrieval time.
 
 ```sh
-python scripts/real_road_attributes.py            # after scripts/real_terrain.py
-python scripts/real_road_attributes.py --offline
+python scripts/routes/real_road_attributes.py            # after scripts/routes/real_terrain.py
+python scripts/routes/real_road_attributes.py --offline
 ```
 
 Material comes only from explicit OSM `surface` tags. A bare `surface=paved` stays material unknown, and nothing is inferred from road class. Public access and two-way traffic are inferred from the highway class and are marked `inferred`, separate from tagged values.
@@ -105,8 +105,8 @@ Results for the 12.34 km route: OSM matched 99.8% of samples with high confidenc
 Route points are the village, the 8.33–8.80 km climb, the 11.13–11.21 km descent and the base parking, plus samples every 1.25 km and every 50 m of elevation change. Points in the same grid cell share one request (17 samples, 7 NWS cells, 5 Open-Meteo cells). Each location keeps the USGS road elevation and the provider's grid elevation. Open-Meteo is called with `elevation=nan`, so no lapse-rate correction is applied; the cells sit up to 256 m above the road near the base lodge.
 
 ```sh
-python scripts/real_weather.py            # online, about 45 s, 34 requests (cached for 1 h)
-python scripts/real_weather.py --offline  # replays the cache, about 2 s
+python scripts/routes/real_weather.py            # online, about 45 s, 34 requests (cached for 1 h)
+python scripts/routes/real_weather.py --offline  # replays the cache, about 2 s
 ```
 
 Indicators per location are snowfall, rain and precipitation over 1, 6, 12, 24, 48 and 72 h, hours since the last snowfall, freezing and thawing degree-hours, freeze-thaw cycles, rain followed by freezing, minimum and maximum temperature, and the completeness of every variable. They describe the weather, not the road surface.
@@ -115,7 +115,7 @@ Snapshot of 25 December 2026, 15:09 EST: the model history at the village shows 
 
 ## Real surface reconstruction
 
-`scripts/real_surface.py` runs the existing single-layer surface model (`docs/surface_model.md`) on the Phase 9E weather, with the v1.0 training settings: no compaction, 10 min steps and a dry road at the start of the history. No coefficient was added or changed. `slopeaware.surface.reconstruction` converts each weather row into model forcing after a precipitation audit: Open-Meteo and ERA5 report total precipitation equal to rain plus snowfall/0.7 (residual 0 mm), so snow water is taken from snowfall at 0.7 cm per mm and rain is the rest. NWS liquid totals already include snow and ice, so NWS snow water is capped at the liquid total (98 of 1,224 hours) and ice accumulation is never added again. Gaps longer than 3 h of temperature, or any missing precipitation, make every later state unknown; hours with less than 24 h of history are marked `insufficient_history`.
+`scripts/routes/real_surface.py` runs the existing single-layer surface model (`docs/surface_model.md`) on the Phase 9E weather, with the v1.0 training settings: no compaction, 10 min steps and a dry road at the start of the history. No coefficient was added or changed. `slopeaware.surface.reconstruction` converts each weather row into model forcing after a precipitation audit: Open-Meteo and ERA5 report total precipitation equal to rain plus snowfall/0.7 (residual 0 mm), so snow water is taken from snowfall at 0.7 cm per mm and rain is the rest. NWS liquid totals already include snow and ice, so NWS snow water is capped at the liquid total (98 of 1,224 hours) and ice accumulation is never added again. Gaps longer than 3 h of temperature, or any missing precipitation, make every later state unknown; hours with less than 24 h of history are marked `insufficient_history`.
 
 Spatially the route is split into 10 units, one per Open-Meteo cell and NWS cell pair. Material, bridges, jurisdiction and geometry change nothing in the model, so they are reported but not applied; the grid elevation mismatch is tested only as a sensitivity. Maintenance is an assumption chosen per jurisdiction (state highway, town, private, unknown): none, plowed 1, 3, 6 or 12 h before, plowed and salted, unknown, which reports the range across these scenarios without weighting them, or custom events read from `data/maintenance/stowe_custom_events.csv` (each row marked `record` or `assumed`; the shipped rows are assumed, since no plow log exists for this route). The custom run is not part of the unknown range. VTrans priority 3 is shown as policy and never turned into plowing events. Salt adds mass but has no effect on freezing in this model, so salted equals plowed.
 
@@ -133,9 +133,9 @@ The descent and resort road share an Open-Meteo cell at 694 m, about 240 m above
 The readiness report compares the snapshot route against the v1.0 config D training features (train split only, no labels, no inference): of 84 used inputs, 64 are within range, 3 in the tails, 9 out of distribution (route length 12.3 km vs ≤ 2 km, curvature and turn radius from polyline corners, turn counts, continuous snow/ice distance) and 2 missing (road width, hours since plowing); 6 are user inputs.
 
 ```sh
-python scripts/real_weather.py            # Phase 9E snapshot
-python scripts/real_surface.py            # about 37 s; 3 cached requests (Open-Meteo 8-day history, two ERA5 events)
-python scripts/real_surface.py --offline  # deterministic replay
+python scripts/routes/real_weather.py            # Phase 9E snapshot
+python scripts/routes/real_surface.py            # about 37 s; 3 cached requests (Open-Meteo 8-day history, two ERA5 events)
+python scripts/routes/real_surface.py --offline  # deterministic replay
 ```
 
 Outputs are `data/processed/stowe_surface_{hourly,sensitivity}.csv`, `stowe_surface_segments.geojson`, `stowe_surface_summary.json`, `stowe_model_readiness.csv`, plots `outputs/stowe_surface_*.png` and `frontend/src/data/stowe_surface.json`.
@@ -150,7 +150,7 @@ and the surface model run in a process pool. Terrain is required; any other stag
 job then finishes as `partial` with the error recorded and that data marked unavailable.
 
 ```sh
-pip install -e '.[api,dev]'
+pip install -e '.[api]'
 uvicorn slopeaware.api.app:create_app --factory --port 8000   # OpenAPI docs at /docs
 cd frontend && npm run dev                                      # Live mode at http://localhost:5173
 ```
@@ -187,7 +187,7 @@ The analysis can cover the full route, only mountain sections, or only the last 
 
 ### Route experiments
 
-`scripts/api_experiments.py` runs the backend in-process on real routes, each pass in its own
+`scripts/routes/api_experiments.py` runs the backend in-process on real routes, each pass in its own
 process, first with empty caches and then again with the caches it filled (M1 Pro, 16 GB, home
 network, departure 25 Dec 2026 22:00 UTC; results in `data/processed/api_experiments.json`).
 Memory is the peak resident size of the API process; the four surface-model worker processes are
@@ -227,7 +227,7 @@ analysis. The input mapping, status rules and full results are in
 
 ![Frozen model estimate for Waitsfield to Appalachian Gap, with its maintenance range](frontend/screenshots/desktop-model-estimate.jpg)
 
-Against the simulator on the five routes above (`scripts/model_validation.py`; 7 vehicle
+Against the simulator on the five routes above (`scripts/models/model_validation.py`; 7 vehicle
 configurations, 5 scenarios, 2,000 trials per run, identical inputs):
 
 | | Result |
@@ -244,7 +244,7 @@ error is about three times the synthetic test MAE (0.024).
 
 ### Why the model generalises poorly (Phase 10C.1)
 
-`scripts/model_diagnostics.py` audits the training distribution against the real windows, checks
+`scripts/models/model_diagnostics.py` audits the training distribution against the real windows, checks
 feature parity, isolates the large errors with controlled experiments, and benchmarks direct
 simulation. The findings are in [docs/model_diagnostics_10c1.md](docs/model_diagnostics_10c1.md):
 
@@ -468,7 +468,7 @@ The full report is [docs/feature_selection_10c3c.md](docs/feature_selection_10c3
 ### Independent physics verification (Phase 10C.4A)
 
 The full report is [docs/physics_verification_10c4a.md](docs/physics_verification_10c4a.md).
-Every quantity was recomputed from first principles in `scripts/verify_physics_10c4a.py`, without
+Every quantity was recomputed from first principles in `scripts/physics/verify_physics_10c4a.py`, without
 calling production physics helpers.
 
 - **Equations.** They are exact rigid-body force balances with no small-angle simplification:
@@ -497,7 +497,7 @@ calling production physics helpers.
 ### ML reliability and generalisation (Phase 10C.4B)
 
 The full report is [docs/ml_reliability_10c4b.md](docs/ml_reliability_10c4b.md), produced by
-`scripts/ml_reliability_10c4b.py`. The experimental V2 `xgb_dyn` model was refitted with frozen
+`scripts/models/ml_reliability_10c4b.py`. The experimental V2 `xgb_dyn` model was refitted with frozen
 parameters, five seeds and both schemas. Everything is measured against the simulator, on train
 and validation rows only.
 
@@ -533,7 +533,7 @@ uncertainty gate, and the metrics are fixed in advance.
 ### External validation against road sensors (Phase 10C.4C)
 
 The full report is [docs/external_validation_10c4c.md](docs/external_validation_10c4c.md),
-produced by `scripts/external_validation_10c4c.py`. The unchanged surface reconstruction was run
+produced by `scripts/surface/external_validation_10c4c.py`. The unchanged surface reconstruction was run
 hour by hour for two winters (2024–25 and 2025–26) at 15 public RWIS sensors in Vermont, New
 Hampshire and Massachusetts, most on mountain or destination access roads. It was compared with
 the sensors and with nearby airport and snow-depth stations. Nothing was tuned.
@@ -560,7 +560,7 @@ the weather inputs and the freezing and thawing timing are supported by observat
 ### Observation audit and calibration design (Phase 10C.4D)
 
 The full report is [docs/observation_audit_10c4d.md](docs/observation_audit_10c4d.md), produced
-by `scripts/observation_audit_10c4d.py`. It audits the 10C.4C sensors before any physics is
+by `scripts/surface/observation_audit_10c4d.py`. It audits the 10C.4C sensors before any physics is
 changed. Nothing was calibrated.
 
 - **Pavement temperature is a usable calibration target** at 13 of the 15 stations. There are no
@@ -595,7 +595,7 @@ The full report is [docs/pavement_calibration_10c5a.md](docs/pavement_calibratio
 protocol, frozen before calibration, is
 [docs/pavement_calibration_protocol_10c5a.md](docs/pavement_calibration_protocol_10c5a.md). The
 model is `src/slopeaware/surface/pavement_v2.py`, and the script is
-`scripts/pavement_calibration_10c5a.py`. The application still uses the production model;
+`scripts/surface/pavement_calibration_10c5a.py`. The application still uses the production model;
 nothing in it changed.
 
 - **The model.** A surface energy balance with:
@@ -621,7 +621,7 @@ nothing in it changed.
 
 The report is [docs/pavement_night_10c5a1.md](docs/pavement_night_10c5a1.md); the protocol
 addendum is [docs/pavement_night_protocol_10c5a1.md](docs/pavement_night_protocol_10c5a1.md),
-and the script is `scripts/pavement_night_10c5a1.py`. The model, now `pavement-v2.1-experimental`,
+and the script is `scripts/surface/pavement_night_10c5a1.py`. The model, now `pavement-v2.1-experimental`,
 gains optional sky-emissivity formulas, terrain sky view and shading, and a climatological
 initial profile; its defaults still reproduce 10C.5A. Production is unchanged.
 
@@ -646,7 +646,7 @@ initial profile; its defaults still reproduce 10C.5A. Production is unchanged.
 
 The report is [docs/surface_water_10c5b.md](docs/surface_water_10c5b.md); the protocol is
 [docs/surface_water_protocol_10c5b.md](docs/surface_water_protocol_10c5b.md), and the script
-is `scripts/surface_water_10c5b.py`. The experimental water model,
+is `scripts/surface/surface_water_10c5b.py`. The experimental water model,
 `src/slopeaware/surface/surface_water.py`, adds:
 - evaporation, using the energy balance's own transfer coefficient, with its latent heat;
 - overflow drainage, as in METRo, RoadSurf and NORTRIP;
@@ -669,7 +669,7 @@ Production is unchanged.
 
 The report is [docs/winter_maintenance_10c5c.md](docs/winter_maintenance_10c5c.md); the
 protocol is [docs/winter_maintenance_protocol_10c5c.md](docs/winter_maintenance_protocol_10c5c.md),
-and the script is `scripts/winter_maintenance_10c5c.py`. The experimental model,
+and the script is `scripts/surface/winter_maintenance_10c5c.py`. The experimental model,
 `src/slopeaware/surface/winter_maintenance.py`, adds:
 - plow passes that leave residual snow;
 - NaCl brine with the CRC freezing-point table, solved as an ice–brine equilibrium;
@@ -692,7 +692,7 @@ unchanged.
 ### Surface model final audit (Phase 10C.5D)
 
 The report is [docs/surface_audit_10c5d.md](docs/surface_audit_10c5d.md), and the script is
-`scripts/surface_audit_10c5d.py`. The precipitation-type audit that preceded it is
+`scripts/surface/surface_audit_10c5d.py`. The precipitation-type audit that preceded it is
 [docs/precipitation_type_audit.md](docs/precipitation_type_audit.md).
 
 - **Precipitation evaluation fixed.** The 10C.4C rule matched freezing fog and counted shared airports per site. Freezing rain reaches the surface model as snow in 31–34 % of airport freezing-rain hours, not 66–74 %.
@@ -707,7 +707,7 @@ The report is [docs/surface_audit_10c5d.md](docs/surface_audit_10c5d.md), and th
 ### Friction evidence and label sensitivity (Phase 10C.6A)
 
 The report is [docs/label_sensitivity_10c6a.md](docs/label_sensitivity_10c6a.md), and the script is
-`scripts/label_sensitivity_10c6a.py`. Candidate label rules live only in
+`scripts/physics/label_sensitivity_10c6a.py`. Candidate label rules live only in
 `src/slopeaware/experimental/`. No model, dataset or frozen label was changed.
 
 - **Evidence.** Published tyre tests were compared with the friction registry, with braking, traction and lateral kept apart (34 measurements). The registry's dry and wet values sit at the level of car ABS braking averages. Packed snow is conservative. Ice for "winter" tyres matches Nordic studless tyres and is about twice the Central-European tyres measured, and studded lateral grip on ice is optimistic. No source gives wet-ice friction at road speed, but every source puts wet ice at or below dry ice.
@@ -947,3 +947,14 @@ python -m pytest
 ruff check .
 ruff format --check .
 ```
+
+| Install | Adds |
+|---|---|
+| `.` | Route analysis, the simulator and the frozen v1.0 model |
+| `.[api]` | The FastAPI backend |
+| `.[training]` | Optuna, LightGBM and CatBoost for the model search |
+| `.[research]` | Figures, Folium maps and the OSM extracts behind the real road windows |
+| `.[dev]` | All of the above, with pytest and ruff |
+
+The research scripts are indexed in [scripts/README.md](scripts/README.md); the layout and
+conventions of the code are in [docs/codebase_organization_11e.md](docs/codebase_organization_11e.md).

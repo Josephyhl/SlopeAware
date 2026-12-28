@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
-from slopeaware.roads.maintenance import MaintenanceObservation
-from slopeaware.weather.profile import RATES, VARIABLES, WeatherProfile, utc
+from ..roads.maintenance import MaintenanceObservation
+from ..weather.profile import RATES, VARIABLES, WeatherProfile, utc
 
 START = datetime(2025, 1, 15, tzinfo=ZoneInfo("America/New_York"))
 # Baseline C, temperature pattern, precipitation type, LWE mm/h

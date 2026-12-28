@@ -1,6 +1,5 @@
 """Integrated experimental physics (Phase 10C.6C)."""
 
-import importlib.util
 import json
 from pathlib import Path
 
@@ -12,6 +11,7 @@ from slopeaware.experimental import snow_resistance as sr
 from slopeaware.experimental import vehicle_dynamics as vd
 from slopeaware.friction import mixed_surface
 from slopeaware.friction.model import friction_profile
+from slopeaware.research import vehicle_scenarios as vs
 from slopeaware.risk import monte_carlo
 from slopeaware.risk.monte_carlo import Physics, current
 from slopeaware.vehicle.configuration import Assumptions
@@ -21,17 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PHYS = it.PHYSICS["phys-exp1"]
 
 
-def _vv():
-    spec = importlib.util.spec_from_file_location(
-        "vv", ROOT / "scripts/vehicle_validation_10c6b.py"
-    )
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
-VV = _vv()
-SEDAN = VV.vehicle("sedan", "fwd", "all_season")
+SEDAN = vs.vehicle("sedan", "fwd", "all_season")
 
 
 def _state():
@@ -91,9 +81,9 @@ def test_no_double_counted_utilisation():
 
 
 def test_snow_drag_counted_once():
-    draws = [next(parameter_draws(Assumptions(0.6, 0.012), VV.SNOW, "none", 1, 0))]
-    assert VV.SNOW.start_factor == 1
-    s = VV.state("fresh_snow", 20)
+    draws = [next(parameter_draws(Assumptions(0.6, 0.012), vs.SNOW, "none", 1, 0))]
+    assert vs.SNOW.start_factor == 1
+    s = vs.state("fresh_snow", 20)
 
     class Section:
         state = s
@@ -104,17 +94,17 @@ def test_snow_drag_counted_once():
 
 
 def test_wet_ice_single_contact():
-    reg = VV.TABLE
+    reg = vs.TABLE
     p = it.extend(Physics(), PHYS, SEDAN)
     reg = p.registry("unpaved-v2-evidence")
     sec = friction_profile(
-        "r", VV.surface(), {0.0: VV.state("wet_ice")}, SEDAN.tire, VV.T0,
+        "r", vs.surface(), {0.0: vs.state("wet_ice")}, SEDAN.tire, vs.T0,
         mode="synthetic", registry=reg, speed_mps=8,
     )[0]  # fmt: skip
     contacts = p.contacts(sec, 8.0, "equal", None, reg)
     assert mixed_surface.candidates(sec, 8.0, "equal", None, reg) != contacts
     assert [c.condition for c in contacts] == ["ice"]
-    v2_ice = [p for p in VV.TABLE if p.condition == "ice" and p.direction == "braking"]
+    v2_ice = [p for p in vs.TABLE if p.condition == "ice" and p.direction == "braking"]
     exp_ice = [p for p in reg if p.condition == "ice" and p.direction == "braking"]
     assert v2_ice != exp_ice  # the ice-exp1 table, not the frozen one
 
@@ -147,10 +137,10 @@ def test_load_config(tmp_path):
 
 
 def test_label_path_runs_and_is_deterministic():
-    s = VV.state("packed_snow")
+    s = vs.state("packed_snow")
     with it.applied(PHYS, SEDAN):
-        a = VV.label(SEDAN, s, 12, stops=(150.0,), samples=40, uncertainty="none")
-        b = VV.label(SEDAN, s, 12, stops=(150.0,), samples=40, uncertainty="none")
+        a = vs.label(SEDAN, s, 12, stops=(150.0,), samples=40, uncertainty="none")
+        b = vs.label(SEDAN, s, 12, stops=(150.0,), samples=40, uncertainty="none")
     a.pop("runtime_s", None), b.pop("runtime_s", None)
     assert json.dumps(a, sort_keys=True, default=repr) == json.dumps(
         b, sort_keys=True, default=repr

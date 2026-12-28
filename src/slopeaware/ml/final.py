@@ -8,14 +8,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from slopeaware.dataset.checkpoint import atomic, now, read
-from slopeaware.dataset.features import FULL_SCHEMA
-from slopeaware.dataset.splitting import check_isolation
-
+from ..dataset.checkpoint import atomic, now, read
+from ..dataset.features import FULL_SCHEMA
+from ..dataset.splitting import check_isolation
 from .artifacts import checksum, save_model, trusted_path
 from .benchmarking import benchmark
 from .evaluation import grouped_bootstrap, metrics, regions, road_metrics
-from .inference import LIMIT, load_model
+from .inference import LIMIT, load_model, load_release
 from .large import ICE, load_split, read_split
 from .surface import pair_inputs, pairs
 
@@ -418,24 +417,16 @@ def build_release(cfg, record, summary, counts):
                 dataset=2029, stress=2030, model=info["spec"]["seed"], bootstrap=cfg["seed"]
             ),
             reproduce=[
-                "python scripts/generate_dataset.py --config configs/dataset_large_v1.json",
-                "python scripts/run_large_experiment.py",
-                "python scripts/run_final_evaluation.py",
+                "python scripts/datasets/generate_dataset.py"
+                " --config configs/dataset_large_v1.json",
+                "python scripts/models/run_large_experiment.py",
+                "python scripts/models/run_final_evaluation.py",
             ],
             test_set=STATUS,
         ),
     )
     sums = {p.name: checksum(p) for p in sorted(rel.iterdir()) if p.name != "checksums.sha256"}
     (rel / "checksums.sha256").write_text("".join(f"{v}  {k}\n" for k, v in sums.items()))
-
-
-def load_release(folder):
-    folder = Path(folder)
-    for line in (folder / "checksums.sha256").read_text().splitlines():
-        digest, name = line.split("  ")
-        if checksum(folder / name) != digest:
-            raise ValueError(f"Release file changed: {name}")
-    return load_model(folder / "model.joblib")
 
 
 def run(cfg):

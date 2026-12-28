@@ -4,6 +4,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
+from .artifacts import checksum
 from .dataset import SPATIAL, validate_inputs
 
 LIMIT = (
@@ -42,3 +43,12 @@ def load_model(model_path):
     """Load only a trusted, locally produced joblib pipeline."""
     path = Path(model_path)
     return Predictor(joblib.load(path), f"{path.parent.name}/{path.stem}")
+
+
+def load_release(folder):
+    folder = Path(folder)
+    for line in (folder / "checksums.sha256").read_text().splitlines():
+        digest, name = line.split("  ")
+        if checksum(folder / name) != digest:
+            raise ValueError(f"Release file changed: {name}")
+    return load_model(folder / "model.joblib")

@@ -29,12 +29,6 @@ NUMERIC = (
     "visibility_m",
 )
 COLUMNS = (*NUMERIC, "precipitation_type", "kind")
-KINDS = (
-    "station_observation",
-    "gridded_forecast",
-    "model_history",
-    "reanalysis",
-)
 
 NWS = "https://api.weather.gov"
 OPEN_METEO = "https://api.open-meteo.com/v1/forecast"

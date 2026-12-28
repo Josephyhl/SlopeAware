@@ -2,19 +2,19 @@
 
 from dataclasses import replace
 
-from slopeaware.friction.model import FrictionEstimate, FrictionInterval, friction_profile
-from slopeaware.friction.parameters import Band
-from slopeaware.roads.attributes import RoadInterval, SurfaceProfile
-from slopeaware.simulation.geometry import geometry_experiments
-from slopeaware.simulation.surface_state import spatial_experiment
-from slopeaware.simulation.surfaces import controlled_roads
-from slopeaware.simulation.weather import START
-from slopeaware.surface.state import SurfaceState
-from slopeaware.vehicle.configuration import Assumptions
-from slopeaware.vehicle.dynamics import hill_start
-from slopeaware.vehicle.features import route_dynamics
-from slopeaware.vehicle.forces import kmh_to_mps
-from slopeaware.vehicle.parameters import synthetic_vehicle
+from ..friction.model import FrictionEstimate, FrictionInterval, friction_profile
+from ..friction.parameters import Band
+from ..roads.attributes import RoadInterval, SurfaceProfile
+from ..surface.state import SurfaceState
+from ..vehicle.configuration import Assumptions
+from ..vehicle.dynamics import hill_start
+from ..vehicle.features import route_dynamics
+from ..vehicle.forces import kmh_to_mps
+from ..vehicle.parameters import synthetic_vehicle
+from .geometry import geometry_experiments
+from .surface_state import spatial_experiment
+from .surfaces import controlled_roads
+from .weather import START
 
 BASE = synthetic_vehicle("sedan", "fwd", "all_season")
 VEHICLES = {

@@ -2,10 +2,9 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 
-from slopeaware.roads.maintenance import MaintenanceObservation
-from slopeaware.weather.features import maintenance_features
-from slopeaware.weather.profile import WeatherProfile, utc
-
+from ..roads.maintenance import MaintenanceObservation
+from ..weather.features import maintenance_features
+from ..weather.profile import WeatherProfile, utc
 from .state import SurfaceState
 
 

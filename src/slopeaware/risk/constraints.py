@@ -2,7 +2,7 @@ from enum import IntEnum
 
 import numpy as np
 
-from slopeaware.vehicle.configuration import number
+from ..vehicle.configuration import number
 
 
 class State(IntEnum):

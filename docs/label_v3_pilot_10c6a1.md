@@ -32,7 +32,7 @@ The condition names, features and metadata stay as they are. Only the friction c
 
 ## Pilot
 
-Script: [label_v3_pilot_10c6a1.py](../scripts/label_v3_pilot_10c6a1.py) (`run`, `report`). Outputs: `data/experiments/label_v3_10c6a1/`.
+Script: [label_v3_pilot_10c6a1.py](../scripts/physics/label_v3_pilot_10c6a1.py) (`run`, `report`). Outputs: `data/experiments/label_v3_10c6a1/`.
 
 **Sample.** 300 routes from `v2_dynamic_50k` train and validation, seed 20361:
 

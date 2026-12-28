@@ -4,24 +4,24 @@ from dataclasses import asdict, replace
 
 import numpy as np
 
-from slopeaware.friction.model import estimate_friction
-from slopeaware.simulation.roads import generate_road
-from slopeaware.simulation.vehicle import (
+from ..friction.model import estimate_friction
+from ..surface.state import SurfaceParameters, SurfaceState
+from ..vehicle.configuration import Assumptions
+from ..vehicle.dynamics import dynamics, hill_start
+from ..vehicle.forces import kmh_to_mps
+from ..vehicle.parameters import SYNTHETIC_UTILIZATION
+from ..vehicle.sensitivity import SnowSite, sample_snow, sweep
+from ..vehicle.snow_resistance import SnowModel, estimate_snow
+from ..vehicle.uncertainty import statistics
+from .roads import generate_road
+from .vehicle import (
     BASE,
     SPEEDS,
     VEHICLES,
     fixed_friction,
     winter_run,
 )
-from slopeaware.simulation.weather import START
-from slopeaware.surface.state import SurfaceParameters, SurfaceState
-from slopeaware.vehicle.configuration import Assumptions
-from slopeaware.vehicle.dynamics import dynamics, hill_start
-from slopeaware.vehicle.forces import kmh_to_mps
-from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
-from slopeaware.vehicle.sensitivity import SnowSite, sample_snow, sweep
-from slopeaware.vehicle.snow_resistance import SnowModel, estimate_snow
-from slopeaware.vehicle.uncertainty import statistics
+from .weather import START
 
 DEPTH = SnowModel("synthetic_depth")
 UNDER = replace(DEPTH, k_underbody=0.1)

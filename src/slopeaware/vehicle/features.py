@@ -5,14 +5,13 @@ from math import fsum, isnan, nan
 
 import numpy as np
 
-from slopeaware.friction.model import FrictionInterval, Mode, simulate_friction
-from slopeaware.roads.attributes import SurfaceProfile
-from slopeaware.terrain.curvature import aligned_intervals
-from slopeaware.terrain.features import segment_boundaries
-from slopeaware.terrain.geometry import RoadGeometry
-from slopeaware.terrain.profile import RoadProfile
-from slopeaware.weather.profile import utc
-
+from ..friction.model import FrictionInterval, Mode, simulate_friction
+from ..roads.attributes import SurfaceProfile
+from ..terrain.curvature import aligned_intervals
+from ..terrain.features import segment_boundaries
+from ..terrain.geometry import RoadGeometry
+from ..terrain.profile import RoadProfile
+from ..weather.profile import utc
 from .configuration import Assumptions, VehicleConfiguration
 from .dynamics import dynamics, hill_start
 from .parameters import synthetic_assumptions

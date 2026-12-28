@@ -53,7 +53,7 @@ The experimental models live in `data/models/v2_dynamic_50k` and the app does no
 
 ## 1. Road-domain audit
 
-Scripts: `scripts/road_domain_audit.py physics|matrix`.
+Scripts: `scripts/models/road_domain_audit.py physics|matrix`.
 
 Outputs in `data/experiments/v2_dynamic_50k/`:
 - `audit_features.csv`, `audit_rules.csv`, `audit_outside_features.csv`;
@@ -149,7 +149,7 @@ asphalt ice traction (μ 0.15).
 
 ## 3. New windows and isolation
 
-Script: `scripts/build_v2_real_windows.py --region ne|ny --split train|validation [--part k/n]`.
+Script: `scripts/datasets/build_v2_real_windows.py --region ne|ny --split train|validation [--part k/n]`.
 
 - **Grids.**
   - New England uses the earlier grid.
@@ -200,7 +200,7 @@ the screening cache and batch files.
 
 ## 5. Models
 
-Script: `scripts/dynamic_training_50k.py models|curves`. Plots: `scripts/plot_dynamic_50k.py`.
+Script: `scripts/models/dynamic_training_50k.py models|curves`. Plots: `scripts/models/plot_dynamic_50k.py`.
 
 - Hyperparameters are frozen from 10C.3A. Five seeds; the seed spread of MAE is ≤ 0.0007.
 - The models took 139 s in all, with 1.8 GB peak memory.
@@ -285,7 +285,7 @@ Error is still falling at 100%: −0.0019 on the fixed cohorts from 75% to 100%.
 
 ## 6. Long-distance harness
 
-Script: `scripts/long_routes.py fetch|run|summary`. Output: `data/experiments/long_routes/`.
+Script: `scripts/routes/long_routes.py fetch|run|summary`. Output: `data/experiments/long_routes/`.
 
 - **Segmentation.** Each route is cut into cores of ≤ 40 km, each analysed with 1 km padding.
   Only windows whose midpoint lies in the core are kept, so nothing is counted twice.
@@ -360,11 +360,11 @@ Script: `scripts/long_routes.py fetch|run|summary`. Output: `data/experiments/lo
 ## Reproduce
 
 ```bash
-python scripts/road_domain_audit.py physics
-python scripts/build_v2_real_windows.py --region ne --split validation   # then train, ny
-python scripts/long_routes.py fetch && python scripts/long_routes.py run && python scripts/long_routes.py summary
-python scripts/road_domain_audit.py matrix
-python scripts/generate_v2_pilot.py --config configs/dataset_v2_dynamic_50k.json
-python scripts/dynamic_training_50k.py models && python scripts/dynamic_training_50k.py curves
-python scripts/plot_dynamic_50k.py
+python scripts/models/road_domain_audit.py physics
+python scripts/datasets/build_v2_real_windows.py --region ne --split validation   # then train, ny
+python scripts/routes/long_routes.py fetch && python scripts/routes/long_routes.py run && python scripts/routes/long_routes.py summary
+python scripts/models/road_domain_audit.py matrix
+python scripts/datasets/generate_v2_pilot.py --config configs/dataset_v2_dynamic_50k.json
+python scripts/models/dynamic_training_50k.py models && python scripts/models/dynamic_training_50k.py curves
+python scripts/models/plot_dynamic_50k.py
 ```

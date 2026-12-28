@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { RequestState } from "../hooks/useRequest";
 import type { SpeedMode, SpeedProfile, StructureSpan } from "../services/types";
 import type { ProfileSample, Segment } from "../types";
 import { EstimateBadge, RealBadge, SimBadge } from "./ui";
@@ -24,7 +25,7 @@ const METRICS: Record<Metric, Spec> = {
   speed: { label: "Speed", color: "#0F766E", unit: "km/h", real: false, value: () => null },
 };
 
-export type SpeedState = { status: "idle" | "loading" } | { status: "error"; message: string } | { status: "ready"; data: SpeedProfile };
+export type SpeedState = RequestState<SpeedProfile>;
 
 const surfaceMetric = (m: Metric) => m === "snow" || m === "ice";
 

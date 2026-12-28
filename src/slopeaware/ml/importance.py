@@ -3,8 +3,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from slopeaware.dataset.checkpoint import atomic, read
-
+from ..dataset.checkpoint import atomic, read
 from .artifacts import trusted_path
 from .dataset import GROUPS, load
 from .inference import load_model

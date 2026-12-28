@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import r2_score
 
-from slopeaware.dataset.configuration import FAMILIES
+from ..dataset.configuration import FAMILIES
 
 BINS = ["0", "(0, .10)", "[.10, .25)", "[.25, .50)", "[.50, .75)", "[.75, .90)", "[.90, 1)", "1"]
 MIN_GROUP = 5

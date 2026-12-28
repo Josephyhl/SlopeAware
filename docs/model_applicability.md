@@ -107,7 +107,7 @@ request. No window values are drawn on the map.
 
 ## Simulator agreement on the five routes
 
-`scripts/model_validation.py` replays the five Phase 10A routes from their cached provider
+`scripts/models/model_validation.py` replays the five Phase 10A routes from their cached provider
 responses (departure 25 Dec 2026 22:00 UTC, Open-Meteo, 10 m smoothing) and runs the Monte Carlo
 simulator on exactly the windows, surfaces and states the model sees. It uses 2,000 trials per run
 and the dataset generator's simulator settings. Seven configurations cover four tires, all four

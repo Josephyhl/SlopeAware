@@ -5,8 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from slopeaware.surface.classification import classify
-
+from ..surface.classification import classify
 from .model import FrictionEstimate, _lookup
 from .parameters import DIRECTIONS, REGISTRY, Band
 from .uncertainty import sample_bands

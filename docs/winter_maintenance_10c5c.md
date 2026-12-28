@@ -10,7 +10,7 @@ Protocol: [winter_maintenance_protocol_10c5c.md](winter_maintenance_protocol_10c
 before any scenario was scored. Code:
 - [winter_maintenance.py](../src/slopeaware/surface/winter_maintenance.py)
 - the `treatment=` hook in [pavement_v2.py](../src/slopeaware/surface/pavement_v2.py)
-- [winter_maintenance_10c5c.py](../scripts/winter_maintenance_10c5c.py)
+- [winter_maintenance_10c5c.py](../scripts/surface/winter_maintenance_10c5c.py)
 - [test_winter_maintenance.py](../tests/test_winter_maintenance.py)
 
 ## Summary
@@ -429,13 +429,13 @@ change. It was not used in any decision.
 
 ```bash
 source .venv/bin/activate
-python scripts/winter_maintenance_10c5c.py scenarios
-python scripts/winter_maintenance_10c5c.py history
-python scripts/winter_maintenance_10c5c.py uncertainty
-python scripts/winter_maintenance_10c5c.py evaluate
-python scripts/winter_maintenance_10c5c.py diagnose
-python scripts/winter_maintenance_10c5c.py verify
-python scripts/winter_maintenance_10c5c.py plots
+python scripts/surface/winter_maintenance_10c5c.py scenarios
+python scripts/surface/winter_maintenance_10c5c.py history
+python scripts/surface/winter_maintenance_10c5c.py uncertainty
+python scripts/surface/winter_maintenance_10c5c.py evaluate
+python scripts/surface/winter_maintenance_10c5c.py diagnose
+python scripts/surface/winter_maintenance_10c5c.py verify
+python scripts/surface/winter_maintenance_10c5c.py plots
 python -m pytest -q tests/test_winter_maintenance.py
 ```
 

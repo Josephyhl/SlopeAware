@@ -19,7 +19,7 @@ One display bug was fixed in `pipeline/segmented.py` (B1). The output before the
 `segmentation_helpers_before_fix.csv`, and the original code is in commit 64e2eaa.
 
 **Scripts**
-- `scripts/verify_physics_10c4a.py` has one subcommand per check: analytic, mc_exact, dsp,
+- `scripts/physics/verify_physics_10c4a.py` has one subcommand per check: analytic, mc_exact, dsp,
   surface, consistency, segments, dataset, mc, mc_summary, stop_window and plots.
 - `tests/test_physics_independent.py` holds the regression tests.
 
@@ -531,9 +531,9 @@ Severity is the effect on labels or on what users see:
 ## Reproduction
 
 ```bash
-python scripts/verify_physics_10c4a.py analytic   # likewise mc_exact, dsp, surface, consistency, segments
-python scripts/verify_physics_10c4a.py dataset --cache plan.pkl  # also mc, mc_summary, stop_window
-python scripts/verify_physics_10c4a.py plots
+python scripts/physics/verify_physics_10c4a.py analytic   # likewise mc_exact, dsp, surface, consistency, segments
+python scripts/physics/verify_physics_10c4a.py dataset --cache plan.pkl  # also mc, mc_summary, stop_window
+python scripts/physics/verify_physics_10c4a.py plots
 python -m pytest tests/test_physics_independent.py -q
 ```
 

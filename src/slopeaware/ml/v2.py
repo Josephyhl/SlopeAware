@@ -14,10 +14,10 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 from xgboost import XGBRegressor
 
-from slopeaware.dataset.features import SPATIAL, pilot_inputs
-from slopeaware.dataset.kinematics import GEOMETRY, KINEMATIC
-from slopeaware.dataset.schema import CATEGORIES
-from slopeaware.surface.local import LOCAL
+from ..dataset.features import SPATIAL, pilot_inputs
+from ..dataset.kinematics import GEOMETRY, KINEMATIC
+from ..dataset.schema import CATEGORIES
+from ..surface.local import LOCAL
 
 ROOT = Path(__file__).resolve().parents[3]
 RELEASE = ROOT / "artifacts/releases/v1.0"

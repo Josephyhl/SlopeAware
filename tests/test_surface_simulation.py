@@ -141,7 +141,7 @@ def test_timestep(minutes):
 
 
 def test_csv(tmp_path):
-    demo = run_path(str(Path(__file__).parents[1] / "scripts/demo_surface_state.py"))
+    demo = run_path(str(Path(__file__).parents[1] / "scripts/demos/demo_surface_state.py"))
     export = demo["export"]
     cases = surface_experiments(60)
     export(

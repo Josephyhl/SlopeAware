@@ -1,7 +1,6 @@
 """Uncalibrated fixtures. Entries are independent scenario inputs."""
 
-from slopeaware.friction.tires import TireConfiguration
-
+from ..friction.tires import TireConfiguration
 from .configuration import Assumptions, VehicleConfiguration
 
 # kg, mm

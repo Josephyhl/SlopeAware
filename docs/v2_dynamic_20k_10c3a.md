@@ -329,7 +329,7 @@ screening 5.6 min per 20,000):
 - **Generator.** `dataset/v2.py`: expandable plan, per-row screening cache, deep-snow and
   uphill-stop strata.
 - **Configs.** `configs/dataset_v2_dynamic_20k.json`; `configs/dataset_v2_dynamic_smoke.json`.
-- **Experiment.** `scripts/dynamic_training.py`, with the stages `references`, `models`, `curves`,
+- **Experiment.** `scripts/models/dynamic_training.py`, with the stages `references`, `models`, `curves`,
   `summary` and `plots`.
 - **Tests.** `tests/test_dataset_v2.py::test_expandable_plan_keeps_rows_and_validation`.
 

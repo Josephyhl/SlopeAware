@@ -2,11 +2,10 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from slopeaware.friction.model import FrictionEstimate
-from slopeaware.friction.parameters import DIRECTIONS
-from slopeaware.friction.uncertainty import sample_bands
-from slopeaware.surface.state import SurfaceState
-
+from ..friction.model import FrictionEstimate
+from ..friction.parameters import DIRECTIONS
+from ..friction.uncertainty import sample_bands
+from ..surface.state import SurfaceState
 from .configuration import Assumptions
 from .dynamics import dynamics
 from .snow_resistance import SnowModel

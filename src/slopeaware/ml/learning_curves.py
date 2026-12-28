@@ -5,9 +5,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import curve_fit
 
-from slopeaware.dataset.checkpoint import atomic
-from slopeaware.dataset.configuration import digest
-
+from ..dataset.checkpoint import atomic
+from ..dataset.configuration import digest
 from .cross_validation import Sample, nested, sample
 from .experiments import evaluate, settings
 from .optimization import pipeline

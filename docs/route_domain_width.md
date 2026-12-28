@@ -7,8 +7,8 @@ handles non-physical inputs, and evaluates the V2 coverage needed for such roads
 
 The frozen release, its training data and the test split were not touched. No dataset was
 generated and nothing was retrained. Both routes were replayed offline from the HTTP and DEM
-caches (`scripts/route_domain_investigation.py`), so no API result is new or invented. The road
-width audit (`scripts/applicability_audit.py`) reads large_v1 train and validation rows only.
+caches (`scripts/routes/route_domain_investigation.py`), so no API result is new or invented. The road
+width audit (`scripts/physics/applicability_audit.py`) reads large_v1 train and validation rows only.
 
 ## Summary
 
@@ -187,12 +187,12 @@ inputs and window information: no names, addresses or coordinates. They are not 
 and are used for development only. Regenerate them with:
 
 ```
-python scripts/route_domain_investigation.py <route_id> --fixture <name>
+python scripts/routes/route_domain_investigation.py <route_id> --fixture <name>
 ```
 
 ## V2 coverage for urban, suburban, rural, mountain and private roads
 
-`scripts/v2_coverage_audit.py` reads eligible V2 refined training rows: 5,508 rows, features and
+`scripts/datasets/v2_coverage_audit.py` reads eligible V2 refined training rows: 5,508 rows, features and
 metadata only.
 
 | Stratum | Rows | Grade p99 / max | ≥ 20% | Radius p01 | 5–10 m radius | < 5 m radius | Width missing | Speed above 0.3 g feasible |

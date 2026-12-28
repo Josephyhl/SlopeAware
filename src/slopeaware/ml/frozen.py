@@ -16,7 +16,7 @@ import pandas as pd
 from ..dataset.features import SPATIAL, pilot_inputs
 from ..dataset.schema import CATEGORIES
 from .dataset import COLUMNS
-from .final import load_release
+from .inference import load_release
 
 ROOT = Path(__file__).resolve().parents[3]
 RELEASE = ROOT / "artifacts/releases/v1.0"
@@ -38,7 +38,7 @@ CONTEXTUAL = {
     "above 8 m",
     "maintenance_observation_coverage_ratio": "it records data availability, not road physics",
 }
-# Phase 10B check against the simulator on five real routes (scripts/model_validation.py).
+# Phase 10B check against the simulator on five real routes (scripts/models/model_validation.py).
 # Until route-level bounds are validated they are diagnostics, not intervals.
 SIMULATOR_CHECK = {
     "route_bounds_validated": False,
@@ -316,7 +316,7 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
                             "smoothing_spread": round(float(spreads[i]), 3),
                         }
                         for i, w in enumerate(windows)
-                    ],  # fmt: skip
+                    ],
                     "partial": None if whole else _partial(windows, values, usable, blocking),
                     "completeness": round(completeness, 3),
                     "smoothing_spread": round(spread, 3),

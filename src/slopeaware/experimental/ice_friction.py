@@ -24,9 +24,8 @@ Evidence and its limits: docs/ice_friction_10c6b2.md, docs/dataset_readiness_10c
 from dataclasses import dataclass, replace
 from statistics import median
 
-from slopeaware.friction.parameters import Band
-from slopeaware.risk.monte_carlo import applying
-
+from ..friction.parameters import Band
+from ..risk.monte_carlo import applying
 from . import derived
 
 

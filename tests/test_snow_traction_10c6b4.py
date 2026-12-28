@@ -1,6 +1,5 @@
 """Experimental snow traction sensitivity (Phase 10C.6B.4)."""
 
-import importlib.util
 import json
 from pathlib import Path
 from statistics import median
@@ -11,6 +10,7 @@ import pytest
 from slopeaware.experimental import ice_friction as ice
 from slopeaware.experimental import snow_traction as st
 from slopeaware.friction.evidence import registry
+from slopeaware.research import vehicle_scenarios as vs
 from slopeaware.risk.monte_carlo import Physics, current
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -103,28 +103,20 @@ def test_composes_with_ice_model():
 
 
 def test_label_path_responds_to_traction_only():
-    spec = importlib.util.spec_from_file_location(
-        "vv", ROOT / "scripts/vehicle_validation_10c6b.py"
-    )
-    vv = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(vv)
-    v = vv.vehicle("sedan", "fwd", "all_season")
-    s = vv.state("fresh_snow", 5)
+    v = vs.vehicle("sedan", "fwd", "all_season")
+    s = vs.state("fresh_snow", 5)
     kw = dict(stops=(150.0,), samples=40, uncertainty="none")
-    base = vv.label(v, s, 12, **kw)
-    saved = vv.TABLE
-    try:
-        vv.TABLE = st.registry_for(saved, "trac-sens-low")
-        low = vv.label(v, s, 12, **kw)
-        vv.TABLE = st.registry_for(saved, "trac-sens-high")
-        high = vv.label(v, s, 12, **kw)
-        down_low = vv.label(v, s, -12, **kw)
-    finally:
-        vv.TABLE = saved
+    base = vs.label(v, s, 12, **kw)
+    low_table, high_table = (
+        st.registry_for(vs.TABLE, k) for k in ("trac-sens-low", "trac-sens-high")
+    )
+    low = vs.label(v, s, 12, **kw, table=low_table)
+    high = vs.label(v, s, 12, **kw, table=high_table)
+    down_low = vs.label(v, s, -12, **kw, table=high_table)
     assert base["hill_start_exceedance_rate"] == 0.0
     assert low["hill_start_exceedance_rate"] == 1.0
     assert high["hill_start_exceedance_rate"] == 0.0
-    down = vv.label(v, s, -12, **kw)
+    down = vs.label(v, s, -12, **kw)
     for k in (
         "braking_exceedance_rate",
         "no_finite_stop_rate",

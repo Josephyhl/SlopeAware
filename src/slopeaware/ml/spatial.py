@@ -5,24 +5,23 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from slopeaware.dataset.checkpoint import atomic, read
-from slopeaware.dataset.features import extract, pilot_inputs
-from slopeaware.friction.model import friction_profile
-from slopeaware.friction.tires import TireConfiguration
-from slopeaware.risk.monte_carlo import Settings, simulate
-from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
-from slopeaware.roads.maintenance import MaintenanceObservation, MaintenancePolicy
-from slopeaware.simulation.geometry import generate_geometry, geometry_experiments
-from slopeaware.simulation.roads import generate_road
-from slopeaware.simulation.weather import PrecipitationEvent, generate_weather
-from slopeaware.surface.simulation import simulate_route
-from slopeaware.surface.state import SurfaceParameters, SurfaceState
-from slopeaware.terrain.geometry import RoadGeometry
-from slopeaware.vehicle.configuration import Assumptions, VehicleConfiguration
-from slopeaware.vehicle.forces import kmh_to_mps
-from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
-from slopeaware.vehicle.snow_resistance import SnowModel
-
+from ..dataset.checkpoint import atomic, read
+from ..dataset.features import extract, pilot_inputs
+from ..friction.model import friction_profile
+from ..friction.tires import TireConfiguration
+from ..risk.monte_carlo import Settings, simulate
+from ..roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
+from ..roads.maintenance import MaintenanceObservation, MaintenancePolicy
+from ..simulation.geometry import generate_geometry, geometry_experiments
+from ..simulation.roads import generate_road
+from ..simulation.weather import PrecipitationEvent, generate_weather
+from ..surface.simulation import simulate_route
+from ..surface.state import SurfaceParameters, SurfaceState
+from ..terrain.geometry import RoadGeometry
+from ..vehicle.configuration import Assumptions, VehicleConfiguration
+from ..vehicle.forces import kmh_to_mps
+from ..vehicle.parameters import SYNTHETIC_UTILIZATION
+from ..vehicle.snow_resistance import SnowModel
 from .artifacts import trusted_path
 from .dataset import GROUPS, validate_inputs
 from .inference import load_model

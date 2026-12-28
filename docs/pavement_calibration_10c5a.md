@@ -22,7 +22,7 @@ and evaluates them on winters the calibration never saw.
 | What | Where |
 |---|---|
 | Model | `src/slopeaware/surface/pavement_v2.py` (`VERSION = "pavement-v2.0-experimental"`), not imported by any production path |
-| Script | `scripts/pavement_calibration_10c5a.py`: fetch, prepare, calibrate, evaluate, verify, plots |
+| Script | `scripts/surface/pavement_calibration_10c5a.py`: fetch, prepare, calibrate, evaluate, verify, plots |
 | Protocol | `docs/pavement_calibration_protocol_10c5a.md` (frozen before calibration; one documented deviation) |
 | Tests | `tests/test_pavement_v2.py` (9 deterministic regression tests) |
 | Tables | `data/experiments/pavement_10c5a/` (gitignored) |
@@ -378,7 +378,7 @@ production model still overheats by day (+3.4 °C).
 
 ## Numerical verification
 
-`scripts/pavement_calibration_10c5a.py verify`, plus `tests/test_pavement_v2.py`:
+`scripts/surface/pavement_calibration_10c5a.py verify`, plus `tests/test_pavement_v2.py`:
 
 | Check | Result |
 |---|---|
@@ -445,27 +445,27 @@ and no value was taken from them.
 ## Reproduction
 
 ```bash
-python scripts/pavement_calibration_10c5a.py fetch
+python scripts/surface/pavement_calibration_10c5a.py fetch
 ```
 
 ```bash
-python scripts/pavement_calibration_10c5a.py prepare
+python scripts/surface/pavement_calibration_10c5a.py prepare
 ```
 
 ```bash
-python scripts/pavement_calibration_10c5a.py calibrate
+python scripts/surface/pavement_calibration_10c5a.py calibrate
 ```
 
 ```bash
-python scripts/pavement_calibration_10c5a.py evaluate
+python scripts/surface/pavement_calibration_10c5a.py evaluate
 ```
 
 ```bash
-python scripts/pavement_calibration_10c5a.py verify
+python scripts/surface/pavement_calibration_10c5a.py verify
 ```
 
 ```bash
-python scripts/pavement_calibration_10c5a.py plots
+python scripts/surface/pavement_calibration_10c5a.py plots
 ```
 
 `fetch` reuses the RWIS files cached by Phases 10C.4C and 10C.4D. Calibration takes about

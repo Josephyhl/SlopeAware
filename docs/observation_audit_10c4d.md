@@ -10,8 +10,8 @@ calibration must be set up so that its result means something.
 - the datasets and the reserved ML test labels;
 - no training data was generated.
 
-**Script:** `scripts/observation_audit_10c4d.py`, with subcommands history, audit, errors and
-plots. It reuses the observations and surface runs cached by `scripts/external_validation_10c4c.py`.
+**Script:** `scripts/surface/observation_audit_10c4d.py`, with subcommands history, audit, errors and
+plots. It reuses the observations and surface runs cached by `scripts/surface/external_validation_10c4c.py`.
 
 **What was downloaded:** only surface codes and temperatures for earlier winters at the same 15
 stations, for the history audit. No observation from any other station, or from winter
@@ -476,11 +476,11 @@ ice 27%, mixed 26% and fresh snow 2%.
 
 ```bash
 source .venv/bin/activate
-python scripts/external_validation_10c4c.py fetch    # if the 10C.4C cache is missing
-python scripts/external_validation_10c4c.py match
-python scripts/external_validation_10c4c.py surface
-python scripts/observation_audit_10c4d.py history
-python scripts/observation_audit_10c4d.py audit
-python scripts/observation_audit_10c4d.py errors     # about 10 s; --boot 1000 by default
-python scripts/observation_audit_10c4d.py plots
+python scripts/surface/external_validation_10c4c.py fetch    # if the 10C.4C cache is missing
+python scripts/surface/external_validation_10c4c.py match
+python scripts/surface/external_validation_10c4c.py surface
+python scripts/surface/observation_audit_10c4d.py history
+python scripts/surface/observation_audit_10c4d.py audit
+python scripts/surface/observation_audit_10c4d.py errors     # about 10 s; --boot 1000 by default
+python scripts/surface/observation_audit_10c4d.py plots
 ```

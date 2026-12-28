@@ -2,12 +2,11 @@
 
 from dataclasses import replace
 
-from slopeaware.friction.model import FrictionEstimate, FrictionInterval, friction_profile
-from slopeaware.friction.parameters import Band
-from slopeaware.friction.tires import TIRES, TireConfiguration
-from slopeaware.roads.attributes import RoadInterval, SurfaceProfile
-from slopeaware.surface.state import SurfaceState
-
+from ..friction.model import FrictionEstimate, FrictionInterval, friction_profile
+from ..friction.parameters import Band
+from ..friction.tires import TIRES, TireConfiguration
+from ..roads.attributes import RoadInterval, SurfaceProfile
+from ..surface.state import SurfaceState
 from .geometry import generate_geometry
 from .roads import generate_road
 from .surface_state import spatial_experiment

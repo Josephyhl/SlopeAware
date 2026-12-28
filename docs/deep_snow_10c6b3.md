@@ -14,7 +14,7 @@ All simulator values below are model outputs from synthetic scenarios, not obser
 **Files:**
 - Model: `src/slopeaware/experimental/snow_resistance.py`
 - Config: `configs/experimental/snow_resistance_exp1.json` (the 50k config plus `snow_resistance: snow-exp1`)
-- Script: [deep_snow_10c6b3.py](../scripts/deep_snow_10c6b3.py), with subcommands `curves`, `evidence`, `immobilise`, `grid`, `maintenance`, `pilot`, `report` and `plots`
+- Script: [deep_snow_10c6b3.py](../scripts/physics/deep_snow_10c6b3.py), with subcommands `curves`, `evidence`, `immobilise`, `grid`, `maintenance`, `pilot`, `report` and `plots`
 - Tests: [test_snow_resistance_10c6b3.py](../tests/test_snow_resistance_10c6b3.py) (11 tests)
 - Source notes: [deep_snow_evidence_10c6b3.md](deep_snow_evidence_10c6b3.md)
 - Outputs: `data/experiments/deep_snow_10c6b3/` (git-ignored)

@@ -3,8 +3,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from slopeaware.dataset.checkpoint import atomic
-
+from ..dataset.checkpoint import atomic
 from .cross_validation import sample
 from .dataset import COLUMNS, GROUPS
 from .evaluation import grouped_bootstrap

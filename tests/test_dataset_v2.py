@@ -102,7 +102,7 @@ def test_subcells_inherit_split_and_inset():
 
 
 def test_screening_reasons():
-    from slopeaware.dataset.v2 import check
+    from slopeaware.dataset.v2_screening import check
 
     f = dict(
         estimated_icy_ratio=0.2,
@@ -161,7 +161,9 @@ def test_streaming_write(tmp_path):
 @pytest.mark.skipif(not (ROOT / "data/raw/v2_real/cells").exists(), reason="no real windows")
 def test_expandable_plan_keeps_rows_and_validation():
     from slopeaware.dataset.configuration import digest
-    from slopeaware.dataset.v2 import load_windows, make_plan_expandable, spec_key
+    from slopeaware.dataset.v2 import spec_key
+    from slopeaware.dataset.v2_plan import make_plan_expandable
+    from slopeaware.dataset.v2_windows import load_windows
 
     cfg = json.loads((ROOT / "configs/dataset_v2_dynamic_smoke.json").read_text())
     cfg |= dict(validation=dict(synthetic_roads=3, real_configurations=8))

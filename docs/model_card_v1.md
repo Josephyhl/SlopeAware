@@ -55,7 +55,7 @@ pipeline in `model.joblib` includes its own preprocessing (also saved as
 `preprocessing.joblib`). Inputs pass through `validate_inputs`, and missing
 optional values are allowed and reported.
 
-Load the release with `slopeaware.ml.final.load_release`. It refuses to load if
+Load the release with `slopeaware.ml.inference.load_release`. It refuses to load if
 any file differs from `checksums.sha256`.
 
 ## Target
@@ -295,8 +295,8 @@ labels were read once (`test_access.json`). The released model reproduces the
 evaluated predictions exactly.
 
 ```bash
-python scripts/run_final_evaluation.py
-python scripts/plot_final.py
+python scripts/models/run_final_evaluation.py
+python scripts/models/plot_final.py
 ```
 
 The release was built from uncommitted working-tree code on top of commit

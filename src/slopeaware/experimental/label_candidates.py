@@ -8,11 +8,11 @@ rerun. `Candidate()` is the frozen logic.
 from dataclasses import dataclass, replace
 from functools import partial
 
-from slopeaware.friction import mixed_surface
-from slopeaware.friction.model import FrictionEstimate, _lookup
-from slopeaware.friction.parameters import DIRECTIONS, Band
-from slopeaware.risk.monte_carlo import applying
-from slopeaware.surface.classification import classify
+from ..friction import mixed_surface
+from ..friction.model import FrictionEstimate, _lookup
+from ..friction.parameters import DIRECTIONS, Band
+from ..risk.monte_carlo import applying
+from ..surface.classification import classify
 
 FROZEN_CANDIDATES = mixed_surface.candidates
 

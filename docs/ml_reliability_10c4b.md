@@ -16,7 +16,7 @@ Only train and validation rows were used; reserved test labels were not read. Th
 refitted with the frozen 10C.3A hyperparameters, with no search. They are kept only in
 `data/experiments/ml_reliability_10c4b`, and the app still uses the frozen v1.0 model.
 
-**Script:** `scripts/ml_reliability_10c4b.py`, with subcommands predict, integrity, parity,
+**Script:** `scripts/models/ml_reliability_10c4b.py`, with subcommands predict, integrity, parity,
 perturb, boundary, analyse and plots.
 
 **Outputs:** tables in `data/experiments/ml_reliability_10c4b/`, figures in
@@ -500,11 +500,11 @@ Tables: `routes.csv`, `route_aggregates.csv`, `route_ranking.csv`, `route_covera
 ## Reproduction
 
 ```bash
-python scripts/ml_reliability_10c4b.py predict                 # 5 seeds x 2 schemas, out-of-fold, ~2 min
-python scripts/ml_reliability_10c4b.py integrity
-python scripts/ml_reliability_10c4b.py parity --cache plan.pkl  # rebuilds the 50k plan read-only without --cache
-python scripts/ml_reliability_10c4b.py perturb --cache plan.pkl # ~80 s on six workers
-python scripts/ml_reliability_10c4b.py boundary                 # 1,435 simulations, ~80 s
-python scripts/ml_reliability_10c4b.py analyse
-python scripts/ml_reliability_10c4b.py plots
+python scripts/models/ml_reliability_10c4b.py predict                 # 5 seeds x 2 schemas, out-of-fold, ~2 min
+python scripts/models/ml_reliability_10c4b.py integrity
+python scripts/models/ml_reliability_10c4b.py parity --cache plan.pkl  # rebuilds the 50k plan read-only without --cache
+python scripts/models/ml_reliability_10c4b.py perturb --cache plan.pkl # ~80 s on six workers
+python scripts/models/ml_reliability_10c4b.py boundary                 # 1,435 simulations, ~80 s
+python scripts/models/ml_reliability_10c4b.py analyse
+python scripts/models/ml_reliability_10c4b.py plots
 ```

@@ -3,7 +3,7 @@ from math import isfinite
 from numbers import Real
 from typing import Literal, get_args
 
-from slopeaware.friction.tires import TireConfiguration
+from ..friction.tires import TireConfiguration
 
 VehicleType = Literal["sedan", "hatchback", "crossover", "suv", "pickup", "van", "unknown"]
 Drivetrain = Literal["fwd", "rwd", "awd", "four_wd", "unknown"]

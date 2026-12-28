@@ -27,10 +27,10 @@ from math import nan
 
 import numpy as np
 
-from slopeaware.risk.monte_carlo import applying
-from slopeaware.vehicle.dynamics import operating_balance
-from slopeaware.vehicle.forces import G
-from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
+from ..risk.monte_carlo import applying
+from ..vehicle.dynamics import operating_balance
+from ..vehicle.forces import G
+from ..vehicle.parameters import SYNTHETIC_UTILIZATION
 
 # Layout of the engine and driveline. FWD and AWD presets are transverse front-engine designs whose
 # AWD is a front-biased on-demand coupling; RWD and 4WD presets are longitudinal designs.

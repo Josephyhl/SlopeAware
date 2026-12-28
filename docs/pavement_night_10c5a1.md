@@ -19,7 +19,7 @@ This phase traces both problems and tests two practical questions:
 | What | Where |
 |---|---|
 | Model | `src/slopeaware/surface/pavement_v2.py`, now `pavement-v2.1-experimental`; with default settings it reproduces v2.0 bit for bit |
-| Script | `scripts/pavement_night_10c5a1.py`: fetch, night, identify, init, evaluate, plots |
+| Script | `scripts/surface/pavement_night_10c5a1.py`: fetch, night, identify, init, evaluate, plots |
 | Protocol | `docs/pavement_night_protocol_10c5a1.md`, frozen before any new option was scored |
 | Tests | `tests/test_pavement_v2_night.py` (5 new); the 9 tests of 10C.5A still pass |
 | Tables | `data/experiments/pavement_10c5a1/` (gitignored) |
@@ -440,28 +440,28 @@ days is an acceptable lighter option.
 ## Reproduction
 
 ```bash
-python scripts/pavement_night_10c5a1.py fetch
+python scripts/surface/pavement_night_10c5a1.py fetch
 ```
 
 ```bash
-python scripts/pavement_night_10c5a1.py night
+python scripts/surface/pavement_night_10c5a1.py night
 ```
 
 ```bash
-python scripts/pavement_night_10c5a1.py identify
+python scripts/surface/pavement_night_10c5a1.py identify
 ```
 
 ```bash
-python scripts/pavement_night_10c5a1.py init
+python scripts/surface/pavement_night_10c5a1.py init
 ```
 
 ```bash
-python scripts/pavement_night_10c5a1.py evaluate
+python scripts/surface/pavement_night_10c5a1.py evaluate
 ```
 
 ```bash
-python scripts/pavement_night_10c5a1.py plots
+python scripts/surface/pavement_night_10c5a1.py plots
 ```
 
-The steps need the 10C.5A inputs (`scripts/pavement_calibration_10c5a.py prepare`). `identify`
+The steps need the 10C.5A inputs (`scripts/surface/pavement_calibration_10c5a.py prepare`). `identify`
 takes about 30 minutes on 7 processes.

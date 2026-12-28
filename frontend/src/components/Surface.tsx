@@ -246,7 +246,7 @@ function CustomEvents({ analysis }: { analysis: RouteAnalysis }) {
       {events.length === 0 && <p className="text-slate-500">No events, so this matches no maintenance.</p>}
       <p className="mt-1 text-slate-500">
         {analysis.bundle.source === "demo"
-          ? "Edit data/maintenance/stowe_custom_events.csv and rerun scripts/real_surface.py to change them."
+          ? "Edit data/maintenance/stowe_custom_events.csv and rerun scripts/routes/real_surface.py to change them."
           : "Edit them under Maintenance events in the planner and analyze again."}
       </p>
     </div>

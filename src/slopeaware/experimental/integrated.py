@@ -26,9 +26,8 @@ after it to wrap it.
 import json
 from pathlib import Path
 
-from slopeaware.dataset import generation
-from slopeaware.risk.monte_carlo import applying, current
-
+from ..dataset import generation
+from ..risk.monte_carlo import applying, current
 from . import (
     ice_friction,
     label_candidates,

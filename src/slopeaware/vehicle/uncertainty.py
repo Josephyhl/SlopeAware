@@ -2,9 +2,8 @@ from dataclasses import replace
 
 import numpy as np
 
-from slopeaware.friction.parameters import DIRECTIONS, Band
-from slopeaware.friction.uncertainty import sample_bands
-
+from ..friction.parameters import DIRECTIONS, Band
+from ..friction.uncertainty import sample_bands
 from .dynamics import dynamics
 
 METRICS = (

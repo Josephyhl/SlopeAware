@@ -1,8 +1,8 @@
 import tracemalloc
 from time import perf_counter
 
-from slopeaware.risk.monte_carlo import Settings
-from slopeaware.simulation.accessibility import control
+from ..simulation.accessibility import control
+from .monte_carlo import Settings
 
 COUNTS = (100, 250, 500, 1000, 2000, 5000, 10000)
 

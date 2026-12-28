@@ -1,4 +1,7 @@
-"""USGS 3DEP elevation, grade and curvature along a route (the steps of scripts/real_terrain.py)."""
+"""USGS 3DEP elevation, grade and curvature along a route.
+
+The same steps as scripts/routes/real_terrain.py.
+"""
 
 import numpy as np
 

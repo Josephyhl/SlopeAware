@@ -4,12 +4,11 @@ from time import perf_counter
 import numpy as np
 import pandas as pd
 
-from slopeaware.dataset.checkpoint import atomic, read
-from slopeaware.dataset.features import pilot_inputs
-from slopeaware.dataset.generation import prepare_features, run_one
-from slopeaware.dataset.sampling import make_plan
-from slopeaware.dataset.validation import PRIMARY
-
+from ..dataset.checkpoint import atomic, read
+from ..dataset.features import pilot_inputs
+from ..dataset.generation import prepare_features, run_one
+from ..dataset.sampling import make_plan
+from ..dataset.validation import PRIMARY
 from .artifacts import trusted_path
 from .dataset import SPATIAL, load
 from .inference import load_model

@@ -6,22 +6,21 @@ Conditional statistics without eligible observations are NaN. History is exclude
 
 import numpy as np
 
-from slopeaware.terrain.curvature import (
+from ..terrain.curvature import (
     aligned_intervals,
     geometry_route_features,
     geometry_segment_features,
     sharp_mask,
 )
-from slopeaware.terrain.features import (
+from ..terrain.features import (
     longest_run,
     route_features,
     segment_boundaries,
     segment_features,
     steep_mask,
 )
-from slopeaware.terrain.geometry import RoadGeometry
-from slopeaware.terrain.profile import RoadProfile
-
+from ..terrain.geometry import RoadGeometry
+from ..terrain.profile import RoadProfile
 from .attributes import SurfaceProfile
 from .surface import SurfaceMaterial, surface_class
 

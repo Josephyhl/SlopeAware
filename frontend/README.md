@@ -34,17 +34,17 @@ its requested and snapped endpoints, OSRM distance (12,337.5 m) and duration (1,
 and map data © OpenStreetMap contributors, ODbL.
 
 `src/data/stowe_terrain.json` is the processed USGS 3DEP 1 m elevation written by
-`scripts/real_terrain.py`: raw and processed elevation, 30 m-window grade and reliable curve
+`scripts/routes/real_terrain.py`: raw and processed elevation, 30 m-window grade and reliable curve
 radius every 5 m, the bridge spans and the provenance shown under Data sources in the analysis. `src/services/terrain.ts`
 serves it in the direction of travel, so a reversed route flips grade signs and swaps gain and loss.
 
 `src/data/stowe_road.json` holds the OpenStreetMap and VTrans attributes matched by
-`scripts/real_road_attributes.py`. `src/services/road.ts` serves them in the direction of travel;
+`scripts/routes/real_road_attributes.py`. `src/services/road.ts` serves them in the direction of travel;
 reversing also flips stop signs tagged for one direction. The map's overlay button switches the
 route colouring between surface condition, road snow and ice estimates, demo demand, road material, classification, winter maintenance policy
 and access restrictions. Unknown values are dashed on the map and hatched in the summaries.
 
-`src/data/stowe_weather.json` is the weather snapshot written by `scripts/real_weather.py`: 145
+`src/data/stowe_weather.json` is the weather snapshot written by `scripts/routes/real_weather.py`: 145
 hourly values (72 h before and 72 h after the retrieval time) for four route locations from
 Open-Meteo GFS/HRRR and the NWS gridded forecast, KMVL station observations, the indicators and the
 two historical event comparisons. `src/services/weather.ts` serves the hour of the chosen departure,
@@ -55,7 +55,7 @@ differently.
 ## What is estimated or simulated
 
 `src/data/stowe_surface.json` is the road surface reconstruction written by
-`scripts/real_surface.py`: snow, ice and water on the road for every hour of the weather snapshot,
+`scripts/routes/real_surface.py`: snow, ice and water on the road for every hour of the weather snapshot,
 for 10 weather units, both forecast providers and each maintenance scenario, plus sensitivity, the
 two past events and the model readiness report. `src/services/surface.ts` serves it in the
 direction of travel. Maintenance is an assumption chosen per jurisdiction; "unknown" shows the range
@@ -105,8 +105,9 @@ of pretending to geocode it.
 
 ## Layout
 
-- `src/App.tsx`: layout, state and the desktop/mobile switch
+- `src/App.tsx`: puts the panels and the map together
+- `src/hooks/`: route, analysis, model and selection state
 - `src/map/`: MapLibre map, Golfler-style Positron recolouring, OSM raster fallback
 - `src/components/`: planner, analysis, profile chart, vehicle comparison, data sources
-- `src/services/`: service interfaces, the live API client, demo fixtures and route analysis
+- `src/services/`: service interfaces, the live API client (`http.ts`, `wire.ts`, `live.ts`), demo fixtures and route analysis
 - `screenshots/`: desktop and mobile captures of the finished UI

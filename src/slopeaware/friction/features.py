@@ -2,13 +2,12 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from slopeaware.roads.attributes import SurfaceProfile
-from slopeaware.roads.features import forward_grade
-from slopeaware.terrain.curvature import aligned_intervals, sharp_mask
-from slopeaware.terrain.features import segment_boundaries, steep_mask
-from slopeaware.terrain.geometry import RoadGeometry
-from slopeaware.terrain.profile import RoadProfile
-
+from ..roads.attributes import SurfaceProfile
+from ..roads.features import forward_grade
+from ..terrain.curvature import aligned_intervals, sharp_mask
+from ..terrain.features import segment_boundaries, steep_mask
+from ..terrain.geometry import RoadGeometry
+from ..terrain.profile import RoadProfile
 from .model import FrictionInterval
 from .parameters import DIRECTIONS
 

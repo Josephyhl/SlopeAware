@@ -3,7 +3,7 @@ import { formatLocal, utcToZonedInput, zonedToUtc } from "../lib/time";
 import type { Conditions, Route } from "../types";
 import type { DepartureWeather, LocationWeather, WeatherSnapshot } from "./types";
 
-// Weather exported by scripts/real_weather.py (the demo) or retrieved by the backend for one
+// Weather exported by scripts/routes/real_weather.py (the demo) or retrieved by the backend for one
 // analysis. Either way it is a snapshot taken at validTimeUtc, not a live feed.
 
 export const snapshot = data as unknown as WeatherSnapshot;

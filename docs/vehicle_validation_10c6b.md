@@ -15,7 +15,7 @@ Simulator labels are never used as evidence of real-world accuracy. All simulato
 No model was retrained and no dataset was generated.
 
 **Code and outputs.**
-- Script: [vehicle_validation_10c6b.py](../scripts/vehicle_validation_10c6b.py), subcommands `math`, `grid`, `reference`, `evidence`, `plots`.
+- Script: [vehicle_validation_10c6b.py](../scripts/physics/vehicle_validation_10c6b.py), subcommands `math`, `grid`, `reference`, `evidence`, `plots`.
 - Tests: [test_vehicle_validation_10c6b.py](../tests/test_vehicle_validation_10c6b.py).
 - Literature notes, with citations, URLs, test conditions and how each value was read: [vehicle_evidence_10c6b.md](vehicle_evidence_10c6b.md).
 - Outputs: `data/experiments/vehicle_validation_10c6b/`.

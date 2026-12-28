@@ -63,7 +63,7 @@ maintenance scenario and simulation seed stay fixed.
 - **Bounds:** at most 6 attempts. Rows that exhaust their attempts keep their first draw and are
   flagged `exhausted`.
 - **What is checked:** acceptance uses the reconstructed surface only. Physical states are never
-  edited, and targets play no part. The checks are in `slopeaware.dataset.v2.check`.
+  edited, and targets play no part. The checks are in `slopeaware.dataset.v2_screening.check`.
 
 | Stratum | Target on the reconstructed surface | Rows | First-draw yield | Accepted | Attempts per row |
 |---|---|---|---|---|---|
@@ -329,10 +329,10 @@ and 2 above are not applied yet, and the extra real windows still have to be bui
 ## Reproduce
 
 ```bash
-python scripts/build_v2_real_windows.py --refined --part 0/3   # and 1/3, 2/3 in parallel
-python scripts/v2_refresh_local.py                             # refreshed local features, exact V1 match
-python scripts/generate_v2_pilot.py --config configs/dataset_v2_refined.json
-python scripts/v2_refined_experiments.py
+python scripts/datasets/build_v2_real_windows.py --refined --part 0/3   # and 1/3, 2/3 in parallel
+python scripts/datasets/v2_refresh_local.py                             # refreshed local features, exact V1 match
+python scripts/datasets/generate_v2_pilot.py --config configs/dataset_v2_refined.json
+python scripts/models/v2_refined_experiments.py
 ```
 
 - **Tables:** in `data/processed/v2_refined/`.

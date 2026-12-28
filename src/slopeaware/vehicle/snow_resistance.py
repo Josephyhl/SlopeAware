@@ -2,8 +2,7 @@ from dataclasses import dataclass
 from math import isfinite, isnan, nan
 from typing import Literal
 
-from slopeaware.surface.state import SurfaceState
-
+from ..surface.state import SurfaceState
 from .configuration import Assumptions, number
 from .resistance import clearance
 

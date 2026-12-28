@@ -5,10 +5,9 @@ from math import isfinite, nan
 
 import pandas as pd
 
-from slopeaware.roads.attributes import SurfaceProfile
-from slopeaware.roads.surface import SurfaceMaterial
-from slopeaware.weather.profile import WeatherProfile, utc
-
+from ..roads.attributes import SurfaceProfile
+from ..roads.surface import SurfaceMaterial
+from ..weather.profile import WeatherProfile, utc
 from .hydrology import redistribute
 from .maintenance import MaintenanceEvent, apply_event, observed_events
 from .state import SurfaceParameters, SurfaceState

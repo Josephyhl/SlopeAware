@@ -18,9 +18,8 @@ Evidence and its limits: docs/snow_traction_10c6b4.md.
 from dataclasses import dataclass, replace
 from statistics import median
 
-from slopeaware.friction.parameters import Band
-from slopeaware.risk.monte_carlo import applying
-
+from ..friction.parameters import Band
+from ..risk.monte_carlo import applying
 from . import derived
 
 # Gross traction / W of an all-season tyre in undisturbed dry snow on a firm base, upper-15 %

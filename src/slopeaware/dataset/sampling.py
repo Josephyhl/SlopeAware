@@ -4,17 +4,16 @@ import numpy as np
 import pandas as pd
 from shapely.geometry import LineString
 
-from slopeaware.friction.parameters import REGISTRY
-from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
-from slopeaware.roads.features import forward_grade
-from slopeaware.roads.maintenance import MaintenanceObservation, MaintenancePolicy
-from slopeaware.simulation.geometry import ARCS, generate_geometry
-from slopeaware.simulation.roads import generate_road
-from slopeaware.simulation.weather import SCENARIOS, START, PrecipitationEvent, generate_weather
-from slopeaware.terrain.curvature import aligned_intervals, sharp_mask
-from slopeaware.terrain.features import steep_mask
-from slopeaware.weather.profile import VARIABLES
-
+from ..friction.parameters import REGISTRY
+from ..roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
+from ..roads.features import forward_grade
+from ..roads.maintenance import MaintenanceObservation, MaintenancePolicy
+from ..simulation.geometry import ARCS, generate_geometry
+from ..simulation.roads import generate_road
+from ..simulation.weather import SCENARIOS, START, PrecipitationEvent, generate_weather
+from ..terrain.curvature import aligned_intervals, sharp_mask
+from ..terrain.features import steep_mask
+from ..weather.profile import VARIABLES
 from .configuration import digest
 from .splitting import assignments
 

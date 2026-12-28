@@ -139,7 +139,7 @@ def test_no_future_information():
 
 
 def test_csv(tmp_path):
-    export = run_path(str(Path(__file__).parents[1] / "scripts/demo_weather.py"))["export"]
+    export = run_path(str(Path(__file__).parents[1] / "scripts/demos/demo_weather.py"))["export"]
     export(*controlled_experiments(), tmp_path)
     raw = pd.read_csv(tmp_path / "data/raw/synthetic_weather_profiles.csv")
     gap = raw[raw.scenario_id == "I"].iloc[31:37]

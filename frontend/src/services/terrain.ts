@@ -2,7 +2,7 @@ import data from "../data/stowe_terrain.json";
 import type { Route } from "../types";
 import type { StructureSpan, TerrainFixture, TerrainProfile, TerrainSample } from "./types";
 
-// Processed USGS 3DEP elevation: the Phase 9A route from scripts/real_terrain.py, or any route
+// Processed USGS 3DEP elevation: the Phase 9A route from scripts/routes/real_terrain.py, or any route
 // from the backend.
 
 export const stoweTerrainFixture = data as TerrainFixture;

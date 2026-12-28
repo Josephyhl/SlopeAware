@@ -6,13 +6,12 @@ from typing import Literal
 
 import numpy as np
 
-from slopeaware.roads.attributes import SurfaceProfile
-from slopeaware.roads.surface import SurfaceMaterial
-from slopeaware.surface.classification import classify
-from slopeaware.surface.simulation import simulate_route
-from slopeaware.surface.state import SurfaceState
-from slopeaware.weather.profile import WeatherProfile, utc
-
+from ..roads.attributes import SurfaceProfile
+from ..roads.surface import SurfaceMaterial
+from ..surface.classification import classify
+from ..surface.simulation import simulate_route
+from ..surface.state import SurfaceState
+from ..weather.profile import WeatherProfile, utc
 from .parameters import DIRECTIONS, REGISTRY, Band, Parameter
 from .tires import TireConfiguration
 

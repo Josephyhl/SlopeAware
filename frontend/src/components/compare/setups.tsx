@@ -1,0 +1,271 @@
+// Setup grid, alternatives and side-by-side table shared by the demo and the model comparison.
+import { ArrowRight, Check, Info } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { label, pct } from "../../lib/format";
+import { severityOf } from "../../services/analysis";
+import type { ForecastProvider, Services } from "../../services/types";
+import type { Drivetrain, RouteAnalysis, TireType, TractionDevice, Vehicle } from "../../types";
+import { VEHICLE_OPTIONS } from "../Planner";
+import { SEVERITY_CLASS } from "../ui";
+
+export const TIRES: TireType[] = ["all_season", "all_weather", "winter", "studded_winter"];
+export const DEVICES: TractionDevice[] = ["none", "snow_socks", "snow_chains"];
+
+export interface CompareProps {
+  services: Services;
+  analysis: RouteAnalysis | null;
+  vehicle: Vehicle;
+  provider?: ForecastProvider;
+  onVehicle: (v: Vehicle) => void;
+}
+
+export const EMPTY = "rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs leading-snug text-slate-500";
+const CARD = "rounded-2xl border border-slate-200 bg-white p-3";
+
+export const same = (a: Vehicle, b: Vehicle) => (Object.keys(a) as (keyof Vehicle)[]).every((k) => a[k] === b[k]);
+export const points = (x: number) => Math.round(x * 100);
+/** Difference in whole percentage points, from the rounded values shown, so the numbers add up on screen. */
+function delta(to: number, from: number) {
+  const d = points(to) - points(from);
+  if (d === 0) return "same";
+  return `${d > 0 ? "+" : "−"}${Math.abs(d)} ${Math.abs(d) === 1 ? "pt" : "pts"}`;
+}
+const deltaClass = (to: number, from: number) =>
+  points(to) < points(from) ? "text-emerald-700" : points(to) > points(from) ? "text-red-700" : "text-slate-500";
+
+/** What changed between two setups, in words. */
+function change(from: Vehicle, to: Vehicle) {
+  const parts: string[] = [];
+  if (from.tireType !== to.tireType) parts.push(`${label(to.tireType)} tires`);
+  if (from.drivetrain !== to.drivetrain) parts.push(label(to.drivetrain));
+  if (from.tractionDevice !== to.tractionDevice) parts.push(to.tractionDevice === "none" ? "No traction devices" : label(to.tractionDevice));
+  return parts.join(" + ") || "Your setup";
+}
+
+export function setupWords(v: Vehicle) {
+  return `${label(v.drivetrain)}, ${label(v.tireType).toLowerCase()} tires, ${v.tractionDevice === "none" ? "no traction devices" : label(v.tractionDevice).toLowerCase()}`;
+}
+
+/** An info icon in the corner; the explanation shows on hover or keyboard focus. */
+export function Meaning({ children }: { children: ReactNode }) {
+  const id = useId();
+  return (
+    <span className="group relative inline-flex">
+      <button
+        type="button"
+        aria-label="What the % means"
+        aria-describedby={id}
+        className="rounded-full p-0.5 text-slate-400 transition hover:text-primary focus-visible:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      >
+        <Info size={16} aria-hidden />
+      </button>
+      <span
+        id={id}
+        role="tooltip"
+        className="pointer-events-none invisible absolute right-0 top-full z-20 mt-1.5 w-64 rounded-xl border border-slate-200 bg-white p-3 text-xs leading-snug text-slate-600 opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+      >
+        <b className="mb-0.5 block font-semibold text-navy">What the % means</b>
+        {children}
+      </span>
+    </span>
+  );
+}
+
+interface Cell {
+  value: number | null;
+  /** Shown in place of the value when there is none. */
+  missing?: string;
+}
+
+/** Drivetrain × tire grid. Each cell shows its value and the change from the user's setup; selecting a cell compares it. */
+export function SetupGrid({
+  cell,
+  base,
+  vehicle,
+  picked,
+  onPick,
+  dots,
+}: {
+  cell: (d: Drivetrain, t: TireType) => Cell;
+  base: number | null;
+  vehicle: Vehicle;
+  picked: Vehicle | null;
+  onPick: (v: Vehicle) => void;
+  dots?: boolean;
+}) {
+  return (
+    <table className="w-full table-fixed border-separate border-spacing-1 text-center">
+      <caption className="sr-only">Simulated exceedance by drivetrain and tire type, with the change from your setup</caption>
+      <thead>
+        <tr>
+          <th className="w-14" />
+          {TIRES.map((t) => (
+            <th key={t} scope="col" className="pb-1 text-[11px] font-medium leading-tight text-slate-500">
+              {label(t)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {VEHICLE_OPTIONS.drivetrain.map((d) => (
+          <tr key={d}>
+            <th scope="row" className="text-left text-xs font-medium leading-tight text-navy">
+              {label(d)}
+            </th>
+            {TIRES.map((t) => {
+              const { value, missing = "—" } = cell(d, t);
+              const v = { ...vehicle, drivetrain: d, tireType: t };
+              const mine = same(v, vehicle);
+              const selected = picked !== null && same(v, picked);
+              const text = value === null ? missing : pct(value);
+              return (
+                <td key={t} className="p-0">
+                  <button
+                    type="button"
+                    onClick={() => onPick(v)}
+                    aria-label={`${label(d)} with ${label(t)} tires: ${text}${mine ? " (your setup)" : ""}`}
+                    aria-pressed={selected}
+                    className={`relative w-full rounded-lg px-0.5 pb-1.5 pt-2 leading-tight tabular-nums transition hover:ring-2 hover:ring-primary/40 ${
+                      selected ? "bg-primary text-white" : mine ? "bg-navy text-white" : "bg-canvas text-navy"
+                    }`}
+                  >
+                    {dots && value !== null && (
+                      <span className={`absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${SEVERITY_CLASS[severityOf(value)]}`} />
+                    )}
+                    {mine && <Check size={10} className="absolute right-1 top-1" aria-hidden />}
+                    <span className="block text-[13px] font-semibold">{text}</span>
+                    <span
+                      className={`block text-[10px] font-medium ${selected || mine ? "text-white/80" : value !== null && base !== null ? deltaClass(value, base) : "text-slate-400"}`}
+                    >
+                      {mine ? "yours" : value !== null && base !== null ? delta(value, base) : " "}
+                    </span>
+                  </button>
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export interface Option {
+  vehicle: Vehicle;
+  value: number;
+}
+
+/** One-change alternatives that lower the value, best first. */
+export function Helps({ base, options, picked, onPick }: { base: Option; options: Option[]; picked: Vehicle | null; onPick: (v: Vehicle) => void }) {
+  const better = options
+    .filter((o) => points(o.value) < points(base.value))
+    .sort((a, b) => a.value - b.value)
+    .slice(0, 4);
+  return (
+    <div>
+      <h3 className="mb-1.5 text-xs font-semibold text-navy">What lowers it most (one change)</h3>
+      {better.length === 0 ? (
+        <p className="text-xs leading-snug text-slate-500">
+          No single change to tires, drivetrain or traction devices lowers the value for your setup.
+        </p>
+      ) : (
+        <ul className="space-y-1">
+          {better.map((o) => {
+            const selected = picked !== null && same(o.vehicle, picked);
+            return (
+              <li key={JSON.stringify(o.vehicle)}>
+                <button
+                  type="button"
+                  onClick={() => onPick(o.vehicle)}
+                  aria-pressed={selected}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-canvas ${selected ? "bg-ice ring-1 ring-primary/40" : ""}`}
+                >
+                  <span className="min-w-0 flex-1 text-navy">{change(base.vehicle, o.vehicle)}</span>
+                  <span className="tabular-nums text-slate-500">{pct(o.value)}</span>
+                  <span className={`w-14 text-right font-semibold tabular-nums ${deltaClass(o.value, base.value)}`}>
+                    {delta(o.value, base.value)}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export interface Row {
+  name: string;
+  mine: ReactNode;
+  theirs: ReactNode;
+}
+
+/** Your setup next to the selected one, row by row, with the difference and a way to switch. */
+export function SideBySide({ base, pick, rows, onUse }: { base: Option; pick: Option | null; rows: Row[]; onUse: (v: Vehicle) => void }) {
+  if (!pick)
+    return (
+      <p className="rounded-xl border border-dashed border-slate-200 px-3 py-3 text-xs text-slate-500">
+        Select a cell or an alternative to compare it with your setup.
+      </p>
+    );
+  return (
+    <div className={CARD}>
+      <table className="w-full text-xs">
+        <caption className="sr-only">Your setup compared with the selected setup</caption>
+        <thead>
+          <tr className="text-left text-[11px] text-slate-500">
+            <th className="w-[34%] pb-1.5 font-medium" />
+            <th scope="col" className="pb-1.5 font-medium">
+              Your setup
+            </th>
+            <th scope="col" className="pb-1.5 font-medium text-primary">
+              {change(base.vehicle, pick.vehicle)}
+            </th>
+          </tr>
+        </thead>
+        <tbody className="align-top">
+          <tr className="border-b border-slate-100">
+            <th scope="row" className="py-1.5 text-left font-medium text-slate-500">
+              Estimate
+            </th>
+            <td className="py-1.5 text-[15px] font-semibold tabular-nums text-navy">{pct(base.value)}</td>
+            <td className="py-1.5 tabular-nums">
+              <span className="text-[15px] font-semibold text-navy">{pct(pick.value)}</span>{" "}
+              <span className={`font-semibold ${deltaClass(pick.value, base.value)}`}>{delta(pick.value, base.value)}</span>
+            </td>
+          </tr>
+          {rows.map((r) => (
+            <tr key={r.name} className="border-b border-slate-100 last:border-0">
+              <th scope="row" className="py-1.5 text-left font-medium text-slate-500">
+                {r.name}
+              </th>
+              <td className="py-1.5 text-navy">{r.mine}</td>
+              <td className="py-1.5 text-navy">{r.theirs}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!same(base.vehicle, pick.vehicle) && (
+        <button
+          type="button"
+          onClick={() => onUse(pick.vehicle)}
+          className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-xs font-medium text-white transition hover:bg-navy/90"
+        >
+          Use this setup <ArrowRight size={13} aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Keeps the selection until the user's own setup changes. */
+export function usePick(vehicle: Vehicle) {
+  const [state, setState] = useState<{ for: string; pick: Vehicle | null }>({
+    for: "",
+    pick: null,
+  });
+  const now = JSON.stringify(vehicle);
+  const pick = state.for === now ? state.pick : null;
+  return [pick, (v: Vehicle | null) => setState({ for: now, pick: v })] as const;
+}

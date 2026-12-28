@@ -5,23 +5,23 @@ from time import perf_counter
 
 import numpy as np
 
-from slopeaware.friction.model import FrictionInterval, friction_profile
-from slopeaware.friction.parameters import Band
-from slopeaware.risk.aggregation import aggregate
-from slopeaware.risk.constraints import State
-from slopeaware.risk.monte_carlo import Settings, simulate, summarize
-from slopeaware.roads.attributes import RoadInterval, SurfaceProfile
-from slopeaware.simulation.geometry import generate_geometry, geometry_experiments
-from slopeaware.simulation.roads import generate_road
-from slopeaware.simulation.snow_resistance import UNDER, vehicle_info
-from slopeaware.simulation.surface_state import surface_experiments
-from slopeaware.simulation.vehicle import BASE, SPEEDS, VEHICLES, fixed_friction, winter_road
-from slopeaware.simulation.weather import START
-from slopeaware.surface.state import SurfaceState
-from slopeaware.vehicle.configuration import Assumptions
-from slopeaware.vehicle.forces import kmh_to_mps
-from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
-from slopeaware.vehicle.snow_resistance import SnowModel
+from ..friction.model import FrictionInterval, friction_profile
+from ..friction.parameters import Band
+from ..risk.aggregation import aggregate
+from ..risk.constraints import State
+from ..risk.monte_carlo import Settings, simulate, summarize
+from ..roads.attributes import RoadInterval, SurfaceProfile
+from ..surface.state import SurfaceState
+from ..vehicle.configuration import Assumptions
+from ..vehicle.forces import kmh_to_mps
+from ..vehicle.parameters import SYNTHETIC_UTILIZATION
+from ..vehicle.snow_resistance import SnowModel
+from .geometry import generate_geometry, geometry_experiments
+from .roads import generate_road
+from .snow_resistance import UNDER, vehicle_info
+from .surface_state import surface_experiments
+from .vehicle import BASE, SPEEDS, VEHICLES, fixed_friction, winter_road
+from .weather import START
 
 VERSION = "6C.1"
 

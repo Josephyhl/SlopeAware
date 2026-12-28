@@ -12,10 +12,6 @@ OWNERSHIP_POLICIES = ("vtrans", "osm")
 OWNERSHIP_POLICY = "vtrans"
 
 
-def is_driveway(tags, highway=None):
-    return (highway or tags.get("highway")) == "service" and tags.get("service") == "driveway"
-
-
 def osm_private(tags, highway=None):
     """The training rule; `highway` overrides tags["highway"] (graph edges carry it apart)."""
     highway = highway or tags.get("highway")

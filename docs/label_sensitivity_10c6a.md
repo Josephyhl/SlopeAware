@@ -11,7 +11,7 @@ No model was retrained and no dataset was regenerated.
 
 **Code and outputs.**
 - Candidates (experimental only): [label_candidates.py](../src/slopeaware/experimental/label_candidates.py). Nothing in production imports it, and a test checks this.
-- Script: [label_sensitivity_10c6a.py](../scripts/label_sensitivity_10c6a.py) (`sample`, `run`, `analyse`, `plots`, `evidence`).
+- Script: [label_sensitivity_10c6a.py](../scripts/physics/label_sensitivity_10c6a.py) (`sample`, `run`, `analyse`, `plots`, `evidence`).
 - Tests: [test_label_candidates_10c6a.py](../tests/test_label_candidates_10c6a.py).
 - Outputs: `data/experiments/label_sensitivity_10c6a/`.
 - Figures: `docs/figures/label_sensitivity_10c6a/`.

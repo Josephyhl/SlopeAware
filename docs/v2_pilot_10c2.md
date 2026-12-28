@@ -380,11 +380,11 @@ All figures below were measured.
 ## Reproduce
 
 ```bash
-python scripts/build_v2_real_windows.py   # OSM extracts in data/raw/osm, resumable
-python scripts/generate_v2_pilot.py       # data/datasets/v2_pilot, resumable
-python scripts/v2_reconstruct_v1.py       # large_v1 train/validation local features
-python scripts/v2_pilot_summary.py        # data/processed/v2_pilot/dataset_summary.json
-python scripts/v2_experiments.py          # models, tables and figures
+python scripts/datasets/build_v2_real_windows.py   # OSM extracts in data/raw/osm, resumable
+python scripts/datasets/generate_v2_pilot.py       # data/datasets/v2_pilot, resumable
+python scripts/datasets/v2_reconstruct_v1.py       # large_v1 train/validation local features
+python scripts/datasets/v2_pilot_summary.py        # data/processed/v2_pilot/dataset_summary.json
+python scripts/models/v2_experiments.py          # models, tables and figures
 ```
 
 Outputs:
