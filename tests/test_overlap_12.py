@@ -251,19 +251,29 @@ def _crash():
     os._exit(3)
 
 
+def _exists(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
 def test_workers_are_replaced_after_a_crash_and_end_with_the_server():
     workers = Workers(2)
     try:
         workers.warm()
         assert workers.submit(abs, -2).result(60) == 2
-        processes = list(workers.pool._processes.values())
-        assert len(processes) == 2
+        pids = list(workers.pool._processes)
+        assert len(pids) == 2
         with pytest.raises(BrokenProcessPool):
             workers.submit(_crash).result(60)
         assert workers.submit(abs, -3).result(60) == 3
-        processes += workers.pool._processes.values()
+        pids += workers.pool._processes
     finally:
         workers.shutdown()
-    for p in processes:
-        p.join(20)
-    assert not any(p.is_alive() for p in processes)
+    # The pool's own thread collects its workers, so ask the system and not the process objects.
+    end = time.monotonic() + 20
+    while any(map(_exists, pids)) and time.monotonic() < end:
+        time.sleep(0.05)
+    assert not any(map(_exists, pids))

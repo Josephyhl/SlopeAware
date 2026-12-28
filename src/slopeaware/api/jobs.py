@@ -32,6 +32,7 @@ class Job:
         self.model_inputs = (
             None  # kept in memory only; estimates need the analysis re-run after a restart
         )
+        self.saved = self.released = False
         self.cancel = threading.Event()
 
     def status_dict(self):
@@ -93,12 +94,14 @@ class JobStore:
 
     def get(self, id):
         job = self.jobs.get(id)
-        if job is None:
-            path = self.dir / f"{id}.json"
-            if path.exists():
-                return json.loads(path.read_text())
-            return None
-        return job.full()
+        if job is not None:
+            full = job.full()
+            if full["result"] is not None or not job.released:
+                return full
+        path = self.dir / f"{id}.json"
+        if path.exists():
+            return json.loads(path.read_text())
+        return None
 
     def cancel(self, id):
         job = self.jobs.get(id)
@@ -177,6 +180,7 @@ class JobStore:
     def _save(self, job):
         path = self.dir / f"{job.id}.json"
         write_atomic(path, json.dumps(job.full(), default=str, separators=(",", ":")))
+        job.saved = True
         with self.lock:
             self._prune()
             idle = all(j.status in FINISHED for j in self.jobs.values())
@@ -197,7 +201,8 @@ class JobStore:
 
     def _prune(self):
         """Bound memory (lock held): old finished jobs leave memory but stay readable on disk,
-        and only the newest finished analyses keep their model inputs."""
+        and only the newest finished analyses keep their result and model inputs. Older results
+        are read from disk."""
         s = self.settings
         done = [j for j in self.jobs.values() if j.status in FINISHED]  # oldest first
         for job in done[: max(0, len(self.jobs) - s.keep_jobs)]:
@@ -207,6 +212,10 @@ class JobStore:
         held = [j for j in self.jobs.values() if j.status in FINISHED and j.model_inputs]
         for job in held[: max(0, len(held) - s.keep_inputs)]:
             job.model_inputs = None
+        kept = [j for j in self.jobs.values() if j.saved and j.result]
+        for job in kept[: max(0, len(kept) - s.keep_inputs)]:
+            job.released = True
+            job.result = None
 
     def _prune_files(self):
         """Delete stored results beyond the newest `keep_results` or older than the age limit."""

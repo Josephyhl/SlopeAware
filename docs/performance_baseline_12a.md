@@ -12,7 +12,7 @@ deterministic, because the answers, the clock and the departure come from the re
 
 ```bash
 python scripts/benchmarks/route_performance.py record mountain_12
-python scripts/benchmarks/route_performance.py run --label before --repeats 3 --conditions
+python scripts/benchmarks/route_performance.py run --label before --repeats 3
 python scripts/benchmarks/route_performance.py profile mountain_12
 python scripts/benchmarks/route_performance.py compare before after
 ```

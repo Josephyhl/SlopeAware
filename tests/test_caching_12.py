@@ -228,3 +228,22 @@ def test_memo_compares_objects_not_values():
     assert memo(double, b) == [2] and len(calls) == 2
     for n in range(200):  # an argument that nobody else holds must not lend its identity on
         assert memo(double, [n]) == [2 * n]
+
+
+def test_older_results_leave_memory_and_are_read_from_disk(tmp_path):
+    store = JobStore(Settings(data_dir=tmp_path, keep_inputs=2), client=None)
+    try:
+        jobs = [Job(f"j{i}", {"route_id": "r"}, {"coordinates": []}, f"k{i}") for i in range(4)]
+        before = {}
+        for job in jobs:
+            store.jobs[job.id] = job
+            job.status, job.result, job.model_inputs = "completed", {"value": job.id}, ["x"]
+            before[job.id] = job.full()
+            store._save(job)
+        assert [j.result is None for j in jobs] == [True, True, False, False]
+        assert [j.model_inputs is None for j in jobs] == [True, True, False, False]
+        assert {i: store.get(i) for i in before} == before
+        jobs[3].status, jobs[3].result = "failed", None
+        assert store.get("j3")["result"] is None  # nothing to read back for a failed analysis
+    finally:
+        store.executor.shutdown()

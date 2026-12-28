@@ -28,9 +28,12 @@ at its commit:
 
 ## benchmarks
 
+Measure how long an analysis takes. Routes are recorded once and replayed offline.
+
 | Script | Purpose |
 | --- | --- |
-| [route_performance.py](benchmarks/route_performance.py) | Record routes, then measure, profile and compare their analysis offline |
+| [route_performance](benchmarks/route_performance.py) | Record routes, then measure, profile and compare their analysis offline |
+| [stress_api](benchmarks/stress_api.py) | Load, cancellation, provider failures, expiry and leaks of the HTTP API, offline |
 | [page_performance.mjs](benchmarks/page_performance.mjs) | Measure the built page against a recorded route in Chromium |
 
 ## datasets
