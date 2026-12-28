@@ -85,9 +85,10 @@ def estimate(request: Request, id: str, body: EstimateRequest):
     vehicles = [vehicle_inputs(v) for v in body.vehicles]
     parts = job.model_inputs
     sections = found["result"]["sections"]
+    gaps = section_estimates.unassessed(sections)
     try:
         out = section_estimates.estimate(
-            parts, vehicles, body.provider, sections["distance_m"], sections["basic"]
+            parts, vehicles, body.provider, sections["distance_m"], gaps
         )
     except ValueError as e:
         raise ApiError(422, "model_inputs_unavailable", str(e)) from e

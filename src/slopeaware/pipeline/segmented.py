@@ -14,7 +14,7 @@ import pandas as pd
 
 from ..maps.route import RoutePoints
 from . import sections
-from .merging import merge
+from .merging import incomplete, merge
 from .overlap import overlapping
 from .run import Context, analyze
 
@@ -55,6 +55,7 @@ def analyze_route(ctx: Context, lat, lon, departure, duration_s, events=None, no
         res = analyze(ctx, lat, lon, departure, events, now)
         res["sections"] = {
             "distance_m": total, "analysed_m": total, "basic": [],
+            "incomplete": incomplete([{"core": (0.0, total), "result": res}]),
             "analysed": [{"start_m": 0.0, "end_m": total, "eta_utc": str(departure),
                           "ok": res["terrain"] is not None, "seconds": None}],
         }  # fmt: skip

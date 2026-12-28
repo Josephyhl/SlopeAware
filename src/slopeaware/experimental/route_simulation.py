@@ -117,37 +117,37 @@ def tasks(parts, total, request):
     density = density_of(surface)
     out = []
     for pi, p in enumerate(parts):
-        shown = {w.index: w for w in section_windows(p, total)}
-        if not shown:
-            continue
         src = p["inputs"]["source"]
-        own = [w for w in p["inputs"]["windows"] if w.index in shown]
+        d, z = src["points"].distance_m, src["z"]
+        wins = mi.windows(
+            d, src["rows"], src["controls"], src["unit_at"], edges=mi.window_edges(d, z=z)
+        )
+        shown = {w.index: w for w in section_windows(p, total, wins)}
+        own = [w for w in wins if w.index in shown]
         scenario = "none" if surface["mode"] == "manual" else surface["scenario"]
         provider = surface.get("provider", "open_meteo")
-        try:
-            phys = {
-                k[3]: ph
-                for k, ph in mi.physical(
-                    src["points"],
-                    src["frame"],
-                    src["z"],
-                    own,
-                    src["units"],
-                    p["inputs"]["departure"],
-                    src["events"],
-                )
-                if k[0] == provider and k[1] == scenario and k[2] == mi.SMOOTHING_M[0]
-            }
-            reason = None
-        except ValueError:
-            phys, reason = {}, "elevation"
+        phys = {
+            k[3]: ph
+            for k, ph in mi.physical(
+                src["points"],
+                src["frame"],
+                z,
+                own,
+                src["units"],
+                p["inputs"]["departure"],
+                src["events"],
+            )
+            if k[0] == provider and k[1] == scenario and k[2] == mi.SMOOTHING_M[0]
+        }
         for w in own:
             r = shown[w.index]
             where = dict(part=pi, window=w.index, start_m=r.start_m, end_m=r.end_m,
                          lo=float(at(p, w.start_m)), k=p.get("k", 1.0), core=p["core"])  # fmt: skip
             ph = phys.get(w.index)
             if ph is None:
-                out.append((where | {"reason": reason or "no_state"}, None))
+                i, j = np.searchsorted(d, [w.start_m, w.end_m])
+                reason = "no_state" if np.isfinite(z[i : j + 1]).all() else "elevation"
+                out.append((where | {"reason": reason}, None))
                 continue
             states = ph.states
             if surface["mode"] == "manual":

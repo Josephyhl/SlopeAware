@@ -54,7 +54,7 @@ def case(name, mode, last_km, departure):
     from slopeaware.api.config import Settings
     from slopeaware.api.providers import make_client
     from slopeaware.pipeline import Context
-    from slopeaware.pipeline.section_estimates import estimate
+    from slopeaware.pipeline.section_estimates import estimate, unassessed
     from slopeaware.pipeline.segmented import analyze_route
 
     s = Settings()
@@ -68,7 +68,7 @@ def case(name, mode, last_km, departure):
         t_analysis = time.perf_counter() - t0
         sec = res["sections"]
         est = estimate(res["model_inputs"], [VEHICLE], "open_meteo", sec["distance_m"],
-                       sec["basic"])  # fmt: skip
+                       unassessed(sec))  # fmt: skip
     t_total = time.perf_counter() - t0
     sc = pick(est["results"][0]["scenarios"])
     cov = sc["coverage"]

@@ -6,7 +6,7 @@ The same steps as scripts/routes/real_terrain.py.
 import numpy as np
 
 from ..elevation.dem import sample_corridor, usgs_3dep_sources
-from ..elevation.processing import process_profile
+from ..elevation.processing import process_known
 from ..elevation.structures import structure_spans
 from ..elevation.terrain import curvature_statistics, grade_statistics
 from .corridor import structures
@@ -48,13 +48,14 @@ def elevation(ctx, points):
 
 
 def terrain(ctx, points, frame, osm_body, sample):
-    """Processed profile and its frontend fixture. Raises if the DEM leaves long gaps."""
+    """Processed profile and its frontend fixture. Long gaps in the DEM stay unknown."""
     lat, lon, d = points.lat, points.lon, points.distance_m
     spans = structure_spans(lat, lon, d, structures(osm_body)) if osm_body else []
-    p = process_profile(d, sample.elevation_m, spans)
+    p = process_known(d, sample.elevation_m, spans)
     z, grade = p["elevation_m"], p["grade_pct"]
     _, radius = curvature_statistics(d, frame.x_m.to_numpy(), frame.y_m.to_numpy(), grade)
-    stats = grade_statistics(d, z, grade)
+    known = np.isfinite(z)
+    stats = grade_statistics(d[known], z[known], grade[known])
     meta = sample.metadata
     retrieved = max(
         (s["retrieved_utc"] for s in meta["sources"] if s["retrieved_utc"]), default=None
@@ -90,6 +91,6 @@ def terrain(ctx, points, frame, osm_body, sample):
         "windows_failed": len(meta.get("failed_windows", [])),
         "max_uphill_at_m": stats["max_uphill_at_m"],
         "max_downhill_at_m": stats["max_downhill_at_m"],
-        "highest_at_m": float(d[np.argmax(z)]),
+        "highest_at_m": float(d[np.nanargmax(z)]),
     }
     return {"z": z, "grade": grade, "radius": radius}, fixture, summary

@@ -70,7 +70,7 @@ def _second_section_fails(dem, tmp_path, monkeypatch):  # noqa: F811
         calls.append(k["eta"])
         res = real(ctx, lat, lon, *a, **k)
         second = k["eta"] > pd.Timestamp(DEPARTURE)  # sections overlap, so not by call order
-        return res | {"terrain": None} if second else res
+        return res | {"terrain": None, "model_inputs": None} if second else res
 
     monkeypatch.setattr(sg, "analyze", flaky)
     monkeypatch.setattr(sections, "RETRY_S", 0.0)
@@ -87,7 +87,7 @@ def test_a_section_that_fails_twice_is_reported_as_failed(dem, tmp_path, small, 
 @needs_release
 def test_a_failed_section_is_named_in_the_estimate_coverage(dem, tmp_path, small, monkeypatch):  # noqa: F811
     _, out = _second_section_fails(dem, tmp_path, monkeypatch)
-    gap, total = out["sections"]["basic"], out["sections"]["distance_m"]
+    gap, total = section_estimates.unassessed(out["sections"]), out["sections"]["distance_m"]
     est = section_estimates.estimate(out["model_inputs"], [VEHICLE], "open_meteo", total, gap)
     cov = est["results"][0]["scenarios"][0]["coverage"]
     assert cov["sections"][-1]["reasons"] == [section_estimates.FAILED_REASON]
@@ -124,8 +124,8 @@ def test_last_mile_reports_the_rest_as_basic_and_gives_no_route_value(dem, tmp_p
     out = _run(dem, tmp_path, mode="last_mile", last_km=1)
     total = out["sections"]["distance_m"]
     assert out["sections"]["basic"] == [{"start_m": 0.0, "end_m": total - 1000.0, "failed": False}]
-    basic = out["sections"]["basic"]
-    est = section_estimates.estimate(out["model_inputs"], [VEHICLE], "open_meteo", total, basic)
+    gaps = section_estimates.unassessed(out["sections"])
+    est = section_estimates.estimate(out["model_inputs"], [VEHICLE], "open_meteo", total, gaps)
     for s in est["results"][0]["scenarios"]:
         assert s["lower"] is None and s["upper"] is None
         assert s["coverage"]["classes"]["basic"]["m"] == pytest.approx(total - 1000.0, abs=0.1)

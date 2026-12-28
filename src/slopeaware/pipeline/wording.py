@@ -37,6 +37,58 @@ SPAN = re.compile(
 EASIER_ABOVE = {"min_turn_radius_m"}
 
 
+# Titles for groups of reasons where the input's own name would not do.
+CAUSES = {
+    "surface_state": "Unknown surface state",
+    "unknown_material": "Unknown road material",
+    "untrained_material": "Road material without training data",
+    "traction_device": "Tires and traction device",
+    "traffic_signals": "Traffic signals",
+    "deep_snow": "Deep snow",
+    "mixed_surface": "Paved and unpaved surface",
+    "partial_ice": "Ice on part of the road",
+    "near_freezing": "Surface near freezing",
+}
+AT_KM = re.compile(r" at km [\d.]+")
+
+
+def cause(reason):
+    """What a reason is about, to group the reasons of many windows."""
+    feature, m = reason["feature"], SPAN.match(reason["message"])
+    if m and m["hi"] and feature in ("min_turn_radius_m", "max_abs_curvature_per_m"):
+        gentle = (feature == "min_turn_radius_m") == (float(m["v"]) > float(m["hi"]))
+        return "Straighter than the training roads" if gentle else "Sharp bend"
+    title = CAUSES.get(feature) or name(feature)
+    return title[0].upper() + title[1:]
+
+
+def summary(reasons):
+    """One sentence per cause for a section of many windows; plain strings stay as they are."""
+    groups = {}
+    for r in reasons:
+        key = r if isinstance(r, str) else (cause(r), r["status"])
+        groups.setdefault(key, []).append(r)
+    out = []
+    for key, group in groups.items():
+        if isinstance(key, str):
+            out.append(key)
+            continue
+        worst = AT_KM.sub("", describe(max(group, key=_excess)))
+        windows = f" Most extreme of {len(group)} windows." if len(group) > 1 else ""
+        out.append(worst.rstrip(".") + "." + windows)
+    return out
+
+
+def _excess(reason):
+    """How far a value lies beyond the training range, or the first number in the message."""
+    m = SPAN.match(reason["message"])
+    if m and m["hi"]:
+        v, lo, hi = float(m["v"]), float(m["lo"]), float(m["hi"])
+        return max(v - hi, lo - v) / ((hi - lo) or 1.0)
+    number = re.search(r"-?\d+(\.\d+)?", m["v"] if m else reason["message"])
+    return abs(float(number[0])) if number else 0.0
+
+
 def name(feature):
     return NAMES.get(feature, (feature.replace("_", " "), ""))[0]
 

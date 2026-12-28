@@ -40,6 +40,12 @@ def fill_gaps(d, z, max_gap_m=25.0):
     return filled, missing
 
 
+def _long_gaps(d, z, max_gap_m):
+    """[start, end) sample runs without a value that `fill_gaps` would refuse to bridge."""
+    runs = zip(*run_bounds(~np.isfinite(z)))
+    return [(a, b) for a, b in runs if d[min(b, len(d) - 1)] - d[max(a - 1, 0)] > max_gap_m]
+
+
 def rolling_median(d, z, half_width_m):
     lo, hi = _spans(d, half_width_m)
     return np.array([np.median(z[a:b]) for a, b in zip(lo, hi)])
@@ -166,3 +172,33 @@ def process_profile(
             "structure_pad_m": structure_pad_m,
         },
     }
+
+
+def process_known(d, z_raw, structures=(), max_gap_m=25.0):
+    """`process_profile` on each stretch between long gaps, which stay NaN.
+
+    One missing piece of elevation then costs its own length, not the whole profile.
+    """
+    d, z_raw = check_distance(d), np.asarray(z_raw, float)
+    gaps = _long_gaps(d, z_raw, max_gap_m)
+    if not gaps:
+        return process_profile(d, z_raw, structures, max_gap_m=max_gap_m)
+    ends = [0, *(i for gap in gaps for i in gap), len(d)]
+    known = [(a, b) for a, b in zip(ends[::2], ends[1::2]) if b - a >= 2]
+    if not known:
+        raise ElevationGapError("No elevation values")
+    out = {k: np.full(len(d), np.nan) for k in ("elevation_m", "grade_pct")}
+    out |= {k: np.zeros(len(d), bool) for k in ("elevation_filled", "elevation_spike")}
+    spans = []
+    for a, b in known:
+        lo, hi = d[a], d[b - 1]
+        inside = [
+            s | {"start_m": max(s["start_m"], lo), "end_m": min(s["end_m"], hi)}
+            for s in structures
+            if s["start_m"] < hi and s["end_m"] > lo
+        ]
+        p = process_profile(d[a:b], z_raw[a:b], inside, max_gap_m=max_gap_m)
+        for k, v in out.items():
+            v[a:b] = p[k]
+        spans += p["spans"]
+    return out | {"elevation_raw_m": z_raw, "spans": spans, "settings": p["settings"]}

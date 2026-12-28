@@ -1,12 +1,11 @@
 """Model estimates, coverage and assumed speed over the analysed sections of a route."""
 
-import re
 from dataclasses import replace
 
 import numpy as np
 
 from .sections import at
-from .wording import describe
+from .wording import cause, describe, summary
 
 CLASSES = {
     "supported": "Model supported",
@@ -20,19 +19,16 @@ FAILED_REASON = (
     "The full analysis failed here because a data service did not respond; "
     "nothing is known about this stretch beyond any terrain shown. Try again later."
 )
+NO_ELEVATION = "No elevation data here, so grades are unknown"
 
 
-def _key(a, b):
-    return f"km {a / 1000:.1f}–{b / 1000:.1f}"
-
-
-def section_windows(part, total):
+def section_windows(part, total, windows=None):
     """The part's windows that reach into its core, in route distance and cut at the core's
     ends, so neighbouring sections tile the route without overlap. A cut window keeps the value
     of the whole window it came from."""
     a, b = part["core"]
     out = []
-    for w in part["inputs"]["windows"]:
+    for w in part["inputs"]["windows"] if windows is None else windows:
         s, e = max(a, float(at(part, w.start_m))), min(b, float(at(part, w.end_m)))
         if e - s > 1.0:
             where = {k: float(at(part, v)) for k, v in w.info.get("at_m", {}).items()}
@@ -40,70 +36,91 @@ def section_windows(part, total):
     return out
 
 
-def estimate(parts, vehicles, provider, total, basic=()):
+def unassessed(sections):
+    """(start, end, class, reason) of every stretch without model inputs, from the `sections`
+    of an analysis."""
+    why = {True: FAILED_REASON, False: BASIC_REASON}
+    out = [(g["start_m"], g["end_m"], "basic", why[bool(g.get("failed"))])
+           for g in sections["basic"]]  # fmt: skip
+    return out + [(g["start_m"], g["end_m"], "insufficient", g["reason"])
+                  for g in sections.get("incomplete", ())]  # fmt: skip
+
+
+def estimate(parts, vehicles, provider, total, gaps=()):
     """Frozen-model estimates over every analysed section, with section coverage.
 
     Window values are never combined beyond the frozen release's own route bounds (largest
     window value to the capped sum), and only when every part of the route is supported.
+    `gaps` are the stretches without model inputs (`unassessed`).
     """
     from ..ml import frozen
 
-    outs = []
+    outs, gaps = [], list(gaps)
     for p in parts:
-        wins = section_windows(p, total)
-        if not wins:
-            continue
         rows = p["inputs"]["rows"]
-        rows = rows[rows.index.get_level_values("window").isin({w.index for w in wins})]
-        outs.append(frozen.estimate(rows, wins, vehicles, provider))
+        level = rows.index.get_level_values("window")
+        has = set(level)
+        wins = []
+        for w in section_windows(p, total):
+            if w.index in has:
+                wins.append(w)
+            else:
+                gaps.append((w.start_m, w.end_m, "insufficient", NO_ELEVATION))
+        if wins:
+            rows = rows[level.isin({w.index for w in wins})]
+            outs.append(frozen.estimate(rows, wins, vehicles, provider))
     if not outs:
         raise ValueError("No analysed section has model inputs")
-    why = {True: FAILED_REASON, False: BASIC_REASON}
-    basic = [(float(g["start_m"]), float(g["end_m"]), why[bool(g.get("failed"))]) for g in basic]
-    if len(outs) == 1 and not basic:
+    if len(outs) == 1 and not gaps:
         out = outs[0]
     else:
         out = outs[0] | {
             "windows": [w for o in outs for w in o["windows"]],
             "inference_s": round(sum(o["inference_s"] for o in outs), 4),
             "results": [
-                _combine([o["results"][n] for o in outs], total, basic)
-                for n in range(len(vehicles))
+                _combine([o["results"][n] for o in outs], total, gaps) for n in range(len(vehicles))
             ],
         }
     for r in out["results"]:
         for s in r["scenarios"]:
             for reason in s["reasons"]:
-                reason["text"] = describe(reason)
-            s["coverage"] = coverage(s, total, basic)
+                reason |= {"text": describe(reason), "cause": cause(reason)}
+            s["coverage"] = coverage(s, total, gaps)
     return out
 
 
-def _combine(results, total, basic):
+def _combine(results, total, gaps):
     from ..ml import frozen
 
     scenarios = []
     for name in [s["scenario"] for s in results[0]["scenarios"]]:
         ss = [next(x for x in r["scenarios"] if x["scenario"] == name) for r in results]
-        values = [w for s in ss for w in s["window_values"]]
         status = frozen.worst([s["status"] for s in ss])
-        whole = all(s["lower"] is not None for s in ss) and not basic
+        whole = all(s["lower"] is not None for s in ss) and not gaps
         reasons = {}
         for s in ss:
             for r in s["reasons"]:
                 k = (r["status"], r["message"])
                 reasons.setdefault(k, r | {"where": []})["where"] += r["where"].split(", ")
-        merged = sorted(reasons.values(), key=lambda r: -frozen.STATUSES.index(r["status"]))
-        merged = [r | {"where": ", ".join(dict.fromkeys(r["where"]))} for r in merged]
+        order = sorted(reasons, key=lambda k: -frozen.STATUSES.index(k[0]))
+        place = {k: i for i, k in enumerate(order)}
+        merged = [
+            reasons[k] | {"where": ", ".join(dict.fromkeys(reasons[k]["where"]))} for k in order
+        ]
+        values = [
+            w | {"reasons": [place[s["reasons"][i]["status"], s["reasons"][i]["message"]]
+                             for i in w["reasons"]]}
+            for s in ss for w in s["window_values"]
+        ]  # fmt: skip
         usable = [w for w in values if w["value"] is not None]
         excluded = [
             {"start_m": w["start_m"], "end_m": w["end_m"],
-             "reasons": [describe(r) for r in merged if r["status"] in frozen.BLOCKING
-                         and _key(w["start_m"], w["end_m"]) in r["where"].split(", ")]}
+             "reasons": [describe(merged[i]) for i in w["reasons"]
+                         if merged[i]["status"] in frozen.BLOCKING]}
             for w in values if w["value"] is None
-        ] + [{"start_m": a, "end_m": b, "reasons": [why]} for a, b, why in basic]  # fmt: skip
+        ] + [{"start_m": a, "end_m": b, "reasons": [why]} for a, b, _, why in gaps]  # fmt: skip
         covered = sum(w["end_m"] - w["start_m"] for w in usable)
-        if basic and status not in frozen.BLOCKING:
+        if gaps and status not in frozen.BLOCKING:
             status = "insufficient"
         scenarios.append(
             {
@@ -144,38 +161,30 @@ def _combine(results, total, basic):
     }
 
 
-AT_KM = re.compile(r" at km [\d.]+")
-
-
-def coverage(scenario, total, basic=()):
-    """Distance in each section class and the sections themselves, with plain reasons."""
+def coverage(scenario, total, gaps=()):
+    """Distance in each section class and the sections themselves, with one plain sentence per
+    cause. The reasons of a single window are in `window_values`."""
     from ..ml.frozen import BLOCKING
 
-    reasons = scenario["reasons"]
     items = []
     for w in scenario["window_values"]:
-        k = _key(w["start_m"], w["end_m"])
-        if w["value"] is None and w["status"] not in BLOCKING:  # blocked for the whole route
-            c = "outside"
-            why = [r for r in reasons if r["where"] == "route" and r["status"] in BLOCKING]
-        else:
-            c = w["status"]
-            why = [r for r in reasons if r["status"] == c and k in r["where"].split(", ")]
-        # The section gives the place, so its reasons drop "at km" and repeat once.
-        items.append([w["start_m"], w["end_m"], c, [AT_KM.sub("", describe(r)) for r in why]])
-    items += [[a, b, "basic", [why]] for a, b, why in basic]
-    items.sort(key=lambda x: x[0])
+        # A window that is fine by itself has no value when the whole route is blocked.
+        c = "outside" if w["value"] is None and w["status"] not in BLOCKING else w["status"]
+        why = [scenario["reasons"][i] for i in w["reasons"]]
+        items.append((w["start_m"], w["end_m"], c, [r for r in why if r["status"] == c]))
+    items += [(a, b, c, [why]) for a, b, c, why in gaps]
     sections = []
-    for a, b, c, why in items:
+    for a, b, c, why in sorted(items, key=lambda x: x[0]):
         last = sections[-1] if sections else None
         if last and last["class"] == c and a - last["end_m"] < 1:
             last["end_m"] = b
-            last["reasons"] = list(dict.fromkeys(last["reasons"] + why))[:4]
+            last["reasons"] += why
         else:
             sections.append({"start_m": a, "end_m": b, "class": c, "label": CLASSES[c],
-                             "reasons": list(dict.fromkeys(why))[:4]})  # fmt: skip
-    dist = {c: 0.0 for c in CLASSES}
+                             "reasons": why})  # fmt: skip
+    dist = dict.fromkeys(CLASSES, 0.0)
     for s in sections:
+        s["reasons"] = summary(s["reasons"])
         dist[s["class"]] += s["end_m"] - s["start_m"]
     return {
         "distance_m": total,

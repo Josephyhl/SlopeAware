@@ -61,7 +61,9 @@ def test_inputs_follow_the_release_schema_and_window_lengths(straight):
     assert set(rows.index.get_level_values("scenario")) == {*mi.SCENARIOS, "custom"}
     assert set(rows.index.get_level_values("smoothing_m")) == set(mi.SMOOTHING_M)
     lengths = [w.end_m - w.start_m for w in wins]
-    assert len(wins) == 2 and max(lengths) <= mi.WINDOW_M and min(lengths) >= 1000
+    # With the release, the second of two windows is cut where the mapped road ends.
+    assert len(wins) == (3 if HAS_RELEASE and HAS_DATASET else 2)
+    assert max(lengths) <= mi.WINDOW_M and min(lengths) >= 700
     x = rows.drop(columns="_unknown_state_share").assign(**VEHICLE).reset_index(drop=True)
     validate_inputs(x, SPATIAL)
     assert (rows.has_curve == 0).all() and rows.min_turn_radius_m.isna().all()

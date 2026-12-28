@@ -67,6 +67,27 @@ def _weighted(dicts, weights):
     return {k: {kk: round(vv, 4) for kk, vv in v.items()} for k, v in out.items()}
 
 
+MISSING = {
+    "road_network": "road data",
+    "roads": "road data",
+    "weather": "weather",
+    "surface": "surface states",
+    "model": "model inputs",
+}
+
+
+def incomplete(parts):
+    """Stretches with terrain but without model inputs, and what they lack."""
+    out = []
+    for p in parts:
+        res = p["result"]
+        if res.get("terrain") and not res.get("model_inputs"):
+            lacks = next((v for k, v in MISSING.items() if k in res["errors"]), "model inputs")
+            reason = f"No {lacks} here: a data service or a calculation failed. Terrain is shown."
+            out.append({"start_m": p["core"][0], "end_m": p["core"][1], "reason": reason})
+    return out
+
+
 def merge(parts, total, s=None):
     """One result in the shape `run.analyze` returns, from analysed sections and the screen."""
     parts = sorted(parts, key=lambda p: p["core"][0])
@@ -230,6 +251,7 @@ def merge(parts, total, s=None):
                 }
                 for a, b in gaps
             ],
+            "incomplete": incomplete(parts),
         },
     }
 

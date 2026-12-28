@@ -44,6 +44,8 @@ def route_samples(distance_m, lat, lon, elevation_m, focus, spacing_m, elevation
         add(int(np.abs(d - at).argmin()), "", "spacing")
     last = elevation_m[0]
     for i, z in enumerate(elevation_m):
+        if not np.isfinite(last):  # a gap in the elevation at the start
+            last = z
         if abs(z - last) >= elevation_step_m:
             add(i, "", "elevation")
             last = z
