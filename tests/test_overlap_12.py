@@ -2,17 +2,22 @@
 
 import json
 import os
+import signal
+import subprocess
+import sys
 import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 import rasterio
 
+import slopeaware
 from slopeaware.api.config import Settings
 from slopeaware.api.providers import make_client
 from slopeaware.api.workers import Workers
@@ -331,6 +336,15 @@ def _exists(pid):
     return True
 
 
+def _left(pids, seconds=20):
+    """The processes that still run after a while. A pool's own thread collects its workers, so
+    this asks the system and not the process objects."""
+    end = time.monotonic() + seconds
+    while any(map(_exists, pids)) and time.monotonic() < end:
+        time.sleep(0.05)
+    return [pid for pid in pids if _exists(pid)]
+
+
 def test_workers_are_replaced_after_a_crash_and_end_with_the_server():
     workers = Workers(2)
     try:
@@ -344,8 +358,74 @@ def test_workers_are_replaced_after_a_crash_and_end_with_the_server():
         pids += workers.pool._processes
     finally:
         workers.shutdown()
-    # The pool's own thread collects its workers, so ask the system and not the process objects.
-    end = time.monotonic() + 20
-    while any(map(_exists, pids)) and time.monotonic() < end:
-        time.sleep(0.05)
-    assert not any(map(_exists, pids))
+    assert _left(pids) == []
+
+
+# The real application, which names its workers once both pools run (and are busy, if asked).
+SERVER = """
+import os
+import time
+from contextlib import asynccontextmanager
+
+from slopeaware.api.app import create_app
+
+
+def create():
+    app = create_app()
+    lifespan = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def started(app):
+        async with lifespan(app):
+            pools = app.state.runtime["pool"].pool, app.state.runtime["sims"]._executor()
+            for pool in pools:
+                assert [f.result() for f in [pool.submit(abs, -1) for _ in range(2)]] == [1, 1]
+                if os.environ["BUSY"] == "1":
+                    for _ in range(2):
+                        pool.submit(time.sleep, 120)
+            print("workers", *(pid for pool in pools for pid in pool._processes), flush=True)
+            yield
+
+    app.router.lifespan_context = started
+    return app
+"""
+
+
+@pytest.mark.parametrize(("name", "busy"), [("SIGTERM", 1), ("SIGKILL", 1), ("SIGINT", 0)])
+def test_no_worker_outlives_the_server(tmp_path, name, busy):
+    (tmp_path / "server.py").write_text(SERVER)
+    env = os.environ | {
+        "PYTHONPATH": str(Path(slopeaware.__file__).parents[1]),
+        "SLOPEAWARE_DATA_DIR": str(tmp_path / "api"),
+        "SLOPEAWARE_CACHE_DIR": str(tmp_path / "http"),
+        "SLOPEAWARE_DEM_CACHE": str(tmp_path / "dem"),
+        "SLOPEAWARE_WORKERS": "2",
+        "SLOPEAWARE_SIM_WORKERS": "2",
+        "SLOPEAWARE_WARM_START": "0",
+        "SLOPEAWARE_OFFLINE": "1",
+        "BUSY": str(busy),
+    }
+    command = [sys.executable, "-m", "uvicorn", "--app-dir", str(tmp_path), "server:create"]
+    log = tmp_path / "log"
+    pids = []
+    with log.open("w") as out:
+        server = subprocess.Popen(
+            [*command, "--factory", "--port", "0"], env=env, stdout=out, stderr=out
+        )
+    try:
+        end = time.monotonic() + 90
+        while "Uvicorn running" not in log.read_text():
+            assert server.poll() is None and time.monotonic() < end, log.read_text()
+            time.sleep(0.05)
+        line = next(x for x in log.read_text().splitlines() if x.startswith("workers"))
+        pids = [int(pid) for pid in line.split()[1:]]
+        assert len(pids) == 4 and all(map(_exists, pids))
+        server.send_signal(getattr(signal, name))
+        server.wait(30)
+        assert _left(pids) == []
+    finally:
+        if server.poll() is None:
+            server.kill()
+            server.wait()
+        for pid in filter(_exists, pids):
+            os.kill(pid, signal.SIGKILL)
