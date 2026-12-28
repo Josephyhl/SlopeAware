@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -36,6 +36,21 @@ jobs:
         # Tests that need the frozen v1.0 model files or locally generated data skip themselves.
         run: python -m pytest -q -rs
 
+  # The backend must start from its own dependencies, without the training or research packages.
+  backend-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e '.[api]'
+      - run: python -m pip check
+      - run: python -c "from slopeaware.api.app import create_app; print(len(create_app().openapi()['paths']), 'paths')"
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -43,8 +58,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: npm

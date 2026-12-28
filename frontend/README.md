@@ -105,8 +105,9 @@ of pretending to geocode it.
 
 ## Layout
 
-- `src/App.tsx`: layout, state and the desktop/mobile switch
+- `src/App.tsx`: puts the panels and the map together
+- `src/hooks/`: route, analysis, model and selection state
 - `src/map/`: MapLibre map, Golfler-style Positron recolouring, OSM raster fallback
 - `src/components/`: planner, analysis, profile chart, vehicle comparison, data sources
-- `src/services/`: service interfaces, the live API client, demo fixtures and route analysis
+- `src/services/`: service interfaces, the live API client (`http.ts`, `wire.ts`, `live.ts`), demo fixtures and route analysis
 - `screenshots/`: desktop and mobile captures of the finished UI

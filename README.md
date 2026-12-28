@@ -956,4 +956,5 @@ ruff format --check .
 | `.[research]` | Figures, Folium maps and the OSM extracts behind the real road windows |
 | `.[dev]` | All of the above, with pytest and ruff |
 
-The research scripts are indexed in [scripts/README.md](scripts/README.md).
+The research scripts are indexed in [scripts/README.md](scripts/README.md); the layout and
+conventions of the code are in [docs/codebase_organization_11e.md](docs/codebase_organization_11e.md).

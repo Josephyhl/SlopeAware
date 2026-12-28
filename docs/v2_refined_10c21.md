@@ -63,7 +63,7 @@ maintenance scenario and simulation seed stay fixed.
 - **Bounds:** at most 6 attempts. Rows that exhaust their attempts keep their first draw and are
   flagged `exhausted`.
 - **What is checked:** acceptance uses the reconstructed surface only. Physical states are never
-  edited, and targets play no part. The checks are in `slopeaware.dataset.v2.check`.
+  edited, and targets play no part. The checks are in `slopeaware.dataset.v2_screening.check`.
 
 | Stratum | Target on the reconstructed surface | Rows | First-draw yield | Accepted | Attempts per row |
 |---|---|---|---|---|---|
