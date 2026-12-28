@@ -42,6 +42,14 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     }, { once: true });
   });
 
+const FIRST_WAIT_MS = 100;
+
+/**
+ * Time to the next status read: a fixed share of the time already spent, at most `maxMs`. A job that
+ * takes half a second is seen soon after it ends, and a long one is not asked about more often.
+ */
+export const nextWait = (elapsedMs: number, maxMs: number) => Math.min(maxMs, Math.max(FIRST_WAIT_MS, elapsedMs * 0.2));
+
 interface Job {
   id: string;
   status: string;
@@ -51,14 +59,15 @@ interface Job {
 export async function follow<T extends Job>(
   base: string,
   first: T,
-  o: { statusPath: string; cancelPath: string; everyMs: number; pending: (job: T) => boolean; onProgress: (job: T) => void; signal?: AbortSignal },
+  o: { statusPath: string; cancelPath: string; maxWaitMs: number; pending: (job: T) => boolean; onProgress: (job: T) => void; signal?: AbortSignal },
 ): Promise<T> {
   const cancel = () => void call(base, o.cancelPath, { method: "DELETE" }).catch(() => undefined);
   o.signal?.addEventListener("abort", cancel);
+  const started = Date.now();
   let job = first;
   while (o.pending(job)) {
     o.onProgress(job);
-    if (job.status !== "completed") await sleep(o.everyMs, o.signal);
+    if (job.status !== "completed") await sleep(nextWait(Date.now() - started, o.maxWaitMs), o.signal);
     job = await call<T>(base, o.statusPath, { signal: o.signal });
   }
   o.signal?.removeEventListener("abort", cancel);

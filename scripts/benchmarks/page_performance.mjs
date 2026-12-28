@@ -4,6 +4,7 @@
 //   python scripts/benchmarks/route_performance.py serve mountain_12 --port 8933 &
 //   CHROME=/path/to/chrome node scripts/benchmarks/page_performance.mjs mountain_12 before.json
 //
+// The page opens the first alternative, so the route has to be recorded as that one.
 // It serves frontend/dist (or DIST) itself, passes /api on to that server and drives the browser
 // over the DevTools protocol, so nothing needs to be installed.
 import { spawn } from "node:child_process";
@@ -110,6 +111,8 @@ function answer(send, { requestId, request }) {
 }
 
 const click = (text) => `(() => { const b = [...document.querySelectorAll("button,[role=radio],[role=tab]")].find((b) => ${text}.test(b.innerText.trim() || b.ariaLabel) && !b.disabled); b?.click(); return !!b; })()`;
+// The route profile is the widest chart; the side panel has small ones.
+const profileChart = `[...document.querySelectorAll(".recharts-surface")].reduce((a, b) => (b.clientWidth > a.clientWidth ? b : a))`;
 const chart = `!!document.querySelector(".recharts-surface path.recharts-curve")`;
 
 async function plan(p) {
@@ -178,9 +181,9 @@ try {
       longTasks: await p.ev("window.__long.length"),
     };
   };
-  const box = await p.ev(`(() => { const b = document.querySelector(".recharts-surface").getBoundingClientRect(); return [b.x + 60, b.y + b.height / 2, b.width - 80]; })()`);
+  const box = await p.ev(`(() => { const b = ${profileChart}.getBoundingClientRect(); return [b.x + 60, b.y + b.height / 2, b.width - 80]; })()`);
   out.chartHover = await interact(120, (f) => [box[0] + f * box[2], box[1]]);
-  out.chartPoints = await p.ev(`document.querySelector(".recharts-curve").getAttribute("d").split(/[CL]/).length`);
+  out.chartPoints = await p.ev(`${profileChart}.querySelector(".recharts-curve").getAttribute("d").split(/[CL]/).length`);
   out.mapHover = await interact(120, (f) => [500 + f * 800, 200 + 300 * f]);
   const switches = [];
   for (let i = 0; i < 3; i++)

@@ -1,5 +1,6 @@
 """The worker processes that analyses share."""
 
+import logging
 import threading
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
@@ -9,6 +10,20 @@ from multiprocessing import get_context
 def _ready():
     """Runs in a worker: loads what the analysis stages need there."""
     from ..pipeline import model, surface  # noqa: F401
+
+
+def load_model():
+    """Load the frozen model and its training ranges, which the first estimate would wait for.
+
+    A problem with either is reported by the request that needs it.
+    """
+    from ..ml import frozen
+
+    try:
+        frozen.release()
+        frozen.domain()
+    except (OSError, ValueError, RuntimeError):
+        logging.getLogger(__name__).warning("The model could not be loaded", exc_info=True)
 
 
 class Workers:

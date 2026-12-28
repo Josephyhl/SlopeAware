@@ -3,7 +3,7 @@ import type { Vehicle } from "../types";
 import { analyzeRoute } from "./analysis";
 import { DEMO_PLACES, STOWE_BUNDLE, UnsupportedRouteError, createDemoServices, demoData, demoEstimate, demoRoute, demoRoutes } from "./demo";
 import { reverseControls } from "./road";
-import { DEFAULT_DEPARTURE } from "./weather";
+import { DEFAULT_DEPARTURE } from "./stowe";
 import type { RouteFeatures } from "./types";
 
 const [A, B] = DEMO_PLACES.map((p) => p.id);

@@ -1,6 +1,7 @@
 import { formatLocal, utcToZonedInput, zonedToUtc } from "../lib/time";
 import { demoRoute } from "./demo";
-import { DEFAULT_DEPARTURE, NOW_INDEX, departureRange, departureWeather, hourIndex, snapshot, trailingSum, weatherAt } from "./weather";
+import { DEFAULT_DEPARTURE, NOW_INDEX, departureRange, departureWeather, hourIndex, snapshot } from "./stowe";
+import { trailingSum, weatherAt } from "./weather";
 
 const A = "stowe-visitor-center";
 const B = "mansfield-base-parking";

@@ -1,15 +1,11 @@
-import data from "../data/stowe_weather.json";
-import { formatLocal, utcToZonedInput, zonedToUtc } from "../lib/time";
+import { formatLocal } from "../lib/time";
 import type { Conditions, Route } from "../types";
 import type { DepartureWeather, LocationWeather, WeatherSnapshot } from "./types";
 
 // Weather exported by scripts/routes/real_weather.py (the demo) or retrieved by the backend for one
 // analysis. Either way it is a snapshot taken at validTimeUtc, not a live feed.
 
-export const snapshot = data as unknown as WeatherSnapshot;
-export const STOWE_TZ = "America/New_York";
-
-const hoursOf = (w: WeatherSnapshot) => w.hours.map((h) => Date.parse(h));
+export const hoursOf = (w: WeatherSnapshot) => w.hours.map((h) => Date.parse(h));
 
 /** Index of the hour containing the snapshot time; later hours are forecasts. */
 export function nowIndex(w: WeatherSnapshot): number {
@@ -17,27 +13,13 @@ export function nowIndex(w: WeatherSnapshot): number {
   return hoursOf(w).filter((h) => h <= valid).length - 1;
 }
 
-export const NOW_INDEX = nowIndex(snapshot);
-
 export class WeatherUnavailableError extends Error {}
-
-const STOWE_HOURS = hoursOf(snapshot);
-export const departureRange = {
-  min: utcToZonedInput(STOWE_HOURS[0], STOWE_TZ),
-  max: utcToZonedInput(STOWE_HOURS[STOWE_HOURS.length - 1], STOWE_TZ),
-};
-/** The first full hour after the snapshot, in Stowe local time. */
-export const DEFAULT_DEPARTURE = utcToZonedInput(STOWE_HOURS[NOW_INDEX + 1] ?? STOWE_HOURS[NOW_INDEX], STOWE_TZ);
 
 /** Hour of the snapshot containing a UTC instant, or null outside it. */
 export function hourAt(w: WeatherSnapshot, utcMs: number): number | null {
   const hours = hoursOf(w);
   const i = hours.filter((h) => h <= utcMs).length - 1;
   return i < 0 || utcMs >= hours[hours.length - 1] + 3600_000 ? null : i;
-}
-
-export function hourIndex(departure: string, w: WeatherSnapshot = snapshot, timeZone = STOWE_TZ): number | null {
-  return hourAt(w, zonedToUtc(departure, timeZone));
 }
 
 /** Sum over the `hours` hours ending at index i; null unless every hour is present. */
@@ -115,9 +97,4 @@ export function weatherAt(w: WeatherSnapshot, route: Route, departureUtc: number
     locations,
     conditions: { ...base, description: describe(base, type) },
   };
-}
-
-/** Demo helper: Stowe snapshot weather for a Stowe local departure. */
-export function departureWeather(route: Route, departure: string): DepartureWeather {
-  return weatherAt(snapshot, route, zonedToUtc(departure, STOWE_TZ), STOWE_TZ);
 }

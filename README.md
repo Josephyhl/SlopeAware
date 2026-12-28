@@ -171,6 +171,9 @@ Errors are `{"error": {"code", "message", "details"}}`. Settings are environment
 (30), `SLOPEAWARE_MAX_JOBS` (2), `SLOPEAWARE_WORKERS` (4), `SLOPEAWARE_WEATHER_MAX_AGE_S` (3600),
 `SLOPEAWARE_GEOCODER` (`nominatim` or `census`), `SLOPEAWARE_NOMINATIM_URL`, `SLOPEAWARE_OSRM_URL`,
 `SLOPEAWARE_CORS_ORIGINS`, `SLOPEAWARE_CACHE_DIR`, `SLOPEAWARE_DEM_CACHE` and `SLOPEAWARE_DATA_DIR`.
+`SLOPEAWARE_WARM_START` (1) starts the workers and loads the model with the server.
+`SLOPEAWARE_CACHE_MAX_MB` and `SLOPEAWARE_DEM_CACHE_MAX_MB` (0, no limit) delete the oldest
+downloads above that size; the default folders are shared with the research scripts.
 Routes and finished analyses are stored as JSON under `data/api/`.
 
 Provider use follows their policies: one request per second to Nominatim with a descriptive

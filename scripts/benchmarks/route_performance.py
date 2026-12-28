@@ -40,7 +40,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 STORE = Path(os.environ.get("SLOPEAWARE_BENCHMARKS", ROOT / "data/benchmarks"))
-WORKERS = 4
+WORKERS = int(os.environ.get("SLOPEAWARE_WORKERS", 4))
 # name: (origin, destination, OSRM alternative, terrain)
 ROUTES = {
     "flat_5": ((40.1106, -88.2073), (40.1164, -88.2550), 0, "flat, town streets (Illinois)"),

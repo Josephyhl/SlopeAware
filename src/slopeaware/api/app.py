@@ -1,11 +1,13 @@
 """SlopeAware HTTP API. Run with: uvicorn slopeaware.api.app:create_app --factory --port 8000"""
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from ..maps.client import GeoClient
 from .config import Settings
@@ -15,7 +17,7 @@ from .limits import LIMITS, RateLimiter
 from .providers import make_client
 from .routers import analysis, geocoding, health, routes, simulation
 from .simulation import SimulationStore
-from .workers import Workers
+from .workers import Workers, load_model
 
 
 class QuietAccessLog(logging.Filter):
@@ -41,6 +43,10 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
         logging.getLogger("uvicorn.access").addFilter(QuietAccessLog())
         own = pool is None and settings.workers > 1
         state["pool"] = Workers(settings.workers) if own else pool
+        if settings.warm_start:
+            if own:
+                state["pool"].warm()
+            threading.Thread(target=load_model, name="load-model", daemon=True).start()
         state["jobs"] = JobStore(settings, client, state["pool"])
         state["sims"] = SimulationStore(settings.sim_workers, settings.sim_timeout_s)
         yield
@@ -55,6 +61,8 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
         summary="Terrain, road attributes, weather and road-surface estimates for US routes.",
         lifespan=lifespan,
     )
+    # Results are 0.2-5 MB of repetitive JSON. The fastest level already removes about 80 % of it.
+    app.add_middleware(GZipMiddleware, minimum_size=2000, compresslevel=1)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),

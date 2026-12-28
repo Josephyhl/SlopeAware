@@ -6,9 +6,10 @@ probability, an accessibility guarantee or a safety recommendation.
 """
 
 import json
+import threading
 import time
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import lru_cache, wraps
 from pathlib import Path
 
 import numpy as np
@@ -67,7 +68,20 @@ class ModelUnavailable(RuntimeError):
     pass
 
 
-@lru_cache(maxsize=1)
+def _loaded_once(load):
+    """Keep the first result, and let callers that arrive during the load wait for it."""
+    cached, lock = lru_cache(maxsize=1)(load), threading.RLock()
+
+    @wraps(load)
+    def loaded():
+        with lock:
+            return cached()
+
+    loaded.cache_clear = cached.cache_clear
+    return loaded
+
+
+@_loaded_once
 def release():
     """Load once; refuses changed files and a schema that differs from the feature code."""
     start = time.perf_counter()
@@ -100,7 +114,7 @@ def release():
     return predictor, schema["used"], info
 
 
-@lru_cache(maxsize=1)
+@_loaded_once
 def domain():
     """Range of every used numeric input over eligible training rows (no labels are read)."""
     split = pd.read_csv(DATASET / "splits.csv", usecols=["scenario_id", "split"])

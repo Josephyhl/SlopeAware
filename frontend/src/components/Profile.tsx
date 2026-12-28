@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useMemo } from "react";
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useMemo, useSyncExternalStore } from "react";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, usePlotArea, XAxis, YAxis } from "recharts";
 import type { RequestState } from "../hooks/useRequest";
+import type { Hover } from "../lib/hover";
 import type { SpeedMode, SpeedProfile, StructureSpan } from "../services/types";
 import type { ProfileSample, Segment } from "../types";
 import { EstimateBadge, RealBadge, SimBadge } from "./ui";
@@ -43,9 +44,8 @@ interface Props {
   structures?: StructureSpan[];
   selectedSegment: number | null;
   metric: Metric;
-  hoverDistance: number | null;
+  hover: Hover;
   onMetric: (m: Metric) => void;
-  onHoverDistance: (d: number | null) => void;
   collapsible?: { open: boolean; onToggle: () => void };
   loading?: boolean;
   /** Requested cruising speed; the speed tab compares it with the simulated local speed. */
@@ -53,6 +53,15 @@ interface Props {
   speed?: SpeedState;
   speedMode?: SpeedMode;
   onSpeedMode?: (m: SpeedMode) => void;
+}
+
+/** The line at the hovered distance. It follows the pointer without drawing the chart again. */
+function HoverLine({ hover, endM }: { hover: Hover; endM: number }) {
+  const d = useSyncExternalStore(hover.subscribe, hover.get);
+  const area = usePlotArea();
+  if (d === null || !area || d > endM) return null;
+  const x = area.x + (area.width * d) / endM;
+  return <line x1={x} x2={x} y1={area.y} y2={area.y + area.height} stroke="#123B68" strokeWidth={1.5} pointerEvents="none" />;
 }
 
 function SpeedModeSwitch({ mode, onMode, live }: { mode: SpeedMode; onMode: (m: SpeedMode) => void; live: boolean }) {
@@ -112,14 +121,14 @@ function SpeedChart(p: Props & { cruiseKmh: number }) {
             margin={{ top: 6, right: 12, bottom: 0, left: 0 }}
             onMouseMove={(state) => {
               const i = Number(state?.activeTooltipIndex);
-              p.onHoverDistance(Number.isFinite(i) && data[i] ? data[i].km * 1000 : null);
+              p.hover.set(Number.isFinite(i) && data[i] ? data[i].km * 1000 : null);
             }}
-            onMouseLeave={() => p.onHoverDistance(null)}
+            onMouseLeave={() => p.hover.set(null)}
           >
             <CartesianGrid vertical={false} stroke="#E2E8F0" strokeDasharray="3 3" />
             <XAxis dataKey="km" type="number" domain={[0, "dataMax"]} tickFormatter={(v: number) => `${v.toFixed(0)} km`} tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={{ stroke: "#E2E8F0" }} tickCount={8} />
             <YAxis width={44} interval={0} domain={[0, top]} ticks={ticks} tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={false} />
-            {p.hoverDistance !== null && <ReferenceLine x={p.hoverDistance / 1000} stroke="#123B68" strokeWidth={1.5} />}
+            <HoverLine hover={p.hover} endM={data[data.length - 1].km * 1000} />
             <Tooltip
               cursor={false}
               formatter={(v, name) => [`${Number(v).toFixed(0)} km/h`, name === "cruise" ? "Requested cruising speed" : mode === "dynamic" ? "Simulated local speed (assumed)" : "Simulated speed (constant)"]}
@@ -181,6 +190,7 @@ export default function Profile(p: Props) {
   }, [data, p.metric]);
   const selected = p.segments?.find((s) => s.id === p.selectedSegment);
   const open = p.collapsible?.open ?? true;
+  const end = p.profile?.[p.profile.length - 1]?.distanceM ?? 0;
 
   return (
     <section aria-label="Elevation profile" className="flex h-full flex-col">
@@ -220,9 +230,9 @@ export default function Profile(p: Props) {
                 margin={{ top: 6, right: 12, bottom: 0, left: 0 }}
                 onMouseMove={(state) => {
                   const i = Number(state?.activeTooltipIndex);
-                  p.onHoverDistance(Number.isFinite(i) && p.profile?.[i] ? p.profile[i].distanceM : null);
+                  p.hover.set(Number.isFinite(i) && p.profile?.[i] ? p.profile[i].distanceM : null);
                 }}
-                onMouseLeave={() => p.onHoverDistance(null)}
+                onMouseLeave={() => p.hover.set(null)}
               >
                 <CartesianGrid vertical={false} stroke="#E2E8F0" strokeDasharray="3 3" />
                 <XAxis dataKey="km" type="number" domain={[0, "dataMax"]} tickFormatter={(v: number) => `${v.toFixed(0)} km`} tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={{ stroke: "#E2E8F0" }} tickCount={8} />
@@ -232,7 +242,7 @@ export default function Profile(p: Props) {
                 ))}
                 {selected && <ReferenceArea x1={selected.startM / 1000} x2={selected.endM / 1000} fill="#123B68" fillOpacity={0.08} />}
                 {p.metric === "grade" && <ReferenceLine y={0} stroke="#94A3B8" />}
-                {p.hoverDistance !== null && <ReferenceLine x={p.hoverDistance / 1000} stroke="#123B68" strokeWidth={1.5} />}
+                <HoverLine hover={p.hover} endM={end} />
                 <Tooltip
                   cursor={false}
                   formatter={(v, name) => [

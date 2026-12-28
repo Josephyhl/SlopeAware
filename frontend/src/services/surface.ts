@@ -1,4 +1,3 @@
-import data from "../data/stowe_surface.json";
 import type { Route } from "../types";
 import type {
   ElevationSample,
@@ -10,21 +9,12 @@ import type {
   SurfaceCondition,
   SurfaceEstimate,
   SurfaceForecast,
-  SurfacePlace,
   SurfaceSnapshot,
 } from "./types";
 import { MAINTENANCE } from "./types";
 
 // Road surface reconstructed with the single-layer model, offline by scripts/routes/real_surface.py
 // for the demo or by the backend for a live route. Estimates, not observations.
-export const surfaceSnapshot = data as unknown as SurfaceSnapshot;
-
-export const STOWE_PLACES: SurfacePlace[] = [
-  { label: "Stowe village", short: "Village", forwardM: 100, sensitivity: "Stowe village" },
-  { label: "Steep climb, km 8.33–8.80", short: "Climb", forwardM: 8565, sensitivity: "Steep climb (8.33–8.80 km)" },
-  { label: "Steep descent, km 11.13–11.21", short: "Descent", forwardM: 11170, sensitivity: "Steep descent (11.13–11.21 km)" },
-  { label: "Resort access road (private)", short: "Resort road", forwardM: 12100, sensitivity: "Resort access road (private)" },
-];
 
 export const DEFAULT_ASSUMPTIONS: MaintenanceAssumptions = { state: "unknown", municipal: "unknown", private: "unknown", unknown: "unknown" };
 
@@ -46,7 +36,6 @@ export function maintenanceOptions(s: SurfaceSnapshot | null): Maintenance[] {
 }
 export const scenarios = (s: SurfaceSnapshot | null) =>
   maintenanceOptions(s).filter((m) => m !== "unknown") as Exclude<Maintenance, "unknown">[];
-export const SCENARIOS = scenarios(surfaceSnapshot);
 
 export function jurisdictionOf(responsibility: string | null | undefined): Jurisdiction {
   return responsibility === "state" || responsibility === "municipal" || responsibility === "private" ? responsibility : "unknown";

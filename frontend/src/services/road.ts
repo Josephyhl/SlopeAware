@@ -1,4 +1,3 @@
-import data from "../data/stowe_road.json";
 import type { Route } from "../types";
 import type { RoadAttributes, RoadControl, RoadData, RoadFixture } from "./types";
 
@@ -6,7 +5,6 @@ import type { RoadAttributes, RoadControl, RoadData, RoadFixture } from "./types
 // scripts/routes/real_road_attributes.py or the backend. Null means the source had no value.
 
 type Raw = RoadFixture["intervals"][number];
-export const stoweRoadFixture = data as unknown as RoadFixture;
 
 const interval = (r: Raw): RoadAttributes => ({
   startM: r.start_m as number,
