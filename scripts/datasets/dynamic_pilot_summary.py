@@ -16,7 +16,9 @@ import pandas as pd
 
 from slopeaware.dataset.generation import worker
 from slopeaware.dataset.kinematics import GEOMETRY, KINEMATIC
-from slopeaware.dataset.v2 import load_real, make_plan_v2, screen
+from slopeaware.dataset.v2_plan import make_plan_v2
+from slopeaware.dataset.v2_screening import screen
+from slopeaware.dataset.v2_windows import load_real
 from slopeaware.vehicle.speed_profile import DRIVERS
 
 ROOT = Path(__file__).resolve().parents[2]

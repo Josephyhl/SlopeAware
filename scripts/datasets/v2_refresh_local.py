@@ -16,7 +16,8 @@ from slopeaware.dataset.configuration import digest
 from slopeaware.dataset.features import SCHEMA
 from slopeaware.dataset.pipeline import pool
 from slopeaware.dataset.reconstruction import compare
-from slopeaware.dataset.v2 import load_real, make_plan_v2
+from slopeaware.dataset.v2_plan import make_plan_v2
+from slopeaware.dataset.v2_windows import load_real
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data/experiments/v2_refined"

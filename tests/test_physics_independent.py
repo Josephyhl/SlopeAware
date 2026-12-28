@@ -232,7 +232,7 @@ def test_surface_water_balance_and_leakage():
 def test_sectioned_slowed_share_is_distance_weighted(monkeypatch):
     """Regression: the share of slowed distance across sections was an unweighted mean of
     per-section shares over padded windows (0.50 here instead of 0.35)."""
-    from slopeaware.pipeline import model, segmented
+    from slopeaware.pipeline import model, section_estimates
 
     def stub(source, cruise_kmh, driver):
         d = np.linspace(0, source["length"], source["n"])
@@ -256,7 +256,7 @@ def test_sectioned_slowed_share_is_distance_weighted(monkeypatch):
             inputs=dict(source=dict(n=1001, length=10_000, share=0.8)),
         ),
     ]
-    out = segmented.speed(parts, 100, None, 40_000.0)
+    out = section_estimates.speed(parts, 100, None, 40_000.0)
     assert out["slowed_distance_ratio"] == pytest.approx(0.35, abs=1e-3)
 
 

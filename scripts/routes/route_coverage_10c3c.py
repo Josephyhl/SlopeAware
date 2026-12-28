@@ -54,7 +54,8 @@ def case(name, mode, last_km, departure):
     from slopeaware.api.app import make_client
     from slopeaware.api.config import Settings
     from slopeaware.pipeline import Context
-    from slopeaware.pipeline.segmented import analyze_route, estimate
+    from slopeaware.pipeline.section_estimates import estimate
+    from slopeaware.pipeline.segmented import analyze_route
 
     s = Settings()
     coords, _, duration = load(name)
@@ -118,7 +119,7 @@ def run(departure, names, repeat):
 
 
 def summary():
-    from slopeaware.pipeline.segmented import AT_KM
+    from slopeaware.pipeline.section_estimates import AT_KM
 
     rows = [json.loads(x) for x in (OUT / "coverage_runs.jsonl").read_text().splitlines()]
     df = pd.DataFrame(rows)

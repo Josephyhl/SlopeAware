@@ -30,7 +30,10 @@ from .configuration import digest
 from .generation import peak_mib
 from .pipeline import git, pool
 from .sampling import seed
-from .v2 import MemorySampler, _screen_rows, load_windows, make_plan_expandable, scan, write
+from .v2 import MemorySampler, scan, write
+from .v2_plan import make_plan_expandable
+from .v2_screening import screen_rows
+from .v2_windows import load_windows
 
 VERSION = "igen-1"
 KEYS = {
@@ -121,7 +124,7 @@ def build_plan(cfg, folder, workers):
         plan = picked
     if cfg.get("screening"):
         folder.mkdir(parents=True, exist_ok=True)
-        plan = _screen_rows(cfg | {"reuse": cfg["screening_cache"]}, plan, roads, folder, workers)
+        plan = screen_rows(cfg | {"reuse": cfg["screening_cache"]}, plan, roads, folder, workers)
     if cfg.get("subset"):
         plan = [r | dict(pilot_weight=weights[r["scenario_id"]]) for r in plan]
     plan = _signals(plan, cfg.get("signal_positions"))

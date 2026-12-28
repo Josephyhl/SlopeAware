@@ -11,7 +11,7 @@ import pytest
 from slopeaware.dataset.features import SPATIAL, extract, pilot_inputs
 from slopeaware.ml import frozen
 from slopeaware.ml.dataset import validate_inputs
-from slopeaware.ml.final import load_release
+from slopeaware.ml.inference import load_release
 from slopeaware.pipeline import Context, analyze
 from slopeaware.pipeline import model as mi
 from slopeaware.terrain.curvature import geometry_route_features, point_curvature

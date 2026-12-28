@@ -162,7 +162,7 @@ def signals(_):
     """Signal positions of real windows with signals, recovered from the OSM extracts."""
     from scipy.spatial import cKDTree
 
-    from slopeaware.dataset.v2 import load_windows, real_road
+    from slopeaware.dataset.v2_windows import load_windows, real_road
 
     OUT.mkdir(parents=True, exist_ok=True)
     pts = _signal_points()

@@ -20,7 +20,7 @@ from starlette.exceptions import HTTPException
 from ..maps.client import GeoClient, GeoServiceError, LatLon, RouteNotFoundError
 from ..maps.route import Route
 from ..ml import frozen
-from ..pipeline import segmented
+from ..pipeline import section_estimates, segmented
 from ..vehicle.speed_profile import DRIVERS
 from . import geocode
 from .config import Settings
@@ -352,7 +352,7 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
         parts = job.model_inputs
         sections = found["result"]["sections"]
         try:
-            out = segmented.estimate(
+            out = section_estimates.estimate(
                 parts, vehicles, body.provider, sections["distance_m"], sections["basic"]
             )
         except ValueError as e:
@@ -371,7 +371,7 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
         if job is None or not job.model_inputs:
             raise ApiError(422, "model_inputs_unavailable", "Run the analysis again")
         total = job.result["sections"]["distance_m"]
-        out = segmented.speed(job.model_inputs, cruise_kmh, DRIVERS[driver], total)
+        out = section_estimates.speed(job.model_inputs, cruise_kmh, DRIVERS[driver], total)
         return {
             "cruise_kmh": cruise_kmh,
             "distance_m": [round(float(x), 1) for x in out.pop("distance_m")],

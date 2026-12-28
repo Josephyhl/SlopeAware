@@ -110,14 +110,15 @@ def tasks(parts, total, request):
     A payload of None marks a window that cannot run, with its reason in `where`.
     """
     from slopeaware.pipeline import model as mi
-    from slopeaware.pipeline.segmented import _section_windows, at
+    from slopeaware.pipeline.section_estimates import section_windows
+    from slopeaware.pipeline.sections import at
 
     surface, trials = request["surface"], request["trials"]
     cfg = config(trials)
     density = density_of(surface)
     out = []
     for pi, p in enumerate(parts):
-        shown = {w.index: w for w in _section_windows(p, total)}
+        shown = {w.index: w for w in section_windows(p, total)}
         if not shown:
             continue
         src = p["inputs"]["source"]

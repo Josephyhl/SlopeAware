@@ -49,7 +49,7 @@ def load(split):
 
 
 def speed_class(r):
-    from slopeaware.dataset.v2 import CLASS_GROUPS
+    from slopeaware.dataset.v2_plan import CLASS_GROUPS
 
     if r.source == "synthetic":
         cfg = json.loads((ROOT / "configs/dataset_v2_dynamic_50k.json").read_text())

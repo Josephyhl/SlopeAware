@@ -94,7 +94,7 @@ DEFINITIONS = {
 
 
 def _windows(folders):
-    from slopeaware.dataset.v2 import load_windows
+    from slopeaware.dataset.v2_windows import load_windows
 
     rows = []
     for f in folders:

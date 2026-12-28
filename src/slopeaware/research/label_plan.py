@@ -74,7 +74,7 @@ def plan_rows(cache=None):
             for t in cfg.get("tiers", ())
         ]
         plan, roads = v2.make_plan_expandable(cfg, windows, tiers)
-        plan = v2._screen_rows(cfg, plan, roads, tmp / "base", 1)
+        plan = v2.screen_rows(cfg, plan, roads, tmp / "base", 1)
     out = ({r["scenario_id"]: r for r in plan}, roads)
     if cache:
         Path(cache).write_bytes(pickle.dumps(out))

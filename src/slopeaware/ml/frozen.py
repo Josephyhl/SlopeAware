@@ -16,7 +16,7 @@ import pandas as pd
 from ..dataset.features import SPATIAL, pilot_inputs
 from ..dataset.schema import CATEGORIES
 from .dataset import COLUMNS
-from .final import load_release
+from .inference import load_release
 
 ROOT = Path(__file__).resolve().parents[3]
 RELEASE = ROOT / "artifacts/releases/v1.0"

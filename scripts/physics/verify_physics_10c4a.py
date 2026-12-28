@@ -1060,7 +1060,7 @@ def segments():
 
 def coverage_arithmetic():
     """Distance sums of the 10C.3C long-route runs and the pipeline's weighting helpers."""
-    from slopeaware.pipeline import segmented
+    from slopeaware.pipeline import merging, section_estimates
 
     rows = []
     for line in (ROOT / "data/experiments/feature_selection/coverage_runs.jsonl").open():
@@ -1077,7 +1077,7 @@ def coverage_arithmetic():
     runs = pd.DataFrame(rows)
     runs.to_csv(OUT / "segmentation_coverage_runs.csv", index=False)
     # Shares weighted by section length: 30 km at 10 % ice and 10 km at 50 % ice is 20 %.
-    shares = segmented._weighted([{"c": {"ice": 0.1}}, {"c": {"ice": 0.5}}], [30_000, 10_000])
+    shares = merging._weighted([{"c": {"ice": 0.1}}, {"c": {"ice": 0.5}}], [30_000, 10_000])
     checks = [dict(check="distance-weighted shares", expected=0.2, actual=shares["c"]["ice"])]
     # Route speed summary across sections, with a stub for the per-section speed model.
     from slopeaware.pipeline import model
@@ -1114,7 +1114,7 @@ def coverage_arithmetic():
     original = model.route_speed
     model.route_speed = stub
     try:
-        out = segmented.speed(parts, 100, None, 40_000.0)
+        out = section_estimates.speed(parts, 100, None, 40_000.0)
     finally:
         model.route_speed = original
     d, v = out["distance_m"], out["local_kmh"]

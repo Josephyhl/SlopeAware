@@ -55,7 +55,7 @@ pipeline in `model.joblib` includes its own preprocessing (also saved as
 `preprocessing.joblib`). Inputs pass through `validate_inputs`, and missing
 optional values are allowed and reported.
 
-Load the release with `slopeaware.ml.final.load_release`. It refuses to load if
+Load the release with `slopeaware.ml.inference.load_release`. It refuses to load if
 any file differs from `checksums.sha256`.
 
 ## Target

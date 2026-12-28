@@ -23,7 +23,7 @@ import pandas as pd
 import pytest
 
 from slopeaware.dataset import generation
-from slopeaware.dataset.v2 import make_plan_expandable
+from slopeaware.dataset.v2_plan import make_plan_expandable
 from slopeaware.experimental import (
     ice_friction,
     integrated,

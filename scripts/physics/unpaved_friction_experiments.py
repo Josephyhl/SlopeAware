@@ -18,7 +18,9 @@ import numpy as np
 import pandas as pd
 
 from slopeaware.dataset.pipeline import execute, pool
-from slopeaware.dataset.v2 import load_real, make_plan_v2, screen
+from slopeaware.dataset.v2_plan import make_plan_v2
+from slopeaware.dataset.v2_screening import screen
+from slopeaware.dataset.v2_windows import load_real
 from slopeaware.friction.evidence import COVER, DRY, SOURCES, registry, unpaved_rows
 
 ROOT = Path(__file__).resolve().parents[2]
