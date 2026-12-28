@@ -37,7 +37,7 @@ from .schemas import (
     SimulationRequest,
     SimulationStatus,
 )
-from .simulation import SimulationStore
+from .simulation import Busy, SimulationStore
 
 LIMITS = {
     "geocode": (20, 60),
@@ -328,7 +328,7 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
         if found["status"] not in ("completed", "partial"):
             raise ApiError(409, "not_finished", f"Analysis {id} is {found['status']}")
         job = state["jobs"].jobs.get(id)
-        if job is None or job.model_inputs is None:
+        if job is None or not job.model_inputs:
             reason = ((found.get("result") or {}).get("errors") or {}).get("model")
             raise ApiError(
                 422,
@@ -413,9 +413,12 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
         elif body.surface.condition != "fresh_snow":
             req["surface"] = {"mode": "manual", "condition": body.surface.condition}
         sections = found["result"]["sections"]
-        sim = state["sims"].submit(
-            id, job.model_inputs, sections["distance_m"], sections["basic"], req
-        )
+        try:
+            sim = state["sims"].submit(
+                id, job.model_inputs, sections["distance_m"], sections["basic"], req
+            )
+        except Busy as e:
+            raise ApiError(503, "simulator_busy", str(e)) from e
         return sim.as_dict() | {"result": None}
 
     def find_sim(sid):

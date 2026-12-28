@@ -90,7 +90,13 @@ def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
 
     got = _stage(ctx, "terrain", errors, terrain, ctx, points, frame, osm_body)
     if got is None:
-        return {"errors": errors, "timings": ctx.timings, "terrain": None, "availability": {}}
+        return {
+            "errors": errors,
+            "timings": ctx.timings,
+            "terrain": None,
+            "availability": {},
+            "model_inputs": None,
+        }
     arrays, terrain_fixture, availability["terrain"] = got
 
     got = _stage(ctx, "roads", errors, roads, ctx, points, osm_body, osm_time)

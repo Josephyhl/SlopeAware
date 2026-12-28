@@ -214,7 +214,14 @@ def test_7d_features_are_available_from_live_windows(straight):  # noqa: F811
 
 
 def test_generator_config_and_fingerprint(tmp_path):
-    cfg = ig.load(ROOT / "configs/experimental/dataset_phys_exp2_pilot.json")
+    # The committed pilot spec, with its generated signal sidecar replaced by a small one.
+    spec = json.loads((ROOT / "configs/experimental/dataset_phys_exp2_pilot.json").read_text())
+    sidecar = tmp_path / "signal_positions.json"
+    sidecar.write_text(json.dumps({"g1": [40.0, 300.0]}))
+    path = tmp_path / "pilot.json"
+    path.write_text(json.dumps(spec | {"signal_positions": str(sidecar)}))
+    cfg = ig.load(path, ROOT)
+    assert cfg["signal_positions"] == str(sidecar)
     for k, v in it.PHYSICS["phys-exp2"].items():
         assert cfg[k] == v
     assert cfg["feature_version"] == "7D" and cfg["reuse"] == []
@@ -222,6 +229,8 @@ def test_generator_config_and_fingerprint(tmp_path):
     moved = cfg | dict(output_dir=str(tmp_path), batch_size=7)
     assert ig.key(moved) == ig.key(cfg)
     assert ig.key(cfg | {"material_map": "v2"}) != ig.key(cfg)
+    sidecar.write_text(json.dumps({"g1": [40.0]}))
+    assert ig.key(ig.load(path, ROOT)) != ig.key(cfg)  # the sidecar's content is fingerprinted
     bad = json.loads((ROOT / "configs/experimental/dataset_phys_exp2_pilot.json").read_text())
     (tmp_path / "x.json").write_text(json.dumps(bad | {"pavement": "v2"}))
     with pytest.raises(ValueError):

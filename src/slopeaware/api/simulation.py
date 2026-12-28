@@ -6,6 +6,7 @@ import time
 import uuid
 from collections import OrderedDict
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
+from concurrent.futures.process import BrokenProcessPool
 from multiprocessing import get_context
 
 from ..experimental import route_simulation as rs
@@ -13,6 +14,16 @@ from .jobs import now_iso
 
 KEEP_JOBS = 64
 KEEP_WINDOWS = 20000
+MAX_ACTIVE = 8  # queued or running jobs; more are refused until some finish
+FINISHED = ("completed", "failed", "cancelled", "timeout")
+
+
+class Busy(RuntimeError):
+    """Too many simulations are queued."""
+
+
+class WorkerCrashed(RuntimeError):
+    """A simulation worker process stopped unexpectedly."""
 
 
 class SimJob:
@@ -65,12 +76,21 @@ class SimulationStore:
             old = self.jobs.get(self.by_key.get(key))
             if old and old.status in ("queued", "running", "completed"):
                 return old
+            if sum(j.status not in FINISHED for j in self.jobs.values()) >= MAX_ACTIVE:
+                raise Busy("Too many simulations are waiting; try again shortly")
             job = SimJob(uuid.uuid4().hex[:16], analysis_id, request, key)
             self.jobs[job.id], self.by_key[key] = job, job.id
-            while len(self.jobs) > KEEP_JOBS:
-                self.by_key.pop(self.jobs.popitem(last=False)[1].key, None)
+            self._evict()
         self.runner.submit(self._run, job, parts, total, basic)
         return job
+
+    def _evict(self):
+        """Drop the oldest finished jobs beyond KEEP_JOBS (lock held); unfinished jobs stay."""
+        done = [j for j in self.jobs.values() if j.status in FINISHED]
+        for job in done[: max(0, len(self.jobs) - KEEP_JOBS)]:
+            del self.jobs[job.id]
+            if self.by_key.get(job.key) == job.id:  # a newer job may own the key
+                del self.by_key[job.key]
 
     def get(self, id):
         return self.jobs.get(id)
@@ -89,13 +109,26 @@ class SimulationStore:
             job.cancel.set()
         # in-process runs patch module state while a window runs: let the current one finish
         self.runner.shutdown(wait=self.workers <= 1, cancel_futures=True)
-        if self.pool:
-            self.pool.shutdown(wait=False, cancel_futures=True)
+        self._discard_pool(kill=True)
+
+    def _new_pool(self):
+        return ProcessPoolExecutor(self.workers, mp_context=get_context("spawn"))
 
     def _executor(self):
         if self.workers > 1 and self.pool is None:
-            self.pool = ProcessPoolExecutor(self.workers, mp_context=get_context("spawn"))
+            self.pool = self._new_pool()
         return self.pool
+
+    def _discard_pool(self, kill=False):
+        """Forget the pool so the next job starts a fresh one; `kill` stops running windows,
+        which `Future.cancel` cannot."""
+        pool, self.pool = self.pool, None
+        if pool is None:
+            return
+        processes = list((getattr(pool, "_processes", None) or {}).values()) if kill else []
+        pool.shutdown(wait=False, cancel_futures=True)
+        for process in processes:
+            process.terminate()
 
     def _run(self, job, parts, total, basic):
         if job.cancel.is_set():
@@ -127,6 +160,8 @@ class SimulationStore:
             )  # fmt: skip
         except TimeoutError:
             job.touch(status="timeout", stage="timeout", message="Simulation took too long")
+        except WorkerCrashed as e:
+            job.touch(status="failed", stage="failed", message=str(e))
         except Exception as e:  # reported on the job, never as substitute values
             job.touch(status="failed", stage="failed", message=f"{type(e).__name__}: {e}")
 
@@ -141,23 +176,31 @@ class SimulationStore:
 
         pool = self._executor()
         if pool is None:
+            # In-process: checked between windows; a window that is running is not interrupted.
             for where, payload, key in todo:
                 if job.cancel.is_set():
                     return
+                if time.perf_counter() - start > self.timeout_s:
+                    raise TimeoutError
                 record(where, key, rs.run_safe(payload))
             return
-        pending = {pool.submit(rs.run_safe, p): (w, k) for w, p, k in todo}
-        while pending:
-            if job.cancel.is_set() or time.perf_counter() - start > self.timeout_s:
-                for f in pending:
-                    f.cancel()
-                if not job.cancel.is_set():
+        try:
+            pending = {pool.submit(rs.run_safe, p): (w, k) for w, p, k in todo}
+            while pending:
+                if job.cancel.is_set():
+                    for f in pending:
+                        f.cancel()
+                    return
+                if time.perf_counter() - start > self.timeout_s:
+                    self._discard_pool(kill=True)  # stuck windows would block later jobs
                     raise TimeoutError
-                return
-            finished, _ = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
-            for f in finished:
-                where, key = pending.pop(f)
-                record(where, key, f.result())
+                finished, _ = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
+                for f in finished:
+                    where, key = pending.pop(f)
+                    record(where, key, f.result())
+        except BrokenProcessPool as e:
+            self._discard_pool(kill=True)
+            raise WorkerCrashed("A simulation worker stopped unexpectedly; try again") from e
 
 
 def _cache_spec(request, where):

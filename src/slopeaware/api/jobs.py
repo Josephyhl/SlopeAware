@@ -15,6 +15,7 @@ from ..pipeline import Cancelled, Context
 from ..pipeline.segmented import analyze_route
 
 REUSE_S = 3600
+FINISHED = ("completed", "partial", "failed", "cancelled", "timeout")
 
 
 def now_iso():
@@ -60,6 +61,7 @@ class JobStore:
         self.jobs, self.by_key = {}, {}
         self.lock = threading.Lock()
         self.executor = ThreadPoolExecutor(settings.max_jobs, thread_name_prefix="analysis")
+        self._prune_files()
 
     @staticmethod
     def key(request):
@@ -85,6 +87,7 @@ class JobStore:
             job.started_at = time.time()
             self.jobs[job.id] = job
             self.by_key[key] = job.id
+            self._prune()
         self.executor.submit(self._run, job)
         return job, False
 
@@ -174,3 +177,33 @@ class JobStore:
     def _save(self, job):
         path = self.dir / f"{job.id}.json"
         path.write_text(json.dumps(job.full(), default=str, separators=(",", ":")))
+        with self.lock:
+            self._prune()
+        self._prune_files()
+
+    def _prune(self):
+        """Bound memory (lock held): old finished jobs leave memory but stay readable on disk,
+        and only the newest finished analyses keep their model inputs."""
+        s = self.settings
+        done = [j for j in self.jobs.values() if j.status in FINISHED]  # oldest first
+        for job in done[: max(0, len(self.jobs) - s.keep_jobs)]:
+            del self.jobs[job.id]
+            if self.by_key.get(job.key) == job.id:
+                del self.by_key[job.key]
+        held = [j for j in self.jobs.values() if j.status in FINISHED and j.model_inputs]
+        for job in held[: max(0, len(held) - s.keep_inputs)]:
+            job.model_inputs = None
+
+    def _prune_files(self):
+        """Delete stored results beyond the newest `keep_results` or older than the age limit."""
+        cutoff = time.time() - self.settings.keep_results_days * 86400
+        files = []
+        for path in self.dir.glob("*.json"):
+            try:
+                files.append((path.stat().st_mtime, path))
+            except FileNotFoundError:
+                continue
+        files.sort(reverse=True)
+        for i, (mtime, path) in enumerate(files):
+            if i >= self.settings.keep_results or mtime < cutoff:
+                path.unlink(missing_ok=True)

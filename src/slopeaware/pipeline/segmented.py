@@ -411,8 +411,10 @@ def analyze_route(ctx: Context, lat, lon, departure, duration_s, events=None, no
             "analysed": [{"start_m": 0.0, "end_m": total, "eta_utc": str(departure),
                           "ok": res["terrain"] is not None, "seconds": None}],
         }  # fmt: skip
-        inputs = res.pop("model_inputs")
-        res["model_inputs"] = [dict(lo=0.0, k=1.0, core=(0.0, total), eta=departure, inputs=inputs)]
+        inputs = res.pop("model_inputs", None)  # None when terrain failed
+        res["model_inputs"] = (
+            [dict(lo=0.0, k=1.0, core=(0.0, total), eta=departure, inputs=inputs)] if inputs else []
+        )
         return res
 
     s = None
