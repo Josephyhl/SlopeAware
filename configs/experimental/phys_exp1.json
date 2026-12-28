@@ -1,0 +1,7 @@
+{
+  "base": "configs/dataset_v2_dynamic_50k.json",
+  "physics": "phys-exp1",
+  "snow_traction": "v2",
+  "status": "experimental, Phase 10C.6C; candidate physics for the next dataset; not used by production, the app or any existing dataset",
+  "description": "Integrated label physics: v3-exp1 surface label rules, dyn-exp1 drivetrain and hill-start dynamics, ice-exp1 ice friction and snow-exp1 snow resistance and clearance handling. Original snow traction coefficients. Pavement reconstruction is not included."
+}

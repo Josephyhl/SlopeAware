@@ -640,6 +640,50 @@ The report is [docs/snow_traction_10c6b4.md](docs/snow_traction_10c6b4.md). Sour
 - **Correction to 10C.6B.3.** Its "traction is the main error" claim is revised. The remaining deep-snow error is resistance near the clearance and multiplier thresholds, together with density.
 - **Not done.** No coefficient change, no dataset regeneration, no retraining; production and frozen artifacts are unchanged.
 
+### Integrated vehicle physics validation (Phase 10C.6C)
+
+The report is [docs/integrated_physics_10c6c.md](docs/integrated_physics_10c6c.md). Experimental; production, frozen artifacts and datasets are unchanged.
+
+- **Configuration.** `phys-exp1` (`configs/experimental/phys_exp1.json`, `src/slopeaware/experimental/integrated.py`) combines:
+  - `v3-exp1` label rules;
+  - `dyn-exp1` drivetrain and hill-start physics;
+  - `ice-exp1` ice friction;
+  - `snow-exp1` snow resistance and clearance.
+
+  It keeps the v2 snow traction coefficients; `trac-sens-*` are sensitivity runs only. Pavement reconstruction stays separate (the loader rejects it).
+- **Integration checks.**
+  - Fixed module order; every patch is restored on exit; labels are deterministic.
+  - No double counting: driven-axle share replaces η; snow drag is drawn once and reused at the start; wet ice is one ice contact.
+  - Clearance stays outside the route rate.
+- **Controlled grid.** 67,200 labels: 8 vehicle/drivetrain pairs × 7 tyres × 15 surfaces × 10 geometry cases × 8 variants.
+  - Snow density now matters: at 30 cm, 100 kg/m³ gives 0.28 and 250 kg/m³ gives 0.44 (v2: 0.40 for both).
+  - Hill starts on packed snow at 15 % order AWD/4WD 0 < FWD 0.40–0.50 < RWD pickup 0.83 (v2: 0.12 for all two-wheel drives).
+  - Wet ice equals ice at 0 °C.
+  - Modules are near-additive: mean |interaction| 0.027.
+- **Published measurements.** 10 of 15 vehicle go/no-go outcomes for both v2 and phys; Brier score 0.21 → 0.15. Only 3 outcomes (Richmond 1993) are independent; JAF, MSP and CRREL rows are reused calibration evidence.
+- **Paired pilot.** 4,358 stratified 50k routes (priority on mountain, driveway, private, unpaved and uphill-stop strata), identical seeds.
+  - v2 equals production and the stored labels; features are identical in every run.
+  - Weighted route exceedance: +0.062 (95 % CI 0.051–0.072). By module: rules +0.042, ice +0.021, dyn −0.005, snow −0.006, interaction +0.008.
+  - Severity changes for 23 % of routes; eligibility rises from 74 % to 77 %.
+  - Traction sensitivity: +0.12 / −0.01 on snow routes.
+- **Unknowns.**
+  - Reported rates always lie within the unknown bounds.
+  - Eligible routes allow at most 10 % unknown trials; only 1 of 605 pilot decreases depends on unknowns.
+  - The known-exceedance rule can only raise a rate.
+- **Non-monotonic results.**
+  - Downhill restarts in deep dense snow and drag before downhill bends are physical.
+  - **All-weather tyres now beat studless winter tyres on ice**: ice-exp1 left the all-weather row at v2. Fix this before a new dataset.
+- **Schema and live inputs.**
+  - Snow density, clearance, wheel radius and axle geometry are label inputs. Clearance and geometry are already implied by the vehicle class; density is not observable live.
+  - Fresh/packed depth is available live but not exported.
+  - Train/serve mismatches matter more for priority strata: driveways and private roads are classified differently live, and traffic signals are not stops.
+- **100k readiness.** Ready after three decisions:
+  1. the all-weather ice row;
+  2. unsupported unpaved materials: compacted, ground, fine gravel and sand are always unresolved, leaving 43–75 % of driveway, private and unpaved routes ineligible;
+  3. whether snow density varies.
+
+  Runtime: 0.22 s per configuration, about 65–80 min for 100k on 7 workers (1.5–2.5 h with last-mile oversampling).
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.
