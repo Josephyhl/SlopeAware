@@ -7,14 +7,12 @@ matrix    every predictive input and hard rule against real road data: training 
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 OUT = ROOT / "data/experiments/v2_dynamic_50k"
 G, RHO = 9.81, 1.2
 # Assumed drag areas (Cd x frontal area) and masses; typical published magnitudes, not measured.

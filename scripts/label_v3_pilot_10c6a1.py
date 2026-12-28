@@ -11,24 +11,21 @@ synthetic constraint-exceedance rates, not accident probabilities.
 
 import argparse
 import json
-import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from slopeaware.dataset.generation import RATES, TARGETS, run_one
+from slopeaware.experimental import label_rules
+from slopeaware.research import figures, label_plan
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import label_sensitivity_10c6a as ls  # noqa: E402
-
-from slopeaware.dataset.generation import RATES, TARGETS, run_one  # noqa: E402
-from slopeaware.experimental import label_rules  # noqa: E402
 
 CONFIG = ROOT / "configs/experimental/label_v3_exp1.json"
 OUT = ROOT / "data/experiments/label_v3_10c6a1"
@@ -37,24 +34,17 @@ SAMPLE = {"wet_ice": 120, "slush": 60, "snow": 60, "other": 60}
 SEED = 20361
 PRIMARY = "route_exceedance_rate"
 _STATE = {}
+TAGS = ("label_rules",)
 
 
 def _load():
     import pickle
 
-    _STATE["plan"] = pickle.loads(ls.PLAN.read_bytes())
-    base = json.loads(ls.CONFIG.read_text())
+    _STATE["plan"] = pickle.loads(label_plan.PLAN.read_bytes())
+    base = json.loads(label_plan.CONFIG.read_text())
     _STATE["cfg"] = dict(
         production=base, v2=base | {"label_rules": "v2"}, v3=label_rules.load_config(CONFIG)
     )
-
-
-def canonical(out):
-    """Exact, NaN-safe serialisation of one run, without the rules tag and the wall-clock
-    runtime (the only field that differs between two identical runs)."""
-    meta = {k: v for k, v in out["metadata"].items() if k != "label_rules"}
-    diag = {k: v for k, v in out["diagnostics"].items() if k != "runtime_s"}
-    return json.dumps(out | {"metadata": meta, "diagnostics": diag}, sort_keys=True, default=repr)
 
 
 def _task(ids):
@@ -68,7 +58,8 @@ def _task(ids):
         v3 = label_rules.run_one(cfgs["v3"], row, road)
         rec = dict(
             scenario_id=i,
-            v2_identical_to_production=canonical(prod) == canonical(v2),
+            v2_identical_to_production=label_plan.canonical(prod, TAGS)
+            == label_plan.canonical(v2, TAGS),
             v3_features_identical=json.dumps(prod["features"], sort_keys=True, default=repr)
             == json.dumps(v3["features"], sort_keys=True, default=repr),
             v3_conditions_identical=prod["metadata"]["surface_condition"]
@@ -85,10 +76,10 @@ def _task(ids):
 
 def run(args):
     OUT.mkdir(parents=True, exist_ok=True)
-    if not ls.PLAN.exists():
+    if not label_plan.PLAN.exists():
         raise SystemExit("Run label_sensitivity_10c6a.py sample first (builds the plan cache).")
-    m = ls.strata()
-    used = set(pd.read_csv(ls.OUT / "sample.csv", index_col=0).index)
+    m = label_plan.strata()
+    used = set(pd.read_csv(label_plan.PLAN.parent / "sample.csv", index_col=0).index)
     rng = np.random.default_rng(SEED)
     picked = []
     for name, n in SAMPLE.items():
@@ -115,7 +106,8 @@ def report(_):
     s = pd.read_csv(OUT / "sample.csv", index_col=0)
     r = pd.read_csv(OUT / "runs.csv", index_col=0).join(s[["stratum", "tire_type", "weight"]])
     stored = pd.concat(
-        pd.read_csv(ls.DATA / f"labels_{k}.csv", index_col=0) for k in ("train", "validation")
+        pd.read_csv(label_plan.DATA / f"labels_{k}.csv", index_col=0)
+        for k in ("train", "validation")
     ).loc[r.index]
     diffs = {}
     for k in TARGETS:
@@ -125,7 +117,7 @@ def report(_):
         diffs[k] = diffs[k] if not (np.isnan(a) ^ np.isnan(b)).any() else float("inf")
     e = r[(r.v2_quality == "eligible") & (r.v3_quality == "eligible")]
     d = e[f"v3_{PRIMARY}"] - e[f"v2_{PRIMARY}"]
-    cat2, cat3 = ls.category(e[f"v2_{PRIMARY}"]), ls.category(e[f"v3_{PRIMARY}"])
+    cat2, cat3 = label_plan.category(e[f"v2_{PRIMARY}"]), label_plan.category(e[f"v3_{PRIMARY}"])
     by = (
         e.assign(delta=d, changed=d.abs() > 1e-12, into_high=(cat3 == "high") & (cat2 != "high"))
         .groupby("stratum")
@@ -171,18 +163,18 @@ def report(_):
             s=12,
             alpha=0.6,
             lw=0,
-            color=ls.SLOTS[k],
+            color=figures.SLOTS[k],
             label=f"{label} ({len(g)})",
         )
-    ax.plot([0, 1], [0, 1], color=ls.INK, lw=0.8)
-    for b in ls.BANDS:
-        ax.axvline(b, color=ls.GRID, lw=0.8)
-        ax.axhline(b, color=ls.GRID, lw=0.8)
+    ax.plot([0, 1], [0, 1], color=figures.INK, lw=0.8)
+    for b in label_plan.BANDS:
+        ax.axvline(b, color=figures.GRID, lw=0.8)
+        ax.axhline(b, color=figures.GRID, lw=0.8)
     ax.set_xlabel("v2 route rate (frozen)", fontsize=8)
     ax.set_ylabel("v3-exp1 route rate", fontsize=8)
-    ax.set_title("Pilot, same scenarios and seeds", fontsize=9, color=ls.INK)
+    ax.set_title("Pilot, same scenarios and seeds", fontsize=9, color=figures.INK)
     ax.legend(frameon=False, fontsize=7, loc="lower right")
-    ls._style(ax, "both")
+    figures.style(ax, "both")
     fig.tight_layout()
     fig.savefig(FIG / "pilot_v2_v3.png", dpi=160)
     plt.close(fig)

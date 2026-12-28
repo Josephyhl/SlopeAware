@@ -1,6 +1,5 @@
 """Phase 10C.6B.3 experimental deep-snow resistance: analytic and regression checks."""
 
-import importlib.util
 import json
 from pathlib import Path
 
@@ -9,6 +8,7 @@ import pandas as pd
 import pytest
 
 from slopeaware.experimental import snow_resistance as sr
+from slopeaware.research import vehicle_scenarios as vs
 from slopeaware.risk import monte_carlo
 from slopeaware.risk.constraints import CATEGORIES, State
 from slopeaware.risk.monte_carlo import Physics, current
@@ -19,15 +19,6 @@ from slopeaware.vehicle.sensitivity import parameter_draws
 ROOT = Path(__file__).resolve().parents[1]
 EXP = sr.model("snow-exp1")
 SEDAN = (140.0, sr.RADIUS_M["sedan"])
-
-
-def _script():
-    spec = importlib.util.spec_from_file_location(
-        "vv", ROOT / "scripts/vehicle_validation_10c6b.py"
-    )
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def test_models_and_identity():
@@ -163,20 +154,19 @@ def test_known_exceedance_rule():
 
 
 def test_label_path_deep_snow():
-    vv = _script()
-    v = vv.vehicle("sedan", "fwd", "all_season")
-    deep = vv.state("fresh_snow", 45)
-    v2 = vv.label(v, deep, 10, samples=40, uncertainty="none")
+    v = vs.vehicle("sedan", "fwd", "all_season")
+    deep = vs.state("fresh_snow", 45)
+    v2 = vs.label(v, deep, 10, samples=40, uncertainty="none")
     assert np.isnan(v2["route_exceedance_rate"]) and v2["route_coverage_ratio"] == 0
     with sr.applied("snow-exp1", v):
-        new = vv.label(v, deep, 10, samples=40, uncertainty="none")
-        flat = vv.label(v, deep, 0, samples=40, uncertainty="none")
+        new = vs.label(v, deep, 10, samples=40, uncertainty="none")
+        flat = vs.label(v, deep, 0, samples=40, uncertainty="none")
     assert current().targets.__module__ == "slopeaware.risk.targets"
     assert new["route_exceedance_rate"] == 1.0 and new["route_coverage_ratio"] == 1.0
     assert np.isnan(flat["route_exceedance_rate"]) and flat["route_coverage_ratio"] == 0
-    shallow = vv.state("fresh_snow", 10)
+    shallow = vs.state("fresh_snow", 10)
     with sr.applied("snow-exp1-drag", v):
-        r = vv.label(v, shallow, 0, samples=40, uncertainty="none")
+        r = vs.label(v, shallow, 0, samples=40, uncertainty="none")
     assert r["route_coverage_ratio"] == 1.0
 
 

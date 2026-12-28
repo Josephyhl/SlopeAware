@@ -11,7 +11,6 @@ validation split, the Phase 10A development windows, the controlled grid and rou
 """
 
 import json
-import sys
 import time
 from pathlib import Path
 
@@ -20,19 +19,17 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import model_diagnostics as md
 import numpy as np
 import pandas as pd
 
+from slopeaware.ml import frozen
+from slopeaware.ml import v2 as ex
+from slopeaware.pipeline import model as mi
+from slopeaware.research import live_routes
+from slopeaware.surface.local import LOCAL, SCALES_M, local_features
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import model_diagnostics as md  # noqa: E402
-import model_validation as mv  # noqa: E402
-
-from slopeaware.ml import frozen  # noqa: E402
-from slopeaware.ml import v2 as ex  # noqa: E402
-from slopeaware.pipeline import model as mi  # noqa: E402
-from slopeaware.surface.local import LOCAL, SCALES_M, local_features  # noqa: E402
 
 V2 = ROOT / "data/datasets/v2_pilot"
 EXP = ROOT / "data/experiments/v2_pilot"
@@ -145,8 +142,8 @@ def evaluate(models, sets):
 def window_inputs(m):
     """Inputs (V1 + local) for every Phase 10A window and scenario at the default smoothing."""
     frames = []
-    for name in mv.ROUTES:
-        _, phs = md.physicals(m[name])
+    for name in live_routes.ROUTES:
+        _, phs = live_routes.physicals(m[name])
         items = list(phs.items())
         x = mi.inputs(items, m[name]["departure"])
         local = pd.DataFrame(
@@ -166,8 +163,8 @@ def development(models, m):
     win = val[val.level.eq("window") & val.sim_eligible.astype(bool)].copy()
     x = window_inputs(m).drop(columns="_unknown_state_share")
     rows = []
-    for c, cfg in enumerate(mv.CONFIGS):
-        xc = x.assign(**dict(zip(mv.KEYS, cfg))).reset_index()
+    for c, cfg in enumerate(live_routes.CONFIGS):
+        xc = x.assign(**dict(zip(live_routes.KEYS, cfg))).reset_index()
         xc = xc.join(ex.derived(xc))
         for k in models.names():
             xc[k] = models.predict(k, xc)
@@ -262,7 +259,7 @@ def controlled(models, m):
     for _, _, ph, cfg in points:
         x = mi.inputs([(0, ph)], ph.end).drop(columns="_unknown_state_share")
         x = x.join(pd.DataFrame([local_features(ph.surface, ph.profile, ph.geometry, ph.states)]))
-        xs.append(x.assign(**dict(zip(mv.KEYS, cfg))))
+        xs.append(x.assign(**dict(zip(live_routes.KEYS, cfg))))
     x = pd.concat(xs, ignore_index=True)
     x = x.join(ex.derived(x))
     out = grid[["factor", "level", "sim", "icy_share", "temp_icy"]].copy()
@@ -446,7 +443,7 @@ def main():
             OUT / f"predictions_{k.replace(', ', '_').replace(' ', '_')}.csv", index=False
         )
 
-    m = md.routes(None)
+    m = live_routes.routes(None)
     joined, xs = development(models, m)
     dev, order, dev_boot = development_tables(models, joined)
     save("development_metrics", dev)

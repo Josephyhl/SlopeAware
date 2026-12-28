@@ -12,62 +12,65 @@ The protocol (docs/pavement_calibration_protocol_10c5a.md) was frozen before `ca
 
 import argparse
 import json
-import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from scipy.optimize import minimize  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+
+from slopeaware.research import observations
+from slopeaware.research.figures import INK, MUTED, style
+from slopeaware.research.pavement_protocol import (
+    BAND,
+    CALIBRATION,
+    DAY_W_M2,
+    DEVELOPMENT,
+    FREE,
+    HISTORY_H,
+    RESERVED,
+    STATE,
+    STATIONS,
+    WINTER_START,
+    Boot,
+    blocks,
+    eligible,
+    events,
+    folds,
+    freezing,
+    from_unit,
+    to_unit,
+)
+from slopeaware.surface import pavement_v2 as pv
+from slopeaware.surface import reconstruction as rc
+from slopeaware.weather import sources as src
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import external_validation_10c4c as ev  # noqa: E402
-import observation_audit_10c4d as oa  # noqa: E402
-
-from slopeaware.surface import pavement_v2 as pv  # noqa: E402
-from slopeaware.surface import reconstruction as rc  # noqa: E402
-from slopeaware.weather import sources as src  # noqa: E402
 
 RAW = ROOT / "data/raw/pavement_10c5a"
 OUT = ROOT / "data/experiments/pavement_10c5a"
 FIG = ROOT / "docs/figures/pavement_10c5a"
 
-# Frozen protocol (see the protocol document). Never add the reserved stations or winter.
-RESERVED = {"VT028", "VT035", "VT038", "VT033", "VT039"}
-STATIONS = ["VT022", "VT023", "VT014", "VT021", "VT018", "VT001"]
-STATIONS += ["NHFN1", "NHFNS", "NHLRV", "001NH", "005NH", "MA012", "MA014"]
-CALIBRATION = ["2019-20", "2021-22", "2022-23", "2023-24"]
-DEVELOPMENT = ["2024-25", "2025-26"]
-WINTER_START = {w: int(w[:4]) for w in CALIBRATION + DEVELOPMENT}
 MIN_COVERAGE = 0.5
-STATE = {s: s[:2] if s[:2] in ("VT", "MA") else "NH" for s in STATIONS}
-DAY_W_M2 = 10
-BAND = (-3, 3)
-BLOCK_MM = 0.25
-# Calibrated parameters: name -> (literature start, lower, upper).
-FREE = {"albedo_asphalt": (0.10, 0.05, 0.25), "h0": (5.8, 2.0, 15.0), "h_wind": (4.1, 0.5, 6.0)}
 LITERATURE = dict(albedo=True, longwave=True, column=True)
 LITERATURE |= {k: v[0] for k, v in FREE.items()}
-HISTORY_H = 72
 MEAN_WIND = 3.04  # m/s, ERA5 10 m, eligible calibration station-winters, Dec-Mar
-N_BOOT = 2000
 
 
 def fetch(_):
-    meta = ev.stations()
-    url, model, _ = ev.OM["era5"]
+    meta = observations.stations()
+    url, model, _ = observations.OM["era5"]
     RAW.mkdir(parents=True, exist_ok=True)
     for w, y in WINTER_START.items():
         for sid in STATIONS:
             assert sid not in RESERVED
             q = src.open_meteo_params([meta[sid]["lat"]], [meta[sid]["lon"]], models=model)
             q |= {"start_date": f"{y}-09-01", "end_date": f"{y + 1}-04-01"}
-            ev.get(url, q, RAW / f"om_era5_{sid}_{w}.json")
+            observations.get(url, q, RAW / f"om_era5_{sid}_{w}.json")
     print("cached in", RAW)
 
 
@@ -92,14 +95,14 @@ def era5(sid, w):
 def observed(sid, w):
     """Hourly RWIS air and pavement temperature (nearest report within 20 min), range-checked."""
     name = f"hist_{sid}_{w}" if w in CALIBRATION else f"rwis_{sid}_{w}"
-    text = (ev.RAW / f"{name}.csv").read_text()
+    text = (observations.RAW / f"{name}.csv").read_text()
     y = WINTER_START[w]
     hours = pd.DataFrame(
         {"t": pd.date_range(f"{y}-12-01", f"{y + 1}-04-01", freq="h", tz="UTC", inclusive="left")}
     )
     if text.startswith("Sorry"):
         return hours.set_index("t").assign(air_obs=np.nan, pave_obs=np.nan, state_text=None)
-    d = pd.read_csv(ev.RAW / f"{name}.csv", low_memory=False)
+    d = pd.read_csv(observations.RAW / f"{name}.csv", low_memory=False)
     d["t"] = pd.to_datetime(d.obtime).dt.tz_localize("UTC")
     out = hours.set_index("t")
     for col, var in (("air_obs", "tmpf"), ("pave_obs", "tfs0"), ("state_text", "tfs0_text")):
@@ -119,7 +122,7 @@ def observed(sid, w):
     run = out.pave_obs.ne(out.pave_obs.shift()).cumsum()
     out.loc[out.pave_obs.groupby(run).transform("size") >= 24, "pave_obs"] = np.nan
     # Surface state only where 10C.4D found the codes physically consistent (Vermont).
-    group = out.state_text.map(lambda c: oa.CODES.get(c, (None, None))[1])
+    group = out.state_text.map(lambda c: observations.CODES.get(c, (None, None))[1])
     out["obs_frozen"] = group.map({"frozen": True, "bare_dry": False, "bare_liquid": False})
     if not sid.startswith("VT"):
         out["obs_frozen"] = np.nan
@@ -214,31 +217,6 @@ def predict(forcing, pairs, cfg, obs_air=None):
             "snow_mm": o["snow_mm"][:, keep].ravel(),
         }
     )
-
-
-def eligible(cov, winters):
-    c = cov[cov.eligible & cov.winter.isin(winters)]
-    return [tuple(x) for x in c[["site", "winter"]].to_numpy()]
-
-
-def folds(pairs):
-    """Leave one winter and one state out: train on other winters at other states only."""
-    out = []
-    for w in CALIBRATION:
-        for st in sorted(set(STATE.values())):
-            test = [p for p in pairs if p[1] == w and STATE[p[0]] == st]
-            train = [p for p in pairs if p[1] != w and STATE[p[0]] != st]
-            if test:
-                out.append((f"{w}|{st}", train, test))
-    return out
-
-
-def to_unit(x, lo, hi):
-    return np.log((x - lo) / (hi - x))
-
-
-def from_unit(z, lo, hi):
-    return lo + (hi - lo) / (1 + np.exp(-z))
 
 
 def config(values):
@@ -352,22 +330,6 @@ def predict_spin(forcing, pairs, cfg, minutes):
     )
 
 
-def blocks(forcing, pairs):
-    """Regional storm blocks from ERA5: an episode with precipitation at any station plus the
-    dry spell after it; a block starts after at least 24 dry hours."""
-    out = []
-    for w in sorted({w for _, w in pairs}):
-        wet = pd.concat(
-            [forcing[p].snow_mm + forcing[p].rain_mm for p in pairs if p[1] == w], axis=1
-        )
-        wet = (wet.max(axis=1) >= BLOCK_MM).rename("wet").reset_index()
-        last = wet.time_utc.where(wet.wet).ffill().shift()
-        dry_h = (wet.time_utc - last).dt.total_seconds() / 3600
-        start = wet.wet & (dry_h.isna() | (dry_h >= 24))
-        out.append(wet.assign(winter=w, block=w + ":" + start.cumsum().astype(str)))
-    return pd.concat(out)[["time_utc", "winter", "block"]]
-
-
 def variants(params):
     cal = config(params.loc[params.fold == "all", list(FREE)].to_numpy()[0])
     prod = pv.PRODUCTION
@@ -437,39 +399,6 @@ def table():
     return t
 
 
-class Boot:
-    """Paired storm-block bootstrap: every method is resampled with the same block weights."""
-
-    def __init__(self, block, n=N_BOOT, seed=0):
-        self.codes, self.levels = pd.factorize(block)
-        rng = np.random.default_rng(seed)
-        b = len(self.levels)
-        self.w = rng.multinomial(b, np.full(b, 1 / b), n).astype(float)
-
-    def sums(self, x):
-        return np.bincount(self.codes, weights=x, minlength=len(self.levels))
-
-    def mean(self, x):
-        """Point estimate and 95% interval of mean(x); x is NaN-free and aligned to block."""
-        s, n = self.sums(x), self.sums(np.ones_like(x))
-        boot = (self.w @ s) / (self.w @ n)
-        return s.sum() / n.sum(), *np.percentile(boot, [2.5, 97.5])
-
-
-def freezing(pred, obs):
-    p, o = pred <= 0, obs <= 0
-    tp, fp, fn, tn = (p & o).sum(), (p & ~o).sum(), (~p & o).sum(), (~p & ~o).sum()
-    rec, spec = tp / max(tp + fn, 1), tn / max(tn + fp, 1)
-    return dict(
-        obs_frozen=o.mean(),
-        pred_frozen=p.mean(),
-        precision=tp / max(tp + fp, 1),
-        recall=rec,
-        f1=2 * tp / max(2 * tp + fp + fn, 1),
-        balanced_accuracy=(rec + spec) / 2,
-    )
-
-
 def summary(c, methods, ref=("A_air", "B_production")):
     """Errors with block-bootstrap intervals and paired differences against the references."""
     boot = Boot(c.block.to_numpy())
@@ -492,22 +421,6 @@ def summary(c, methods, ref=("A_air", "B_production")):
             r[f"dmae_vs_{x}"], r[f"dmae_vs_{x}_lo"], r[f"dmae_vs_{x}_hi"] = boot.mean(d)
         rows.append(r)
     return pd.DataFrame(rows)
-
-
-def events(s, min_run=3):
-    """Freeze (to <= 0) and thaw (to > 0) onsets between sign runs of at least `min_run` hours."""
-    sign = (s > 0).where(s.notna())
-    run = sign.ne(sign.shift()).cumsum()
-    runs = (
-        pd.DataFrame({"sign": sign, "run": run})
-        .dropna()
-        .groupby("run")
-        .agg(sign=("sign", "first"), start=("sign", lambda x: x.index[0]), n=("sign", "size"))
-    )
-    runs = runs[runs.n >= min_run]
-    change = runs.sign.ne(runs.sign.shift()) & runs.sign.shift().notna()
-    r = runs[change]
-    return pd.DataFrame({"time": r.start, "kind": np.where(r.sign == 1, "thaw", "freeze")})
 
 
 def timing(c, methods, window_h=12, hit_h=3):
@@ -842,7 +755,6 @@ def verify(_):
     print(v.to_string(index=False))
 
 
-INK, GRID, MUTED = "#1f2328", "#d0d7de", "#8c959f"
 COLOR = {"A_air": MUTED, "B_production": "#f47230", "E_literature": "#00b894", "E_eval": "#257de0"}
 LABEL = {
     "A_air": "A  ERA5 air",
@@ -859,17 +771,6 @@ LABEL = {
     "E_cal_no_wind": "calibrated, constant h",
     "E_cal_snow_insulation": "calibrated, + snow insulation",
 }
-
-
-def _style(ax, axis="both"):
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(MUTED)
-    ax.tick_params(colors=INK, labelsize=8)
-    if axis:
-        ax.grid(axis=axis, color=GRID, linewidth=0.6)
-    ax.set_axisbelow(True)
 
 
 def plots(_):
@@ -899,7 +800,7 @@ def plots(_):
             color=INK,
         )
         ax.set_xlabel("Observed pavement (°C)", fontsize=8, color=INK)
-        _style(ax)
+        style(ax)
     axes[0].set_ylabel("Predicted (°C)", fontsize=8, color=INK)
     fig.suptitle(
         "Development winters 2024-25 and 2025-26, 13 stations, hourly", fontsize=9, color=MUTED
@@ -927,7 +828,7 @@ def plots(_):
     for ax in axes:
         ax.axhline(0, color=INK, lw=0.8)
         ax.set_ylabel("Mean error, predicted − observed (°C)", fontsize=8, color=INK)
-        _style(ax)
+        style(ax)
     axes[0].legend(frameon=False, fontsize=8, loc="upper left")
     fig.suptitle("Development winters: day and night residuals", fontsize=9, color=MUTED)
     fig.tight_layout()
@@ -953,8 +854,8 @@ def plots(_):
     axes[0].set_xlabel("MAE (°C), 95% storm-block interval", fontsize=8, color=INK)
     axes[1].axvline(0, color=INK, lw=0.8)
     axes[1].set_xlabel("Bias (°C): day (yellow), night (violet)", fontsize=8, color=INK)
-    _style(axes[0], "x")
-    _style(axes[1], "x")
+    style(axes[0], "x")
+    style(axes[1], "x")
     fig.suptitle(
         "Incremental and leave-one-process-out ablation, development winters",
         fontsize=9,
@@ -987,7 +888,7 @@ def plots(_):
     ax.set_xlabel("Asphalt albedo", fontsize=8)
     ax.set_ylabel("h0 (W/m²K), h_wind fixed at its estimate", fontsize=8)
     ax.legend(frameon=False, fontsize=7, loc="upper right")
-    _style(ax, None)
+    style(ax, None)
     fig.tight_layout()
     fig.savefig(FIG / "identifiability.png", dpi=160)
     plt.close(fig)

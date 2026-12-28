@@ -1,6 +1,5 @@
 """Explicit physics configuration of the label path (Phase 11D)."""
 
-import importlib.util
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,6 +7,7 @@ import pandas as pd
 
 from slopeaware.experimental import vehicle_dynamics as vd
 from slopeaware.friction.model import friction_profile
+from slopeaware.research import vehicle_scenarios as vs
 from slopeaware.risk import monte_carlo
 from slopeaware.risk.monte_carlo import Physics, Settings, simulate
 from slopeaware.simulation.geometry import generate_geometry
@@ -18,36 +18,26 @@ from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _vv():
-    spec = importlib.util.spec_from_file_location(
-        "vv_11d", ROOT / "scripts/vehicle_validation_10c6b.py"
-    )
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
-VV = _vv()
-SEDAN = VV.vehicle("sedan", "fwd", "all_season")
+SEDAN = vs.vehicle("sedan", "fwd", "all_season")
 
 
 def _run(physics=None, cond="packed_snow", grade=12, stops=(150.0,)):
     profile = generate_road(
-        "custom", road_length_m=VV.LENGTH, sampling_interval_m=5, segments=[(VV.LENGTH, grade)],
+        "custom", road_length_m=vs.LENGTH, sampling_interval_m=5, segments=[(vs.LENGTH, grade)],
         minimum_grade_pct=-35, maximum_grade_pct=35,
     )  # fmt: skip
-    geo = generate_geometry("straight", road_length_m=VV.LENGTH, sampling_interval_m=2)
-    sf = VV.surface(stops)
+    geo = generate_geometry("straight", road_length_m=vs.LENGTH, sampling_interval_m=2)
+    sf = vs.surface(stops)
     secs = friction_profile(
-        "r", sf, {0.0: VV.state(cond)}, SEDAN.tire, VV.T0, mode="synthetic", registry=VV.TABLE,
+        "r", sf, {0.0: vs.state(cond)}, SEDAN.tire, vs.T0, mode="synthetic", registry=vs.TABLE,
         speed_mps=8.0,
     )  # fmt: skip
     kw = {} if physics is None else {"physics": physics}
     return simulate(
-        SEDAN, secs, sf, profile, geo, VV.T0, 8.0,
-        parameters=Assumptions(SYNTHETIC_UTILIZATION["fwd"], VV.CRR, rolling_basis="background"),
-        snow_model=VV.SNOW, mode="synthetic", registry=VV.TABLE,
-        mixed_surface_policy="synthetic_mixture", config=Settings(300, VV.SEED, 128, "combined"),
+        SEDAN, secs, sf, profile, geo, vs.T0, 8.0,
+        parameters=Assumptions(SYNTHETIC_UTILIZATION["fwd"], vs.CRR, rolling_basis="background"),
+        snow_model=vs.SNOW, mode="synthetic", registry=vs.TABLE,
+        mixed_surface_policy="synthetic_mixture", config=Settings(300, vs.SEED, 128, "combined"),
         **kw,
     )  # fmt: skip
 

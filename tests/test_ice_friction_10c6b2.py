@@ -1,6 +1,5 @@
 """Phase 10C.6B.2 experimental ice friction: analytic and regression checks."""
 
-import importlib.util
 import json
 from pathlib import Path
 from statistics import median
@@ -9,6 +8,8 @@ import pytest
 
 from slopeaware.experimental import ice_friction as ice
 from slopeaware.friction.evidence import registry
+from slopeaware.friction.model import friction_profile
+from slopeaware.research import vehicle_scenarios as vs
 from slopeaware.risk.monte_carlo import Physics, current
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,15 +17,6 @@ BASE = registry("unpaved-v2-evidence")
 EXP = ice.model("ice-exp1")
 TABLE = ice.table(BASE, EXP)
 CRR = 0.012
-
-
-def _script():
-    spec = importlib.util.spec_from_file_location(
-        "vv", ROOT / "scripts/vehicle_validation_10c6b.py"
-    )
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def _key(p):
@@ -100,31 +92,27 @@ def test_temperature_factor(warm):
 
 
 def test_lookup_through_label_path():
-    vv = _script()
-    vv.TABLE = TABLE
     for tire, cold, warm in (("winter", 0.117, 0.6), ("studded", 0.201, 0.88)):
         for temp, f in ((-8, 1.0), (-5, 1.0), (-1.5, (1 + warm) / 2), (0, warm)):
-            s = vv.state("ice")
-            s = type(s)(vv.T0, temp, 0, 0, 0, 1.0, parameters=vv.SURFACE)
-            mu_b = _central(vv, tire, s)
+            s = vs.state("ice")
+            s = type(s)(vs.T0, temp, 0, 0, 0, 1.0, parameters=vs.SURFACE)
+            mu_b = _central(tire, s, TABLE)
             assert mu_b == pytest.approx(cold * f)
 
 
-def _central(vv, tire, s):
-    v = vv.vehicle(tire=tire)
-    sec = vv.friction_profile(
-        "r", vv.surface(), {0.0: s}, v.tire, vv.T0, mode="synthetic", registry=vv.TABLE
+def _central(tire, s, table):
+    v = vs.vehicle(tire=tire)
+    sec = friction_profile(
+        "r", vs.surface(), {0.0: s}, v.tire, vs.T0, mode="synthetic", registry=table
     )[0]
     return sec.estimate.braking.central
 
 
 def test_unresolved_domain_unchanged():
-    vv = _script()
-    s = type(vv.state("ice"))(vv.T0, -25.0, 0, 0, 0, 1.0, parameters=vv.SURFACE)
+    s = type(vs.state("ice"))(vs.T0, -25.0, 0, 0, 0, 1.0, parameters=vs.SURFACE)
     for table in (BASE, TABLE):
-        vv.TABLE = table
-        assert _central(vv, "all_season", s) is None
-        assert _central(vv, "winter", s) is not None
+        assert _central("all_season", s, table) is None
+        assert _central("winter", s, table) is not None
 
 
 def test_applied_patches_and_restores():
@@ -143,13 +131,11 @@ def test_applied_patches_and_restores():
 
 
 def test_downhill_hold_threshold_in_labels():
-    vv = _script()
-    vv.TABLE = TABLE
-    v = vv.vehicle("sedan", "fwd", "winter")
-    s = type(vv.state("ice"))(vv.T0, 0.0, 0, 0, 0, 1.0, parameters=vv.SURFACE)
+    v = vs.vehicle("sedan", "fwd", "winter")
+    s = type(vs.state("ice"))(vs.T0, 0.0, 0, 0, 0, 1.0, parameters=vs.SURFACE)
     hold = 100 * (0.117 * 0.6 + CRR)
     r = [
-        vv.label(v, s, -g, stops=(150.0,), samples=4, uncertainty="none")
+        vs.label(v, s, -g, stops=(150.0,), samples=4, uncertainty="none", table=TABLE)
         for g in (hold - 0.5, hold + 0.5)
     ]
     assert [x["no_finite_stop_rate"] for x in r] == [0.0, 1.0]

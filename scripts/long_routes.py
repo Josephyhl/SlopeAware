@@ -18,6 +18,7 @@ import pandas as pd
 
 from slopeaware.maps.client import GeoClient, LatLon
 from slopeaware.maps.route import Route
+from slopeaware.research import live_routes
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data/raw/long_routes"
@@ -116,7 +117,6 @@ def posted_kmh(rows, a, b):
 
 def analyse(name, route, a, b, departure, now, ctx):
     """One padded segment: the live pipeline at the segment's estimated arrival time."""
-    import model_diagnostics as md
 
     from slopeaware.ml import frozen
     from slopeaware.pipeline import analyze
@@ -137,7 +137,7 @@ def analyse(name, route, a, b, departure, now, ctx):
     if m is None:
         return base | dict(error=json.dumps(res["errors"])), [], None
     dom = frozen.domain()
-    _, phs = md.physicals(m)
+    _, phs = live_routes.physicals(m)
     src = m["source"]
     speed = mi.route_speed(src, 60.0, DRIVERS["typical"], step_m=50.0)
     rows = []
@@ -351,7 +351,4 @@ if __name__ == "__main__":
     elif a.stage == "summary":
         summary()
     else:
-        import sys
-
-        sys.path.insert(0, str(ROOT / "scripts"))
         run(pd.Timestamp(a.departure), pd.Timestamp.now(tz="UTC"))

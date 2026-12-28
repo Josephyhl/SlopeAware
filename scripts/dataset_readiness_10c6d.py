@@ -6,32 +6,26 @@ docs/figures/dataset_readiness_10c6d. Uses train/validation windows and labels o
 """
 
 import argparse
-import importlib.util
 import json
-import sys
 from collections import Counter
 from itertools import product
 from pathlib import Path
 
+import integrated_physics_10c6c as ip
 import numpy as np
 import pandas as pd
 
+from slopeaware.dataset import integrated_generation as ig
+from slopeaware.dataset.generation import TARGETS
+from slopeaware.experimental import ice_friction as ice
+from slopeaware.experimental import integrated as it
+from slopeaware.experimental import material_map as mm
+from slopeaware.experimental import snow_resistance as sr
+from slopeaware.friction.evidence import registry
+from slopeaware.research import figures, label_plan
+from slopeaware.research import vehicle_scenarios as vs
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
-from slopeaware.experimental import ice_friction as ice  # noqa: E402
-from slopeaware.experimental import integrated as it  # noqa: E402
-
-
-def _module(name, file):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / file)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-ip = _module("ip", "integrated_physics_10c6c.py")
-vv, ds = ip.vv, ip.ds
 OUT = ROOT / "data/experiments/dataset_readiness_10c6d"
 FIG = ROOT / "docs/figures/dataset_readiness_10c6d"
 PHYS1 = it.PHYSICS["phys-exp1"]
@@ -61,7 +55,7 @@ def tyres(args):
     OUT.mkdir(parents=True, exist_ok=True)
     rows = []
     for name in ("v2", "ice-exp1", "ice-exp1.1"):
-        t = ice.registry_for(vv.TABLE, name)
+        t = ice.registry_for(vs.TABLE, name)
         for p in t:
             if p.material.value == "asphalt" and p.condition == "ice" and p.direction != "lateral":
                 b = p.band
@@ -72,7 +66,7 @@ def tyres(args):
     r = pd.DataFrame([vars(x) for x in ice.RATIOS])
     r.to_csv(OUT / "tyre_ratios.csv", index=False)
     cells = list(product(ip.PAIRS, ip.TIRES, ICE_SURFACES, ip.CASES))
-    d = ds._run(_tyre_task, cells, args.workers, size=8)
+    d = vs.run_cells(_tyre_task, cells, args.workers, size=8)
     d.to_csv(OUT / "tyre_controlled.csv", index=False)
     p = d.pivot_table(
         index=["variant", "surface"], columns="tire", values="route_exceedance_rate"
@@ -81,10 +75,6 @@ def tyres(args):
 
 
 # ---------------------------------------------------------------- 2-3. materials, density
-
-from slopeaware.experimental import material_map as mm  # noqa: E402
-from slopeaware.experimental import snow_resistance as sr  # noqa: E402
-from slopeaware.friction.evidence import registry  # noqa: E402
 
 MATERIALS = ("asphalt", "concrete", "compacted", "gravel", "fine_gravel", "dirt", "ground",
              "sand", "paving_stones")  # fmt: skip
@@ -209,8 +199,6 @@ def signals(_):
 
 # ---------------------------------------------------------------- 6-7. generator pilot
 
-from slopeaware.dataset import integrated_generation as ig  # noqa: E402
-from slopeaware.dataset.generation import TARGETS  # noqa: E402
 
 PILOT_CONFIG = ROOT / "configs/experimental/dataset_phys_exp2_pilot.json"
 BASE_CONFIG = ROOT / "configs/dataset_v2_dynamic_50k.json"
@@ -287,7 +275,7 @@ def signal_check(args):
     """phys-exp1 against +sig on 400 train/validation 50k rows with interior signals."""
     import pickle
 
-    by_id, roads = pickle.loads(ls.PLAN.read_bytes())
+    by_id, roads = pickle.loads(label_plan.PLAN.read_bytes())
     found = json.loads(SIGNALS.read_text())
     rows = sorted((r for r in by_id.values() if found.get(r["geometry_hash"])),
                   key=lambda r: r["scenario_id"])  # fmt: skip
@@ -317,7 +305,6 @@ def signal_check(args):
 
 # ---------------------------------------------------------------- report
 
-ls = ip.ls
 PILOT = OUT / "pilot"
 RATE = "route_exceedance_rate"
 
@@ -331,11 +318,11 @@ def _pilot_tables():
 
 
 def _v2_tables(ids):
-    meta = pd.read_csv(ls.DATA / "metadata.csv", index_col="scenario_id", low_memory=False,
+    meta = pd.read_csv(label_plan.DATA / "metadata.csv", index_col="scenario_id", low_memory=False,
                        usecols=["scenario_id", "quality", "unsupported_reason"])  # fmt: skip
-    labels = pd.concat(pd.read_csv(ls.DATA / f"labels_{k}.csv", index_col=0)
+    labels = pd.concat(pd.read_csv(label_plan.DATA / f"labels_{k}.csv", index_col=0)
                        for k in ("train", "validation"))  # fmt: skip
-    feats = pd.read_csv(ls.DATA / "features.csv", index_col=0)
+    feats = pd.read_csv(label_plan.DATA / "features.csv", index_col=0)
     return meta.loc[ids], labels.loc[ids], feats.loc[ids]
 
 
@@ -554,14 +541,7 @@ def resources():
 # ---------------------------------------------------------------- figures
 
 plt = ip.plt
-INK, MUTED, SLOTS = ls.INK, ls.MUTED, ls.SLOTS
-
-
-def _save(fig, name):
-    FIG.mkdir(parents=True, exist_ok=True)
-    fig.tight_layout()
-    fig.savefig(FIG / name, dpi=160)
-    plt.close(fig)
+INK, MUTED, SLOTS = figures.INK, figures.MUTED, figures.SLOTS
 
 
 def plots(_):
@@ -579,8 +559,8 @@ def plots(_):
     ax.set_xlabel("asphalt ice braking coefficient (central, band)", fontsize=8)
     ax.set_title("Cold-ice braking by tyre: v2, ice-exp1, ice-exp1.1", fontsize=9)
     ax.legend(frameon=False, fontsize=7, loc="lower right")
-    ls._style(ax, "x")
-    _save(fig, "ice_tyre_bands.png")
+    figures.style(ax, "x")
+    figures.save(fig, FIG / "ice_tyre_bands.png")
 
     # 2. eligibility by road stratum
     g = pd.read_csv(OUT / "by_group.csv")
@@ -594,8 +574,8 @@ def plots(_):
     ax.set_xlabel("eligible configurations, % (pilot, weighted within stratum)", fontsize=8)
     ax.set_title("Label eligibility by road stratum", fontsize=9)
     ax.legend(frameon=False, fontsize=7, loc="lower left")
-    ls._style(ax, "x")
-    _save(fig, "eligibility_strata.png")
+    figures.style(ax, "x")
+    figures.save(fig, FIG / "eligibility_strata.png")
 
     # 3. single changes against phys-exp1
     r = json.loads((OUT / "report.json").read_text())["vs_phys_exp1"]
@@ -612,9 +592,9 @@ def plots(_):
     axes[1].set_xlabel("mean change in exceedance rate (both eligible, 95% CI)", fontsize=8)
     for ax in axes:
         ax.set_yticks(y, names, fontsize=8)
-        ls._style(ax, "x")
+        figures.style(ax, "x")
     fig.suptitle("Each 10C.6D change alone, against phys-exp1 (10C.6C)", fontsize=9)
-    _save(fig, "changes_vs_phys_exp1.png")
+    figures.save(fig, FIG / "changes_vs_phys_exp1.png")
 
 
 def main():

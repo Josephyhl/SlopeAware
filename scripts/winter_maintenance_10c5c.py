@@ -16,7 +16,6 @@ docs/winter_maintenance_protocol_10c5c.md.
 
 import argparse
 import json
-import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, replace
@@ -25,19 +24,18 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from scipy.stats import qmc, spearmanr  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pavement_calibration_10c5a as pc
+import surface_water_10c5b as s
+from scipy.stats import qmc, spearmanr
+
+from slopeaware.research import figures, pavement_protocol
+from slopeaware.surface import pavement_v2 as pv
+from slopeaware.surface import winter_maintenance as wm
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import pavement_calibration_10c5a as pc  # noqa: E402
-import pavement_night_10c5a1 as pn  # noqa: E402
-import surface_water_10c5b as s  # noqa: E402
-
-from slopeaware.surface import pavement_v2 as pv  # noqa: E402
-from slopeaware.surface import winter_maintenance as wm  # noqa: E402
 
 OUT = ROOT / "data/experiments/winter_maintenance_10c5c"
 FIG = ROOT / "docs/figures/winter_maintenance_10c5c"
@@ -234,7 +232,7 @@ def subzero_liquid(t, methods, ref=REF):
     v = t[(t.surface == "bare_liquid") & (t.pave_obs <= 0)].dropna(
         subset=[f"{m}:water" for m in methods]
     )
-    boot = pc.Boot(v.block.to_numpy())
+    boot = pavement_protocol.Boot(v.block.to_numpy())
     rows = []
     for m in methods:
         hit = (s.state(v, m) == "bare_liquid").to_numpy()
@@ -340,7 +338,7 @@ def scenarios(_):
             if sc is None:
                 continue
             for (sid, w), e in events(pairs, sc).items():
-                days = pn.days_of(w)
+                days = pavement_protocol.days_of(w)
                 e = e.loc[days[0] : days[-1] + pd.Timedelta(hours=24)]
                 sched.append(
                     dict(
@@ -416,7 +414,7 @@ def uncertainty(_):
     surf = []
     names = [REF, *MAIN, *grid()]
     names = list(dict.fromkeys(names))
-    for fold, train, _ in pc.folds(pairs):
+    for fold, train, _ in pavement_protocol.folds(pairs):
         key = t.set_index(["site", "winter"]).index
         sub = t[key.isin(train)]
         for n in names:
@@ -496,7 +494,7 @@ def evaluate(_):
         out[f"subzero_liquid_{part}"] = subzero_liquid(t, main)
         out[f"bins_{part}"] = s.by_bin(t, main)
         out[f"attribution_{part}"] = pd.concat([s.attribution(t, m) for m in main])
-        blocks = pc.blocks(pc.inputs()["forcing"], table(part)[1]).rename(
+        blocks = pavement_protocol.blocks(pc.inputs()["forcing"], table(part)[1]).rename(
             columns={"time_utc": "end"}
         )
         for target in ("bare", "dry"):
@@ -508,12 +506,12 @@ def evaluate(_):
                 rows.append(s.drying_scores(fz, main, ref=REF).assign(subset="frozen at end"))
             out[f"recovery_{target}_{part}"] = pd.concat(rows)
         c = t.rename(columns={f"{m}:pred": m for m in main}).dropna(subset=["pave_obs"])
-        out[f"timing_{part}"] = pn.timing(c, main)
+        out[f"timing_{part}"] = pavement_protocol.timing(c, main)
         night = []
         for m in main:
             n = c[~c.day.astype(bool)].dropna(subset=[m])
             p, o = n[m].to_numpy(), n.pave_obs.to_numpy()
-            fz = pc.freezing(p, o)
+            fz = pavement_protocol.freezing(p, o)
             night.append(
                 dict(
                     method=m,
@@ -542,7 +540,9 @@ def evaluate(_):
         for m in main[1:]:
             decision[f"{part}:{m}_vs_M0"] = decide(te, su, m)
         groups = []
-        for (st, w), g in t.dropna(subset=["pave_obs"]).groupby([t.site.map(pc.STATE), "winter"]):
+        for (st, w), g in t.dropna(subset=["pave_obs"]).groupby(
+            [t.site.map(pavement_protocol.STATE), "winter"]
+        ):
             for m in main:
                 e = g[f"{m}:pred"] - g.pave_obs
                 groups.append(dict(state=st, winter=w, method=m, mae=e.abs().mean(), bias=e.mean()))
@@ -599,9 +599,9 @@ def balances(pairs, sc, tr, hours=24 * 90):
     rows = []
     for p in pairs:
         f = forc[p]
-        i = f.index.get_loc(pd.Timestamp(f"{pc.WINTER_START[p[1]]}-12-01", tz="UTC"))
+        i = f.index.get_loc(pd.Timestamp(f"{pavement_protocol.WINTER_START[p[1]]}-12-01", tz="UTC"))
         sl = slice(i, i + hours + 1)
-        arr = {k: f[k].to_numpy(float)[None, sl] for k in pn.KEYS}
+        arr = {k: f[k].to_numpy(float)[None, sl] for k in pavement_protocol.KEYS}
         e = schedule(f, sc)
         arr |= {k: e[k].to_numpy(float)[None, sl] for k in ("plow", "salt_g_m2")}
         arr |= dict(sky_view=np.array([f.svf.iloc[0]]), pressure_hpa=np.array([f.pressure.iloc[0]]))
@@ -668,7 +668,7 @@ def verify(_):
     print(pd.DataFrame(times).round(3).to_string(index=False))
 
 
-INK, GRID, MUTED = pc.INK, pc.GRID, pc.MUTED
+INK, GRID, MUTED = figures.INK, figures.GRID, figures.MUTED
 COLOR = {
     REF: "#00b894",
     "M1_plow": "#257de0",
@@ -689,7 +689,7 @@ LABEL = {
 
 def plots(_):
     FIG.mkdir(parents=True, exist_ok=True)
-    style = pc._style
+    style = figures.style
     main = list(MAIN)
     # Main scenarios on both partitions.
     fig, axes = plt.subplots(1, 4, figsize=(14, 3.4), sharey=True)
@@ -871,7 +871,7 @@ def attribution_plot():
     ax.invert_yaxis()
     ax.set_xlabel("False frozen-alarm hours, Vermont development winters", fontsize=8)
     ax.legend(frameon=False, fontsize=7, loc="upper center", bbox_to_anchor=(0.5, -0.3), ncol=2)
-    pc._style(ax, "x")
+    figures.style(ax, "x")
     fig.tight_layout()
     fig.savefig(FIG / "false_alarm_attribution.png", dpi=160)
     plt.close(fig)
@@ -932,7 +932,7 @@ def example():
     axes[3].set_xlabel("Hours after the end of the storm (ERA5)", fontsize=8)
     for ax in axes[1:]:
         ax.legend(frameon=False, fontsize=7, ncol=2)
-        pc._style(ax, "y")
+        figures.style(ax, "y")
     fig.tight_layout()
     fig.savefig(FIG / "example_storm.png", dpi=160)
     plt.close(fig)

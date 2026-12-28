@@ -1,6 +1,5 @@
 """Analytical regression tests for the experimental vehicle dynamics (Phase 10C.6B.1)."""
 
-import importlib.util
 import json
 from math import atan, cos, sin
 from pathlib import Path
@@ -9,6 +8,7 @@ import numpy as np
 import pytest
 
 from slopeaware.experimental import vehicle_dynamics as vd
+from slopeaware.research import vehicle_scenarios as vs
 from slopeaware.risk import monte_carlo
 from slopeaware.risk.monte_carlo import Physics, current
 from slopeaware.vehicle.dynamics import operating_balance
@@ -17,15 +17,6 @@ from slopeaware.vehicle.forces import G
 ROOT = Path(__file__).resolve().parents[1]
 GEO = vd.Geometry(0.6, 0.2, 0.0)
 CRR = 0.012
-
-
-def _script():
-    spec = importlib.util.spec_from_file_location(
-        "vv", ROOT / "scripts/vehicle_validation_10c6b.py"
-    )
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 
 def balance_limit(mu, drivetrain, phi, chi, crr, accel=0.0, rear_max=0.5):
@@ -159,24 +150,23 @@ def test_patched_balance_segments_and_starts():
 
 
 def test_label_path_thresholds():
-    vv = _script()
     m = vd.model("dyn-exp1")
     for dt in ("fwd", "rwd"):
-        v = vv.vehicle("sedan", dt, "winter")
+        v = vs.vehicle("sedan", dt, "winter")
         geo = vd.geometry("sedan", dt)
-        mu = vv.central("packed_snow", "winter")[0][1]
+        mu = vs.central("packed_snow", "winter")[0][1]
         snow = 0.0015  # 1 cm packed snow: k_packed 0.015 per 10 cm
         climb = vd.max_grade_pct(mu, dt, geo, CRR + snow)
         start = vd.restart_grade_pct(mu, dt, geo, CRR + snow, m.start_accel_mps2)
         with vd.applied("dyn-exp1", v):
             r = [
-                vv.label(v, vv.state("packed_snow"), g, samples=4, uncertainty="none")
+                vs.label(v, vs.state("packed_snow"), g, samples=4, uncertainty="none")
                 for g in (climb - 0.5, climb + 0.5)
             ]
             s = [
-                vv.label(
+                vs.label(
                     v,
-                    vv.state("packed_snow"),
+                    vs.state("packed_snow"),
                     g,
                     3.0,
                     stops=(150.0,),
@@ -190,11 +180,10 @@ def test_label_path_thresholds():
 
 
 def test_v2_patch_is_identity_on_labels():
-    vv = _script()
-    v = vv.vehicle("pickup", "rwd", "all_season")
-    plain = vv.label(v, vv.state("packed_snow"), 9.0, 3.0, stops=(150.0,), samples=64)
+    v = vs.vehicle("pickup", "rwd", "all_season")
+    plain = vs.label(v, vs.state("packed_snow"), 9.0, 3.0, stops=(150.0,), samples=64)
     with vd.applied("v2", v):
-        same = vv.label(v, vv.state("packed_snow"), 9.0, 3.0, stops=(150.0,), samples=64)
+        same = vs.label(v, vs.state("packed_snow"), 9.0, 3.0, stops=(150.0,), samples=64)
     plain.pop("runtime_s"), same.pop("runtime_s")
     assert json.dumps(plain, default=repr) == json.dumps(same, default=repr)
 

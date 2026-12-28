@@ -10,7 +10,6 @@ Vermont Phase 10A routes offline. Simulator outputs only; nothing is compared wi
 """
 
 import json
-import sys
 import time
 from pathlib import Path
 
@@ -22,7 +21,6 @@ from slopeaware.dataset.v2 import load_real, make_plan_v2, screen
 from slopeaware.friction.evidence import COVER, DRY, SOURCES, registry, unpaved_rows
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 DATA = ROOT / "data/datasets/v2_refined"
 OUT = ROOT / "data/experiments/unpaved_friction"
 UNPAVED = {"gravel", "compacted", "fine_gravel", "dirt", "ground", "sand"}
@@ -300,7 +298,8 @@ def vermont_task(task):
 def vermont(versions):
     from concurrent.futures import ProcessPoolExecutor
 
-    from model_validation import CONFIGS, PRESETS, ROUTES, mi, physical, prepare
+    from slopeaware.pipeline import model as mi
+    from slopeaware.research.live_routes import CONFIGS, PRESETS, ROUTES, physical, prepare
 
     tasks = []
     with ProcessPoolExecutor(6) as ex:

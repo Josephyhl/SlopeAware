@@ -129,21 +129,15 @@ def run(task):
 
 def real_windows():
     """The flagged windows of the two development routes, as the live pipeline builds them."""
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location(
-        "investigation", ROOT / "scripts/route_domain_investigation.py"
-    )
-    inv = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(inv)
     from slopeaware.pipeline import model as mi
+    from slopeaware.research.live_routes import replay_saved
 
     out = {}
     for name, route_id, picks in (
         ("stowe_driveway", "b959b088eb130691", (7, 8, 9)),
         ("boston_urban", "2dd129cbd549b372", (0, 1)),
     ):
-        _, res = inv.replay(route_id)
+        _, res = replay_saved(route_id)
         src = res["model_inputs"]["source"]
         items = mi.physical(
             src["points"], src["frame"], src["z"], res["model_inputs"]["windows"], src["units"],

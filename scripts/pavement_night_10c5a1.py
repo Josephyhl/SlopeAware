@@ -14,7 +14,6 @@ import argparse
 import itertools
 import json
 import math
-import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -22,20 +21,20 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-import rasterio  # noqa: E402
-from rasterio.merge import merge  # noqa: E402
-from scipy.optimize import minimize  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pavement_calibration_10c5a as pc
+import rasterio
+from rasterio.merge import merge
+from scipy.optimize import minimize
+
+from slopeaware.research import figures, observations, pavement_protocol
+from slopeaware.research.pavement_protocol import KEYS, days_of, timing
+from slopeaware.surface import pavement_v2 as pv
+from slopeaware.weather import sources as src
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import external_validation_10c4c as ev  # noqa: E402
-import pavement_calibration_10c5a as pc  # noqa: E402
-
-from slopeaware.surface import pavement_v2 as pv  # noqa: E402
-from slopeaware.weather import sources as src  # noqa: E402
 
 RAW = ROOT / "data/raw/pavement_10c5a1"
 OUT = ROOT / "data/experiments/pavement_10c5a1"
@@ -48,19 +47,19 @@ EARTH_R = 6.371e6
 
 def fetch(_):
     RAW.mkdir(parents=True, exist_ok=True)
-    meta = ev.stations()
-    url, model, _ = ev.OM["era5"]
-    for sid in pc.STATIONS:
-        assert sid not in pc.RESERVED
+    meta = observations.stations()
+    url, model, _ = observations.OM["era5"]
+    for sid in pavement_protocol.STATIONS:
+        assert sid not in pavement_protocol.RESERVED
         loc = src.open_meteo_params([meta[sid]["lat"]], [meta[sid]["lon"]], models=model)
-        for w, y in pc.WINTER_START.items():
+        for w, y in pavement_protocol.WINTER_START.items():
             q = loc | {"hourly": "direct_radiation,diffuse_radiation,shortwave_radiation"}
             q |= {"start_date": f"{y}-09-01", "end_date": f"{y + 1}-04-01"}
-            ev.get(url, q, RAW / f"om_rad_{sid}_{w}.json")
+            observations.get(url, q, RAW / f"om_rad_{sid}_{w}.json")
         q = {k: v for k, v in loc.items() if k != "hourly"} | {"daily": "temperature_2m_mean"}
         q |= {"start_date": "2009-01-01", "end_date": "2019-08-31"}
-        ev.get(url, q, RAW / f"om_clim_{sid}.json")
-    rows = [horizon(sid, meta[sid]) for sid in pc.STATIONS]
+        observations.get(url, q, RAW / f"om_clim_{sid}.json")
+    rows = [horizon(sid, meta[sid]) for sid in pavement_protocol.STATIONS]
     pd.DataFrame(rows).to_csv(RAW / "horizons.csv", index=False)
     print(pd.DataFrame(rows)[["site", "svf", "max_horizon_deg", "dem_z", "iem_z"]])
 
@@ -75,7 +74,7 @@ def dem_window(lat, lon, pad=0.32):
             for b in (lon - pad, lon + pad)
         }
         bounds = (lon - pad, lat - pad, lon + pad, lat + pad)
-        env = dict(GDAL_HTTP_USERAGENT=ev.UA["User-Agent"])
+        env = dict(GDAL_HTTP_USERAGENT=observations.UA["User-Agent"])
         with rasterio.Env(**env):
             srcs = [
                 rasterio.open(f"/vsicurl/{DEM}/n{n}w{w:03d}/USGS_1_n{n}w{w:03d}.tif")
@@ -145,7 +144,7 @@ def effective_solar(sid, w, meta, hz):
 def frames(terrain=False, observed=False):
     """10C.5A forcing per station-winter, optionally with terrain and observed air and dew."""
     data = pc.inputs()
-    meta = ev.stations()
+    meta = observations.stations()
     hzs = pd.read_csv(RAW / "horizons.csv").set_index("site")
     obs = data["obs"].set_index(["site", "winter"])
     dew = dew_observed()
@@ -172,8 +171,8 @@ def dew_observed():
     if path.exists():
         return pd.read_pickle(path)
     out = {}
-    for w in pc.CALIBRATION + pc.DEVELOPMENT:
-        y = pc.WINTER_START[w]
+    for w in pavement_protocol.CALIBRATION + pavement_protocol.DEVELOPMENT:
+        y = pavement_protocol.WINTER_START[w]
         hours = pd.DataFrame(
             {
                 "t": pd.date_range(
@@ -181,12 +180,12 @@ def dew_observed():
                 )
             }
         )
-        for sid in pc.STATIONS:
-            name = f"hist_{sid}_{w}" if w in pc.CALIBRATION else f"rwis_{sid}_{w}"
-            text = (ev.RAW / f"{name}.csv").read_text()
+        for sid in pavement_protocol.STATIONS:
+            name = f"hist_{sid}_{w}" if w in pavement_protocol.CALIBRATION else f"rwis_{sid}_{w}"
+            text = (observations.RAW / f"{name}.csv").read_text()
             if text.startswith("Sorry"):
                 continue
-            d = pd.read_csv(ev.RAW / f"{name}.csv", low_memory=False)
+            d = pd.read_csv(observations.RAW / f"{name}.csv", low_memory=False)
             d["t"] = pd.to_datetime(d.obtime).dt.tz_localize("UTC")
             d["x"] = (pd.to_numeric(d.dwpf, errors="coerce") - 32) / 1.8
             d = d[d.x.between(-50, 30)].dropna(subset=["x"]).sort_values("t")
@@ -201,14 +200,6 @@ def dew_observed():
     OUT.mkdir(parents=True, exist_ok=True)
     pd.to_pickle(out, path)
     return out
-
-
-KEYS = ("air_c", "dew_c", "cloud", "wind", "solar", "snow_mm", "rain_mm")
-
-
-def days_of(w):
-    y = pc.WINTER_START[w]
-    return pd.date_range(f"{y}-12-01", f"{y + 1}-04-01", freq="D", tz="UTC", inclusive="left")
 
 
 def climatology(sid):
@@ -284,7 +275,7 @@ def full_profiles(forc, pairs, cfg, offset_h):
 def predict(forc, pairs, cfg, history_h=72, init="full", cache_days=0):
     """App protocol: surface stores start dry min(history, 72 h) before each day; the column
     starts from the chosen initialisation. Returns hourly predictions for each day."""
-    window = min(history_h, pc.HISTORY_H)
+    window = min(history_h, pavement_protocol.HISTORY_H)
     keys, arr, svf = [], {k: [] for k in KEYS}, []
     for sid, w in pairs:
         f = forc[sid, w]
@@ -342,18 +333,26 @@ def lit():
 def base_table(partition):
     """Observed hours with strata: day/night, ERA5 cloud, ASOS sky, Vermont surface group."""
     data = pc.inputs()
-    winters = pc.DEVELOPMENT if partition == "development" else pc.CALIBRATION
-    pairs = pc.eligible(data["coverage"], winters)
+    winters = (
+        pavement_protocol.DEVELOPMENT
+        if partition == "development"
+        else pavement_protocol.CALIBRATION
+    )
+    pairs = pavement_protocol.eligible(data["coverage"], winters)
     t = data["obs"][data["obs"].set_index(["site", "winter"]).index.isin(pairs)].copy()
     f = pd.concat([data["forcing"][p].assign(site=p[0], winter=p[1]) for p in pairs])
     f = f.rename_axis("time_utc").reset_index()
     t = t.merge(f[["site", "winter", "time_utc", "air_c", "solar", "cloud", "wind"]], how="left")
-    t = t.merge(pc.blocks(data["forcing"], pairs), on=["time_utc", "winter"], how="left")
-    t["day"] = t.solar > pc.DAY_W_M2
-    group = t.state_text.map(lambda c: pc.oa.CODES.get(c, (None, None))[1])
+    t = t.merge(
+        pavement_protocol.blocks(data["forcing"], pairs), on=["time_utc", "winter"], how="left"
+    )
+    t["day"] = t.solar > pavement_protocol.DAY_W_M2
+    group = t.state_text.map(lambda c: observations.CODES.get(c, (None, None))[1])
     t["surface"] = group.where(t.site.str.startswith("VT"))
     if partition == "development":
-        a = pd.read_pickle(ev.OUT / "hourly.pkl").reset_index()[["time_utc", "site", "asos_clear"]]
+        a = pd.read_pickle(observations.TABLES / "hourly.pkl").reset_index()[
+            ["time_utc", "site", "asos_clear"]
+        ]
         t = t.merge(a, on=["time_utc", "site"], how="left")
     return t, pairs
 
@@ -365,7 +364,7 @@ def add(t, name, pred):
 
 
 def stats(c, methods, boot=None, ref=None):
-    boot = boot or pc.Boot(c.block.to_numpy())
+    boot = boot or pavement_protocol.Boot(c.block.to_numpy())
     rows = []
     for m in methods:
         e = (c[m] - c.pave_obs).to_numpy()
@@ -420,7 +419,7 @@ def night(_):
     t = pd.read_pickle(cached)
     cols = [c for c in t.columns if c.count("|") >= 2]
     c = t[~t.day].dropna(subset=["pave_obs", "air_obs", *cols])
-    boot = pc.Boot(c.block.to_numpy())
+    boot = pavement_protocol.Boot(c.block.to_numpy())
     table = stats(c, ["A_air", "A_obsair", *cols], boot, ref="era5|brutsaert|flat")
     table.to_csv(OUT / "night_runs.csv", index=False)
     # Shapley attribution over forcing, longwave formula and terrain (night bias and MAE).
@@ -541,30 +540,32 @@ def joined(terrain, pairs, cfg, **kw):
 def mae(m, part="all"):
     e = (m.pred - m.pave_obs).abs()
     if part == "day":
-        e = e[m.solar0 > pc.DAY_W_M2]
+        e = e[m.solar0 > pavement_protocol.DAY_W_M2]
     elif part == "night":
-        e = e[m.solar0 <= pc.DAY_W_M2]
+        e = e[m.solar0 <= pavement_protocol.DAY_W_M2]
     return float(e.mean())
 
 
 def fit(args):
     """Bounded Nelder-Mead (10C.5A bounds, logit coordinates) for one fold."""
     name, train, base, terrain, part = args
-    bounds = np.array([v[1:] for v in pc.FREE.values()])
-    z0 = pc.to_unit(np.array([v[0] for v in pc.FREE.values()]), *bounds.T)
+    bounds = np.array([v[1:] for v in pavement_protocol.FREE.values()])
+    z0 = pavement_protocol.to_unit(
+        np.array([v[0] for v in pavement_protocol.FREE.values()]), *bounds.T
+    )
 
     def loss(z):
-        x = pc.from_unit(z, *bounds.T)
-        return mae(joined(terrain, train, base.with_(**dict(zip(pc.FREE, x)))), part)
+        x = pavement_protocol.from_unit(z, *bounds.T)
+        return mae(joined(terrain, train, base.with_(**dict(zip(pavement_protocol.FREE, x)))), part)
 
     r = minimize(loss, z0, method="Nelder-Mead", options=dict(xatol=0.02, fatol=1e-3, maxiter=120))
-    x = pc.from_unit(r.x, *bounds.T)
+    x = pavement_protocol.from_unit(r.x, *bounds.T)
     return dict(
         fold=name,
         part=part,
         terrain=terrain,
         sky=base.sky,
-        **dict(zip(pc.FREE, x)),
+        **dict(zip(pavement_protocol.FREE, x)),
         train_mae=r.fun,
     )
 
@@ -601,7 +602,7 @@ def jacobian_corr(terrain, pairs, cfg, names):
 def identify(_):
     OUT.mkdir(parents=True, exist_ok=True)
     data = pc.inputs()
-    cal_pairs = pc.eligible(data["coverage"], pc.CALIBRATION)
+    cal_pairs = pavement_protocol.eligible(data["coverage"], pavement_protocol.CALIBRATION)
     literature = lit()
     # 1. Longwave formulation and terrain chosen on calibration winters, literature parameters.
     t, _ = base_table("calibration")
@@ -612,7 +613,7 @@ def identify(_):
             t = add(t, name, predict(forc_cached(terrain), cal_pairs, literature.with_(sky=sky)))
             names.append(name)
     c = t.dropna(subset=["pave_obs", *names])
-    boot = pc.Boot(c.block.to_numpy())
+    boot = pavement_protocol.Boot(c.block.to_numpy())
     sel = stats(c, names, boot, ref="brutsaert|flat")
     for name in names:
         sky, ter = name.split("|")
@@ -670,7 +671,7 @@ def identify(_):
     pd.concat(corr).to_csv(OUT / "correlations.csv", index=False)
     # 3. Day-only and night-only fits (diagnostic), then grouped CV of the selected physics.
     jobs = [("all", cal_pairs, literature, False, part) for part in ("day", "night")]
-    folds = pc.folds(cal_pairs)
+    folds = pavement_protocol.folds(cal_pairs)
     jobs += [(n, tr, new_lit, terrain, "all") for n, tr, _ in folds] + [
         ("all", cal_pairs, new_lit, terrain, "all")
     ]
@@ -687,8 +688,8 @@ def runtime(cfg, forc, pair, history_h, repeats=5):
     """Wall time for one location: hourly bare column over the extra history, then the
     10-minute window with stores (the app's per-location cost)."""
     f = forc[pair]
-    i = f.index.get_loc(pd.Timestamp(f"{pc.WINTER_START[pair[1]]}-12-31", tz="UTC"))
-    window = min(history_h, pc.HISTORY_H)
+    i = f.index.get_loc(pd.Timestamp(f"{pavement_protocol.WINTER_START[pair[1]]}-12-31", tz="UTC"))
+    window = min(history_h, pavement_protocol.HISTORY_H)
     spin = history_h - window
     arr = {k: f[k].to_numpy(float)[None, i - history_h : i + 25] for k in KEYS}
     best = np.inf
@@ -705,7 +706,7 @@ def runtime(cfg, forc, pair, history_h, repeats=5):
 
 def init(_):
     data = pc.inputs()
-    pairs = pc.eligible(data["coverage"], pc.DEVELOPMENT)
+    pairs = pavement_protocol.eligible(data["coverage"], pavement_protocol.DEVELOPMENT)
     cal = cal_5a()
     forc = forc_cached(False)
     t, _ = base_table("development")
@@ -719,7 +720,7 @@ def init(_):
         t = add(t, k, v)
     names = list(runs)
     c = t.dropna(subset=["pave_obs", *names])
-    boot = pc.Boot(c.block.to_numpy())
+    boot = pavement_protocol.Boot(c.block.to_numpy())
     res = stats(c, names, boot, ref="full season")
     ref = c["full season"].to_numpy()
     for n in names:
@@ -733,7 +734,10 @@ def init(_):
             forc,
             pair,
             int(
-                (pd.Timestamp(f"{pc.WINTER_START[pair[1]]}-12-31", tz="UTC") - forc[pair].index[0])
+                (
+                    pd.Timestamp(f"{pavement_protocol.WINTER_START[pair[1]]}-12-31", tz="UTC")
+                    - forc[pair].index[0]
+                )
                 / pd.Timedelta(hours=1)
             ),
         )
@@ -747,37 +751,15 @@ def init(_):
     print(res.round(3).to_string(index=False))
 
 
-def timing(c, methods, hits=(1, 3, 6), window_h=12):
-    rows = []
-    for m in methods:
-        dt, n_pred = [], 0
-        for _, g in c.groupby(["site", "winter"]):
-            g = g.set_index("time_utc").sort_index().tz_convert(None)
-            g = g.reindex(pd.date_range(g.index[0], g.index[-1], freq="h"))
-            o, p = pc.events(g.pave_obs), pc.events(g[m].where(g.pave_obs.notna()))
-            n_pred += len(p)
-            for kind in ("freeze", "thaw"):
-                pt = pd.to_datetime(p.time[p.kind == kind]).to_numpy()
-                for t0 in pd.to_datetime(o.time[o.kind == kind]).to_numpy():
-                    d = (pt - t0) / np.timedelta64(1, "h") if len(pt) else np.array([np.nan])
-                    near = d[np.nanargmin(np.abs(d))] if np.isfinite(d).any() else np.nan
-                    dt.append(near if abs(near) <= window_h else np.nan)
-        d = np.abs(np.array(dt))
-        r = dict(method=m, obs_events=len(d), pred_events=n_pred)
-        r |= {f"within_{h}h": float(np.mean(d <= h)) for h in hits}
-        rows.append(r)
-    return pd.DataFrame(rows)
-
-
 def scores(c, methods, ref):
-    boot = pc.Boot(c.block.to_numpy())
+    boot = pavement_protocol.Boot(c.block.to_numpy())
     out = stats(c, methods, boot, ref=ref)
     obs = c.pave_obs.to_numpy()
-    band = (obs >= pc.BAND[0]) & (obs <= pc.BAND[1])
+    band = (obs >= pavement_protocol.BAND[0]) & (obs <= pavement_protocol.BAND[1])
     for i, m in enumerate(methods):
         p = c[m].to_numpy()
         e = p - obs
-        f = pc.freezing(p, obs)
+        f = pavement_protocol.freezing(p, obs)
         fp = ((p <= 0) & (obs > 0)).sum()
         extra = dict(
             rmse=np.sqrt(np.mean(e**2)),
@@ -806,7 +788,7 @@ def evaluate(_):
     new_lit = lit().with_(sky=sel["sky"])
     ter = sel["terrain"]
     best = refit[(refit.fold == "all") & (refit.part == "all")].iloc[0]
-    new_cal = new_lit.with_(**{k: float(best[k]) for k in pc.FREE})
+    new_cal = new_lit.with_(**{k: float(best[k]) for k in pavement_protocol.FREE})
     init_choice = json.loads((OUT / "init_choice.json").read_text())
     out = {}
     for part in ("development", "calibration"):
@@ -840,9 +822,15 @@ def evaluate(_):
                 t = add(t, f"hyp_svf_minus_{cut:g}", predict(f2, pairs, new_cal))
         else:
             oof = []
-            for name, _, test in pc.folds(pairs):
+            for name, _, test in pavement_protocol.folds(pairs):
                 r = refit[(refit.fold == name) & (refit.part == "all")].iloc[0]
-                oof.append(predict(forc, test, new_lit.with_(**{k: float(r[k]) for k in pc.FREE})))
+                oof.append(
+                    predict(
+                        forc,
+                        test,
+                        new_lit.with_(**{k: float(r[k]) for k in pavement_protocol.FREE}),
+                    )
+                )
             t = add(t, "N_calibrated", pd.concat(oof))
             old = pd.read_pickle(pc.OUT / "table.pkl")[["site", "winter", "time_utc", "E_oof"]]
             t = t.merge(old.rename(columns={"E_oof": "E_5A_oof"}), how="left")
@@ -882,7 +870,7 @@ def evaluate(_):
         print(out[k].round(3).to_string(index=False))
 
 
-INK, GRID, MUTED = pc.INK, pc.GRID, pc.MUTED
+INK, GRID, MUTED = figures.INK, figures.GRID, figures.MUTED
 COLOR = {"A_air": MUTED, "B_production": "#f47230", "E_5A": "#257de0", "N_literature": "#00b894"}
 COLOR |= {"N_calibrated": "#6a4ce2", "N_calibrated_practical": "#e24d8b", "E_5A_oof": "#257de0"}
 LABEL = {
@@ -898,7 +886,7 @@ LABEL = {
 
 def plots(_):
     FIG.mkdir(parents=True, exist_ok=True)
-    style = pc._style
+    style = figures.style
     # Night decomposition: Shapley steps and strata.
     runs = pd.read_csv(OUT / "night_runs.csv").set_index("method")
     shap = pd.read_csv(OUT / "night_shapley.csv")
@@ -961,7 +949,7 @@ def plots(_):
     # Sensitivity profiles with the 10C.5A bounds.
     prof = pd.read_csv(OUT / "profiles.csv")
     fig, axes = plt.subplots(1, 3, figsize=(11, 3.6), sharey=True)
-    for ax, (p_, (_, lo, hi)) in zip(axes, pc.FREE.items()):
+    for ax, (p_, (_, lo, hi)) in zip(axes, pavement_protocol.FREE.items()):
         ax.axvspan(lo, hi, color="#f2a600", alpha=0.12, lw=0)
         for (model, part), g in (
             prof[prof.parameter == p_]

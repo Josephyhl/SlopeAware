@@ -14,13 +14,13 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from slopeaware.maps.client import GeoClient  # noqa: E402
-from slopeaware.weather import sources as src  # noqa: E402
-from slopeaware.weather.timeline import (  # noqa: E402
+from slopeaware.maps.client import GeoClient
+from slopeaware.weather import sources as src
+from slopeaware.weather.timeline import (
     group_by_cell,
     hourly,
     indicators,

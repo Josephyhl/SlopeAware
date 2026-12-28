@@ -10,19 +10,19 @@ The simulator and its parameters are not changed; nothing is calibrated.
 """
 
 import argparse
-import sys
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from slopeaware.research import observations
+from slopeaware.research.observations import CODES, MADIS
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import external_validation_10c4c as ev  # noqa: E402
 
 OUT = ROOT / "data/experiments/observation_audit_10c4d"
 FIG = ROOT / "docs/figures/observation_audit_10c4d"
@@ -32,42 +32,20 @@ HIST = {f"{y}-{str(y + 1)[2:]}": (f"{y}-12-01", f"{y + 1}-04-01") for y in range
 def fetch_history(_):
     for w, (a, b) in HIST.items():
         a, b = pd.Timestamp(a), pd.Timestamp(b)
-        for sid, (net, *_) in ev.SITES.items():
+        for sid, (net, *_) in observations.SITES.items():
             q = {"network": net, "stations": sid, "vars": ("tmpf", "dwpf", "tfs0", "tfs0_text")}
             q |= {"what": "txt", "delim": "comma", "tz": "UTC", "gis": "no"}
             for k, t in (("1", a), ("2", b)):
                 q |= {f"year{k}": t.year, f"month{k}": t.month, f"day{k}": t.day}
                 q |= {f"hour{k}": 0, f"minute{k}": 0}
-            ev.get(f"{ev.IEM}/cgi-bin/request/rwis.py", q, ev.RAW / f"hist_{sid}_{w}.csv")
-    print("history cached in", ev.RAW)
+            observations.get(
+                f"{observations.IEM}/cgi-bin/request/rwis.py",
+                q,
+                observations.RAW / f"hist_{sid}_{w}.csv",
+            )
+    print("history cached in", observations.RAW)
 
 
-# MADIS road-state enumeration (madis.ncep.noaa.gov/sfc_notes.shtml, note 17), copied verbatim by
-# IEM. Code -> (label, harmonised class, evaluation group, evidence). "direct": the sensor measures
-# it (water film); "inferred": derived from film, temperature and chemical concentration;
-# "alert": a warning, not a state. MADIS documents the range as 0-17, so its validity check
-# rejects Slush (18) although IEM keeps it.
-MADIS = {
-    1: ("Dry", "dry", "bare_dry", "direct"),
-    2: ("Moist", "moist", "bare_liquid", "direct"),
-    3: ("Moist and chemically treated", "chemically_moist", "bare_liquid", "inferred"),
-    4: ("Wet", "wet", "bare_liquid", "direct"),
-    5: ("Wet and chemically treated", "chemically_wet", "bare_liquid", "inferred"),
-    6: ("Ice", "ice", "frozen", "inferred"),
-    7: ("Frost", "frost", "frozen", "inferred"),
-    8: ("Snow", "snow", "frozen", "inferred"),
-    9: ("Snow/Ice Watch", "snow_ice_watch", "alert", "alert"),
-    10: ("Snow/Ice Warning", "snow_or_ice", "frozen", "inferred"),
-    11: ("Wet Above Freezing", "wet", "bare_liquid", "direct"),
-    12: ("Wet Below Freezing", "wet_below_freezing", "bare_liquid", "inferred"),
-    13: ("Absorption", "absorption", "bare_liquid", "inferred"),
-    14: ("Absorption at Dewpoint", "absorption", "bare_liquid", "inferred"),
-    15: ("Dew", "dew", "bare_liquid", "direct"),
-    16: ("Black Ice Warning", "black_ice_warning", "alert", "alert"),
-    17: ("Other", "unknown", None, "none"),
-    18: ("Slush", "slush", "frozen", "inferred"),
-}
-CODES = {label: rest for label, *rest in MADIS.values()}
 CODE_NUM = {label: k for k, (label, *_) in MADIS.items()}
 GROUPS = ("bare_dry", "bare_liquid", "frozen", "alert")
 SEMANTICS = {"VT": "consistent", "NH": "inconsistent", "MA": "none at the sites used"}
@@ -99,7 +77,11 @@ def net(site):
 
 def hourly():
     """10C.4C hourly table with precipitation timing, day/night and harmonised codes."""
-    h = pd.read_pickle(ev.OUT / "hourly.pkl").reset_index().sort_values(["site", "time_utc"])
+    h = (
+        pd.read_pickle(observations.TABLES / "hourly.pkl")
+        .reset_index()
+        .sort_values(["site", "time_utc"])
+    )
     h["net"] = h.site.map(net)
     precip = (h.asos_precip_mm >= 0.25) | h.asos_type.isin(["snow", "rain", "freezing"])
     h["precip"] = precip.where(h.asos_precip_mm.notna() | h.asos_type.notna())
@@ -116,11 +98,11 @@ def hourly():
     return h
 
 
-def raw_rwis(prefix="rwis", winters=ev.WINTERS):
+def raw_rwis(prefix="rwis", winters=observations.WINTERS):
     frames = []
     for w in winters:
-        for sid in ev.SITES:
-            d = pd.read_csv(ev.RAW / f"{prefix}_{sid}_{w}.csv", low_memory=False)
+        for sid in observations.SITES:
+            d = pd.read_csv(observations.RAW / f"{prefix}_{sid}_{w}.csv", low_memory=False)
             d["t"] = pd.to_datetime(d.obtime)
             a, b = winters[w]
             frames.append(d[(d.t >= a) & (d.t < b)].assign(site=sid, winter=w))
@@ -135,7 +117,7 @@ def temperature_qc(d):
     rows = []
     for (sid, w), g in d.groupby(["site", "winter"]):
         g = g.dropna(subset=["pave"])
-        a, b = (pd.Timestamp(x) for x in ev.WINTERS[w])
+        a, b = (pd.Timestamp(x) for x in observations.WINTERS[w])
         hours = g.t.dt.floor("h").nunique()
         dt = g.t.diff().dt.total_seconds() / 60
         jump = g.pave.diff().abs()
@@ -159,10 +141,10 @@ def temperature_qc(d):
 
 
 def inventory(d, h, qc):
-    sites = pd.read_csv(ev.OUT / "sites.csv").set_index("site")
+    sites = pd.read_csv(observations.TABLES / "sites.csv").set_index("site")
     meta = {}
     for n in ("VT", "NH", "MA"):
-        for f in pd.read_json(ev.RAW / f"net_{n}_RWIS.json").features:
+        for f in pd.read_json(observations.RAW / f"net_{n}_RWIS.json").features:
             meta[f["properties"]["sid"]] = f["properties"]
     rows = []
     for sid, s in sites.iterrows():
@@ -285,11 +267,11 @@ def harmonisation(fp):
 
 
 def history_table():
-    winters = HIST | ev.WINTERS
+    winters = HIST | observations.WINTERS
     rows = []
     for w in winters:
-        for sid in ev.SITES:
-            p = ev.RAW / (f"hist_{sid}_{w}.csv" if w in HIST else f"rwis_{sid}_{w}.csv")
+        for sid in observations.SITES:
+            p = observations.RAW / (f"hist_{sid}_{w}.csv" if w in HIST else f"rwis_{sid}_{w}.csv")
             if p.read_text().startswith("Sorry"):  # IEM: no archive for that period
                 rows.append(dict(winter=w, site=sid, reports=0))
                 continue
@@ -323,12 +305,12 @@ def history_table():
 
 def holdout_candidates():
     """Online stations never downloaded in 10C.4C/D. Metadata only: no observations are read."""
-    used = pd.read_csv(ev.OUT / "sites.csv")
+    used = pd.read_csv(observations.TABLES / "sites.csv")
     rows = []
     for n in ("VT", "NH", "MA"):
-        for f in pd.read_json(ev.RAW / f"net_{n}_RWIS.json").features:
+        for f in pd.read_json(observations.RAW / f"net_{n}_RWIS.json").features:
             p, (lon, lat) = f["properties"], f["geometry"]["coordinates"]
-            if p["sid"] in ev.SITES or not p["online"]:
+            if p["sid"] in observations.SITES or not p["online"]:
                 continue
             km = 6371 * np.hypot(
                 np.radians(used.lat - lat), np.radians(used.lon - lon) * np.cos(np.radians(lat))
@@ -393,11 +375,11 @@ def frame():
     """One row per site-hour: observations, factors, model and baseline predictions."""
     h = hourly()
     h = h.merge(storm_blocks(h), on=["time_utc", "winter"])
-    j = pd.read_pickle(ev.OUT / "joined.pkl")
+    j = pd.read_pickle(observations.TABLES / "joined.pkl")
     j = j[j.scenario.isin(["none", "plowed_3h"])]
     j = j.assign(
         key=j.forcing.astype(str) + np.where(j.scenario == "none", "", "_plowed3h"),
-        frozen=j.condition.isin(ev.FROZEN_MODEL),
+        frozen=j.condition.isin(observations.FROZEN_MODEL),
     )
     m = j.pivot_table(
         index=["time_utc", "site"],
@@ -565,7 +547,7 @@ def attribution(d):
     x["outcome"] = np.select(
         [p & o, p & ~o, ~p & o], ["hit", "false alarm", "miss"], "correct bare"
     )
-    j = pd.read_pickle(ev.OUT / "joined.pkl")
+    j = pd.read_pickle(observations.TABLES / "joined.pkl")
     j = j[(j.forcing == "era5") & (j.scenario == "none")][["time_utc", "site", "condition"]]
     x = x.merge(j, on=["time_utc", "site"], how="left")
     rows = []
@@ -599,7 +581,7 @@ def ambiguity(d, boot):
 
 
 def confusion(d):
-    j = pd.read_pickle(ev.OUT / "joined.pkl")
+    j = pd.read_pickle(observations.TABLES / "joined.pkl")
     j = j[(j.forcing == "era5") & (j.scenario == "none")][["time_utc", "site", "condition"]]
     x = d[d.code.notna()].merge(j, on=["time_utc", "site"])
     t = x.groupby(["net", "code", "condition"], observed=True).size().rename("hours").reset_index()

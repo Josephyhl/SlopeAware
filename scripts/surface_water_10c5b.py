@@ -12,7 +12,6 @@ Reuses the 10C.5A and 10C.5A.1 inputs; protocol in docs/surface_water_protocol_1
 import argparse
 import itertools
 import json
-import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -20,19 +19,18 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from scipy.optimize import minimize  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pavement_calibration_10c5a as pc
+import pavement_night_10c5a1 as pn
+from scipy.optimize import minimize
+
+from slopeaware.research import figures, observations, pavement_protocol
+from slopeaware.surface import pavement_v2 as pv
+from slopeaware.surface import surface_water as sw
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import external_validation_10c4c as ev  # noqa: E402
-import pavement_calibration_10c5a as pc  # noqa: E402
-import pavement_night_10c5a1 as pn  # noqa: E402
-
-from slopeaware.surface import pavement_v2 as pv  # noqa: E402
-from slopeaware.surface import surface_water as sw  # noqa: E402
 
 OUT = ROOT / "data/experiments/surface_water_10c5b"
 FIG = ROOT / "docs/figures/surface_water_10c5b"
@@ -55,7 +53,7 @@ def baseline():
     sel = json.loads((pn.OUT / "selection.json").read_text())
     refit = pd.read_csv(pn.OUT / "refit.csv")
     best = refit[(refit.fold == "all") & (refit.part == "all")].iloc[0]
-    return pn.lit().with_(sky=sel["sky"], **{k: float(best[k]) for k in pc.FREE})
+    return pn.lit().with_(sky=sel["sky"], **{k: float(best[k]) for k in pavement_protocol.FREE})
 
 
 _F = {}
@@ -64,7 +62,7 @@ _F = {}
 def forcing(terrain=True):
     if terrain not in _F:
         f = pn.frames(terrain)
-        meta = ev.stations()
+        meta = observations.stations()
         _F[terrain] = {
             k: v.assign(pressure=float(sw.pressure_hpa(meta[k[0]]["z"]))) for k, v in f.items()
         }
@@ -92,13 +90,16 @@ def run(
     out = []
     for chunk in itertools.batched(pairs, 12):
         extra = ("plow", "salt_g_m2") if treatment is not None else ()
-        keys, arr = [], {k: [] for k in (*pn.KEYS, *extra, "sky_view", "pressure_hpa")}
+        keys, arr = (
+            [],
+            {k: [] for k in (*pavement_protocol.KEYS, *extra, "sky_view", "pressure_hpa")},
+        )
         for sid, w in chunk:
             f = forc[sid, w]
-            days = pn.days_of(w)
+            days = pavement_protocol.days_of(w)
             i0 = f.index.get_indexer(days - pd.Timedelta(hours=store_h))
             idx = i0[:, None] + np.arange(store_h + 25)
-            for k in pn.KEYS:
+            for k in pavement_protocol.KEYS:
                 arr[k].append(f[k].to_numpy(float)[idx])
             for k in extra:
                 arr[k].append(events[sid, w][k].reindex(f.index).to_numpy(float)[idx])
@@ -247,7 +248,7 @@ def score_surface(t, methods, ref=REF):
     """Vermont surface codes (dry, liquid, frozen; alert and unknown excluded)."""
     v = t[t.surface.isin(["bare_dry", "bare_liquid", "frozen"])]
     v = v.dropna(subset=[f"{m}:water" for m in methods])
-    boot = pc.Boot(v.block.to_numpy())
+    boot = pavement_protocol.Boot(v.block.to_numpy())
     rows = []
     for m in methods:
         c = surface_counts(v.surface, state(v, m))
@@ -267,10 +268,10 @@ def score_surface(t, methods, ref=REF):
 
 def score_temperature(t, methods, ref=REF):
     c = t.dropna(subset=["pave_obs", *[f"{m}:pred" for m in methods]])
-    boot = pc.Boot(c.block.to_numpy())
+    boot = pavement_protocol.Boot(c.block.to_numpy())
     obs = c.pave_obs.to_numpy()
     day = c.day.to_numpy()
-    band = (obs >= pc.BAND[0]) & (obs <= pc.BAND[1])
+    band = (obs >= pavement_protocol.BAND[0]) & (obs <= pavement_protocol.BAND[1])
     rows = []
     for m in methods:
         p = c[f"{m}:pred"].to_numpy()
@@ -286,7 +287,7 @@ def score_temperature(t, methods, ref=REF):
             night_bias=e[~day].mean(),
             band_mae=np.abs(e[band]).mean(),
         )
-        f = pc.freezing(p, obs)
+        f = pavement_protocol.freezing(p, obs)
         r |= {k: f[k] for k in ("precision", "recall", "f1")}
         r["false_freeze_per_1000"] = 1000 * ((p <= 0) & (obs > 0)).sum() / max((obs > 0).sum(), 1)
         if m != ref and ref in methods:
@@ -407,24 +408,30 @@ def fit(args):
         _OBS["obs"] = pc.inputs()["obs"][["site", "winter", "time_utc", "pave_obs"]]
     obs = _OBS["obs"]
     base = baseline()
-    bounds = np.array([v[1:] for v in pc.FREE.values()])
-    z0 = pc.to_unit(np.array([v[0] for v in pc.FREE.values()]), *bounds.T)
+    bounds = np.array([v[1:] for v in pavement_protocol.FREE.values()])
+    z0 = pavement_protocol.to_unit(
+        np.array([v[0] for v in pavement_protocol.FREE.values()]), *bounds.T
+    )
 
     def loss(z):
-        cfg = base.with_(**dict(zip(pc.FREE, pc.from_unit(z, *bounds.T))))
+        cfg = base.with_(
+            **dict(zip(pavement_protocol.FREE, pavement_protocol.from_unit(z, *bounds.T)))
+        )
         m = run(train, cfg, moisture).merge(obs, on=["site", "winter", "time_utc"])
         return float((m.pred - m.pave_obs).abs().mean())
 
     r = minimize(loss, z0, method="Nelder-Mead", options=dict(xatol=0.02, fatol=1e-3, maxiter=120))
-    x = pc.from_unit(r.x, *bounds.T)
-    return dict(fold=name, **dict(zip(pc.FREE, x)), train_mae=r.fun, evals=r.nfev)
+    x = pavement_protocol.from_unit(r.x, *bounds.T)
+    return dict(fold=name, **dict(zip(pavement_protocol.FREE, x)), train_mae=r.fun, evals=r.nfev)
 
 
 def calibrate(_):
     data = pc.inputs()
-    pairs = pc.eligible(data["coverage"], pc.CALIBRATION)
+    pairs = pavement_protocol.eligible(data["coverage"], pavement_protocol.CALIBRATION)
     m = adopted_moisture()
-    jobs = [(name, train, m) for name, train, _ in pc.folds(pairs)] + [("all", pairs, m)]
+    jobs = [(name, train, m) for name, train, _ in pavement_protocol.folds(pairs)] + [
+        ("all", pairs, m)
+    ]
     with ProcessPoolExecutor(WORKERS) as ex:
         res = pd.DataFrame(list(ex.map(fit, jobs)))
     res.to_csv(OUT / "refit.csv", index=False)
@@ -475,7 +482,7 @@ def drying(t, methods, horizon=HORIZON_H):
 def drying_scores(ev_, methods, ref=REF):
     e = ev_.dropna(subset=["obs"])
     blocks = e.block.to_numpy()
-    boot = pc.Boot(blocks)
+    boot = pavement_protocol.Boot(blocks)
     rows = []
     for m in methods:
         both = e[m].notna().to_numpy()
@@ -552,7 +559,7 @@ def evaluate(_):
     m = adopted_moisture()
     refit = pd.read_csv(OUT / "refit.csv")
     best = refit[refit.fold == "all"].iloc[0]
-    cal = base.with_(**{k: float(best[k]) for k in pc.FREE})
+    cal = base.with_(**{k: float(best[k]) for k in pavement_protocol.FREE})
     final = "F_recalibrated"
     out = {}
     for part in ("development", "calibration"):
@@ -565,9 +572,11 @@ def evaluate(_):
             t = attach(t, "B_stores_30d", run(pairs, base, None, store_h=HISTORY_H))
         else:
             oof = []
-            for name, _, test in pc.folds(pairs):
+            for name, _, test in pavement_protocol.folds(pairs):
                 r = refit[refit.fold == name].iloc[0]
-                oof.append(run(test, base.with_(**{k: float(r[k]) for k in pc.FREE}), m))
+                oof.append(
+                    run(test, base.with_(**{k: float(r[k]) for k in pavement_protocol.FREE}), m)
+                )
             t = attach(t, final, pd.concat(oof))
         methods = ["A_production", REF, adopted, final]
         methods += ["F_stores_30d", "B_stores_30d"] if part == "development" else []
@@ -577,7 +586,9 @@ def evaluate(_):
         out[f"bins_{part}"] = by_bin(t, methods)
         ev_ = drying(t, methods)
         ev_ = ev_.merge(
-            pc.blocks(pc.inputs()["forcing"], pairs).rename(columns={"time_utc": "end"}),
+            pavement_protocol.blocks(pc.inputs()["forcing"], pairs).rename(
+                columns={"time_utc": "end"}
+            ),
             on=["end", "winter"],
             how="left",
         )
@@ -597,13 +608,13 @@ def evaluate(_):
                 recalibrated_preferred=bool(r.dmae_hi < 0 and q.d_false_frozen_rate_lo <= 0),
                 dmae_recalibrated_vs_fixed=[r.dmae, r.dmae_lo, r.dmae_hi],
                 albedo_at_bound=bool(best.albedo_asphalt >= 0.245),
-                refit_all=dict(best[list(pc.FREE)].astype(float)),
+                refit_all=dict(best[list(pavement_protocol.FREE)].astype(float)),
             )
             decision["recommended"] = final if decision["recalibrated_preferred"] else adopted
             decision["stores_30d_mae_vs_72h"] = float(
                 s30.set_index("method").loc["F_stores_30d"].dmae
             )
-        out[f"timing_{part}"] = pn.timing(
+        out[f"timing_{part}"] = pavement_protocol.timing(
             t.rename(columns={f"{x}:pred": x for x in methods}).dropna(subset=["pave_obs"]),
             methods,
         )
@@ -629,7 +640,7 @@ def verify(_):
     """Runtime per location and time-step convergence on real development forcing."""
     base = baseline()
     m = adopted_moisture()
-    pairs = pc.eligible(pc.inputs()["coverage"], pc.DEVELOPMENT)
+    pairs = pavement_protocol.eligible(pc.inputs()["coverage"], pavement_protocol.DEVELOPMENT)
     vt = [p for p in pairs if p[0].startswith("VT")][:2]
     ref = run(vt, base, m, minutes=1)
     rows = []
@@ -660,8 +671,13 @@ def verify(_):
         for _ in range(5):
             t0 = time.perf_counter()
             f = forc[pair]
-            i = f.index.get_loc(pd.Timestamp(f"{pc.WINTER_START[pair[1]]}-12-31", tz="UTC"))
-            arr = {k: f[k].to_numpy(float)[None, i - HISTORY_H : i + 25] for k in pn.KEYS}
+            i = f.index.get_loc(
+                pd.Timestamp(f"{pavement_protocol.WINTER_START[pair[1]]}-12-31", tz="UTC")
+            )
+            arr = {
+                k: f[k].to_numpy(float)[None, i - HISTORY_H : i + 25]
+                for k in pavement_protocol.KEYS
+            }
             arr |= dict(
                 sky_view=np.array([f.svf.iloc[0]]), pressure_hpa=np.array([f.pressure.iloc[0]])
             )
@@ -681,7 +697,7 @@ def verify(_):
     print(pd.DataFrame(times).round(3).to_string(index=False))
 
 
-INK, GRID, MUTED = pc.INK, pc.GRID, pc.MUTED
+INK, GRID, MUTED = figures.INK, figures.GRID, figures.MUTED
 
 
 COLOR = {
@@ -708,7 +724,7 @@ LABEL = {
 
 def plots(_):
     FIG.mkdir(parents=True, exist_ok=True)
-    style = pc._style
+    style = figures.style
     order = ["A_production", REF, "C_evaporation", "D_drainage", "E_dew_frost", "E_sublimation"]
     # Ablation: temperature MAE, false frozen alarms, wet/dry balanced accuracy.
     fig, axes = plt.subplots(1, 3, figsize=(12, 3.6), sharey=True)
@@ -828,8 +844,8 @@ def plots(_):
     old = old[old.part == "all"].assign(model="10C.5A.1 (no evaporation)")
     new = pd.read_csv(OUT / "refit.csv").assign(model="10C.5B (evaporation, drainage)")
     fig, axes = plt.subplots(1, 3, figsize=(11, 3.2))
-    for ax, k in zip(axes, pc.FREE):
-        lo, hi = pc.FREE[k][1:]
+    for ax, k in zip(axes, pavement_protocol.FREE):
+        lo, hi = pavement_protocol.FREE[k][1:]
         for j, (d, col) in enumerate(((old, "#257de0"), (new, "#6a4ce2"))):
             folds = d[d.fold != "all"]
             ax.scatter(folds[k], np.full(len(folds), j), color=col, s=18, alpha=0.6)
@@ -897,7 +913,7 @@ def example():
     axes[2].set_xlabel("Hours after the end of rain (ERA5)", fontsize=8)
     for ax in axes[1:]:
         ax.legend(frameon=False, fontsize=7, ncol=2)
-        pc._style(ax, "y")
+        figures.style(ax, "y")
     fig.tight_layout()
     fig.savefig(FIG / "example_episode.png", dpi=160)
     plt.close(fig)

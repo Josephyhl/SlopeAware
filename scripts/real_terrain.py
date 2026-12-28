@@ -13,24 +13,24 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from slopeaware.elevation.dem import sample_corridor, usgs_3dep_sources  # noqa: E402
-from slopeaware.elevation.processing import (  # noqa: E402
+from slopeaware.elevation.dem import sample_corridor, usgs_3dep_sources
+from slopeaware.elevation.processing import (
     GRADE_WINDOWS_M,
     process_profile,
     window_grade,
 )
-from slopeaware.elevation.structures import overpass_structures, structure_spans  # noqa: E402
-from slopeaware.elevation.terrain import (  # noqa: E402
+from slopeaware.elevation.structures import overpass_structures, structure_spans
+from slopeaware.elevation.terrain import (
     combined_sections,
     compare_windows,
     curvature_statistics,
     grade_statistics,
 )
-from slopeaware.maps.client import GEOD, GeoClient  # noqa: E402
+from slopeaware.maps.client import GEOD, GeoClient
 
 ROOT = Path(__file__).resolve().parents[1]
 USER_AGENT = "SlopeAware/0.1 (winter road accessibility research prototype)"

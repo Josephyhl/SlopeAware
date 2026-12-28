@@ -21,51 +21,29 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-import requests  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from slopeaware.surface import reconstruction as rc  # noqa: E402
-from slopeaware.weather import sources as src  # noqa: E402
+from slopeaware.research.observations import (
+    FROZEN_MODEL,
+    HISTORY_H,
+    IEM,
+    OM,
+    RAW,
+    SITES,
+    WINTERS,
+    forcing_frame,
+    get,
+    period,
+    stations,
+)
+from slopeaware.surface import reconstruction as rc
+from slopeaware.weather import sources as src
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data/raw/external_10c4c"
 OUT = ROOT / "data/experiments/external_validation_10c4c"
 FIG = ROOT / "docs/figures/external_validation_10c4c"
-UA = {"User-Agent": "SlopeAware/0.1 (winter road accessibility research prototype)"}
-IEM = "https://mesonet.agron.iastate.edu"
-OM = {
-    "era5": ("https://archive-api.open-meteo.com/v1/archive", "era5_seamless", ""),
-    "gfs": ("https://historical-forecast-api.open-meteo.com/v1/forecast", "gfs_seamless", ""),
-    "fc24": (
-        "https://previous-runs-api.open-meteo.com/v1/forecast",
-        "gfs_seamless",
-        "_previous_day1",
-    ),
-}
-WINTERS = {"2024-25": ("2024-12-01", "2025-04-01"), "2025-26": ("2025-12-01", "2026-04-01")}
-HISTORY_H = 72  # app: dry start 72 h before departure (pipeline.weather.HISTORY_H)
-# RWIS sites: network, road, setting, nearest ASOS. Mountain passes and destination access first.
-SITES = {
-    "VT022": ("VT_RWIS", "VT 105, Jay", "mountain access", "EFK"),
-    "VT023": ("VT_RWIS", "VT 11, Winhall", "mountain access", "RUT"),
-    "VT014": ("VT_RWIS", "VT 9, Woodford", "mountain pass", "DDH"),
-    "VT021": ("VT_RWIS", "VT 103, Mount Holly", "mountain access", "RUT"),
-    "VT018": ("VT_RWIS", "US 2, Cabot", "rural upland", "MPV"),
-    "VT001": ("VT_RWIS", "I-89, Brookfield", "highway summit", "MPV"),
-    "VT026": ("VT_RWIS", "I-89, Waterbury", "valley highway", "MPV"),
-    "NHFN1": ("NH_RWIS", "I-93, Franconia Notch", "mountain pass", "HIE"),
-    "NHFNS": ("NH_RWIS", "I-93 S, Franconia Notch", "mountain pass", "HIE"),
-    "NHLRV": ("NH_RWIS", "NH 112, Lost River", "mountain pass", "1P1"),
-    "001NH": ("NH_RWIS", "I-93 Exit 33, Lincoln", "mountain access", "1P1"),
-    "005NH": ("NH_RWIS", "US 3, Lancaster", "rural upland", "HIE"),
-    "MA012": ("MA_RWIS", "US 20, Hancock", "upland highway", "PSF"),
-    "MA013": ("MA_RWIS", "MA 2, French King Bridge", "bridge", "ORE"),
-    "MA014": ("MA_RWIS", "I-91, Deerfield", "valley highway", "ORE"),
-}
-ASOS_NET = {"EFK": "VT", "RUT": "VT", "DDH": "VT", "MPV": "VT", "HIE": "NH", "1P1": "NH"}
-ASOS_NET |= {"PSF": "MA", "ORE": "MA"}
 RWIS_VARS = ("tmpf", "dwpf", "relh", "sknt", "tfs0", "tfs0_text", "tfs1", "tfs1_text", "subf")
 STATE = {
     "Dry": "dry",
@@ -92,42 +70,6 @@ STATE = {
     "Snow/Ice Warning": "snow_or_ice",
 }
 FROZEN_OBS = ("ice", "snow", "snow_or_ice")
-FROZEN_MODEL = ("fresh_snow", "packed_snow", "ice", "slush", "mixed")
-
-
-def get(url, params, path, kind="text"):
-    if path.exists():
-        return path.read_text()
-    for attempt in range(4):
-        r = requests.get(url, params=params, headers=UA, timeout=180)
-        if r.status_code == 200:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(r.text)
-            time.sleep(0.5)
-            return r.text
-        time.sleep(5 * (attempt + 1))
-    raise RuntimeError(f"{url} {r.status_code} {r.text[:200]}")
-
-
-def period(w, pad_days=0):
-    a, b = (pd.Timestamp(x) for x in WINTERS[w])
-    return a - pd.Timedelta(days=pad_days), b
-
-
-def stations():
-    """Station metadata from the IEM network tables (archive dates, coordinates, elevation)."""
-    path = RAW / "stations.json"
-    if path.exists():
-        return json.loads(path.read_text())
-    meta = {}
-    for net in {n for n, *_ in SITES.values()} | {f"{s}_ASOS" for s in set(ASOS_NET.values())}:
-        body = json.loads(get(f"{IEM}/geojson/network/{net}.geojson", {}, RAW / f"net_{net}.json"))
-        for f in body["features"]:
-            p = f["properties"]
-            lon, lat = f["geometry"]["coordinates"]
-            meta[p["sid"]] = dict(network=net, name=p["sname"], lat=lat, lon=lon, z=p["elevation"])
-    path.write_text(json.dumps(meta))
-    return meta
 
 
 def fetch_rwis(sid, w):
@@ -314,25 +256,6 @@ def match(_):
     hourly = pd.concat(tables).rename_axis("time_utc")
     hourly.to_pickle(OUT / "hourly.pkl")
     print("hourly rows", len(hourly), "sites", len(sites))
-
-
-def forcing_frame(h, kind):
-    """Model-format hourly rows. `obsair` swaps ERA5 air temperature for the RWIS observation."""
-    base = "era5" if kind == "obsair" else kind
-    df = pd.DataFrame(
-        {
-            "temperature_c": h[f"{base}_temperature_c"],
-            "precipitation_mm": h[f"{base}_precipitation_mm"],
-            "rain_mm": h[f"{base}_rain_mm"],
-            "snowfall_cm": h[f"{base}_snowfall_cm"],
-            "wind_speed_mps": h[f"{base}_wind_speed_mps"],
-            "shortwave_radiation_w_m2": h[f"{base}_shortwave_radiation_w_m2"],
-            "source": "era5" if base == "era5" else "open_meteo",
-        }
-    )
-    if kind == "obsair":
-        df["temperature_c"] = h.air_obs.interpolate(limit=2, limit_area="inside")
-    return df
 
 
 def surface_task(args):

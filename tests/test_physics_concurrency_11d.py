@@ -9,11 +9,12 @@ from slopeaware.dataset import generation
 from slopeaware.experimental import integrated as it
 from slopeaware.experimental import route_simulation as rs
 from slopeaware.experimental import vehicle_dynamics as vd
+from slopeaware.research import vehicle_scenarios as vs
 from slopeaware.risk import monte_carlo
 from slopeaware.risk.monte_carlo import Physics, current
 from tests import test_physics_regression_11d as reg
 from tests.test_model_integration import VEHICLE, straight  # noqa: F401
-from tests.test_physics_injection_11d import SEDAN, VV
+from tests.test_physics_injection_11d import SEDAN
 from tests.test_pipeline import dem  # noqa: F401
 
 CASES = (
@@ -37,7 +38,7 @@ def _validation(physics):
     names = it.PHYSICS[physics]
     density = 150.0 if physics == "phys-exp2" else None
     with it.applied(names, SEDAN, density=density):
-        route = VV.label(SEDAN, VV.state("packed_snow"), 12, stops=(150.0,), samples=120)
+        route = vs.label(SEDAN, vs.state("packed_snow"), 12, stops=(150.0,), samples=120)
     return reg._digest(route)
 
 

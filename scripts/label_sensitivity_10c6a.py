@@ -13,7 +13,6 @@ Labels are synthetic constraint-exceedance rates, not accident probabilities.
 
 import argparse
 import json
-import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -21,21 +20,29 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from slopeaware.dataset.generation import RATES, run_one
+from slopeaware.experimental.label_candidates import Candidate, applied
+from slopeaware.research.figures import GRID, INK, MUTED, SLOTS, style
+from slopeaware.research.label_plan import (
+    BANDS,
+    CATEGORY,
+    CONFIG,
+    DATA,
+    PLAN,
+    PRIMARY,
+    category,
+    plan_rows,
+    strata,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 
-from slopeaware.dataset.generation import RATES, run_one  # noqa: E402
-from slopeaware.experimental.label_candidates import Candidate, applied  # noqa: E402
-
-DATA = ROOT / "data/datasets/v2_dynamic_50k"
-CONFIG = ROOT / "configs/dataset_v2_dynamic_50k.json"
 OUT = ROOT / "data/experiments/label_sensitivity_10c6a"
 FIG = ROOT / "docs/figures/label_sensitivity_10c6a"
-PLAN = OUT / "plan.pkl"  # read-only rebuild of the 50k plan (verify_physics_10c4a.plan_rows)
 
 # Wet ice: the ice row (factor 1.0) is the evidence-supported candidate; 0.5 is a stress bound.
 VARIANTS = {
@@ -53,28 +60,7 @@ VARIANTS = {
     ),
 }
 SAMPLE = {"wet_ice": 1500, "slush": None, "snow": 1500, "other": 300}  # None: all rows
-BANDS = (0.25, 0.45)  # app severity: low < 25 %, moderate 25-45 %, high > 45 %
-CATEGORY = ("low", "moderate", "high")
-PRIMARY = "route_exceedance_rate"
 SEED = 2036
-
-
-def strata():
-    """Route strata from metadata and local features. Labels are not read."""
-    m = pd.read_csv(
-        DATA / "metadata.csv",
-        usecols=["scenario_id", "split", "surface_condition", "quality", "tire_type"],
-        index_col=0,
-    )
-    m = m.join(
-        pd.read_csv(DATA / "local.csv", usecols=["scenario_id", "icy_max_water_mm"], index_col=0)
-    )
-    sc = m.surface_condition.fillna("")
-    s = pd.Series("other", index=m.index)
-    s[sc.str.contains("fresh_snow|mixed")] = "snow"
-    s[sc.str.contains("slush")] = "slush"
-    s[m.icy_max_water_mm >= 0.01] = "wet_ice"
-    return m.assign(stratum=s)
 
 
 def sample(_):
@@ -93,9 +79,7 @@ def sample(_):
     counts.to_csv(OUT / "strata.csv")
     print(counts)
     if not PLAN.exists():
-        import verify_physics_10c4a as vp
-
-        vp.plan_rows(str(PLAN))
+        plan_rows(str(PLAN))
 
 
 _PLAN = {}
@@ -146,10 +130,6 @@ def run(args):
                 print(f"{n}/{len(chunks)} chunks", flush=True)
     pd.DataFrame(rows).to_pickle(OUT / "runs.pkl")
     print("runs", len(rows))
-
-
-def category(x):
-    return pd.cut(x, [-np.inf, *BANDS, np.inf], right=False, labels=CATEGORY)
 
 
 def wmean(x, w):
@@ -330,20 +310,6 @@ def analyse(_):
     p.to_pickle(OUT / "paired.pkl")
 
 
-INK, GRID, MUTED = "#1f2328", "#d0d7de", "#8c959f"
-SLOTS = ["#2a7fde", "#ef6c2e", "#1aa37a", "#8a63d2", "#d1408f", "#8c6d1f", "#4c566a"]
-
-
-def _style(ax, grid="x"):
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(MUTED)
-    ax.tick_params(colors=INK, labelsize=8)
-    ax.grid(axis=grid, color=GRID, lw=0.6)
-    ax.set_axisbelow(True)
-
-
 def plots(_):
     FIG.mkdir(parents=True, exist_ok=True)
     o = pd.read_csv(OUT / "overall.csv").set_index("variant").drop("frozen")
@@ -368,7 +334,7 @@ def plots(_):
     fig.legend(frameon=False, fontsize=8, loc="lower center", ncol=2)
     axes[0].set_yticks(y, names, fontsize=8)
     for ax in axes:
-        _style(ax)
+        style(ax, "x")
     fig.suptitle(
         "Eligible routes, 50k-weighted estimates from the stratified sample", fontsize=9, color=INK
     )
@@ -394,7 +360,7 @@ def plots(_):
     ax.axhline(0, color=INK, lw=0.8)
     ax.set_ylabel("Mean signed change in route rate", fontsize=8)
     ax.legend(frameon=False, fontsize=7, ncol=2)
-    _style(ax, "y")
+    style(ax, "y")
     fig.tight_layout()
     fig.savefig(FIG / "change_by_tire.png", dpi=160)
     plt.close(fig)
@@ -419,7 +385,7 @@ def plots(_):
             ax.axhline(b, color=GRID, lw=0.8)
         ax.set_title(name, fontsize=8.5, color=INK)
         ax.set_xlabel("Frozen route rate", fontsize=8)
-        _style(ax, "both")
+        style(ax, "both")
     axes[0].set_ylabel("Candidate route rate", fontsize=8)
     fig.suptitle(
         "Paired labels on sampled eligible routes (lines: app severity bands 25 % and 45 %)",
@@ -543,7 +509,7 @@ def evidence(_):
     ax.set_yticks(y, e.label, fontsize=7)
     ax.set_xlabel("Friction coefficient (or deceleration in g)", fontsize=8)
     ax.legend(frameon=False, fontsize=7, loc="lower right")
-    _style(ax)
+    style(ax, "x")
     fig.tight_layout()
     fig.savefig(FIG / "evidence_vs_registry.png", dpi=160)
     plt.close(fig)

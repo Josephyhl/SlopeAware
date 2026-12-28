@@ -16,9 +16,7 @@ frozen artifacts are unchanged.
 """
 
 import argparse
-import importlib.util
 import json
-import sys
 from concurrent.futures import ProcessPoolExecutor
 from math import atan, cos, hypot, sin
 from pathlib import Path
@@ -26,31 +24,27 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from slopeaware.dataset.generation import RATES, TARGETS, run_one
+from slopeaware.experimental import vehicle_dynamics as vd
+from slopeaware.research import figures, label_plan
+from slopeaware.research import vehicle_scenarios as vs
+from slopeaware.vehicle.forces import G
+from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
+from slopeaware.vehicle.snow_resistance import estimate_snow
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 
-import label_sensitivity_10c6a as ls  # noqa: E402
-
-from slopeaware.dataset.generation import RATES, TARGETS, run_one  # noqa: E402
-from slopeaware.experimental import vehicle_dynamics as vd  # noqa: E402
-from slopeaware.vehicle.forces import G  # noqa: E402
-from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION  # noqa: E402
-from slopeaware.vehicle.snow_resistance import estimate_snow  # noqa: E402
-
-_spec = importlib.util.spec_from_file_location("vv", ROOT / "scripts/vehicle_validation_10c6b.py")
-vv = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(vv)
 
 OUT = ROOT / "data/experiments/vehicle_dynamics_10c6b1"
 FIG = ROOT / "docs/figures/vehicle_dynamics_10c6b1"
 CONFIG = ROOT / "configs/experimental/vehicle_dynamics_exp1.json"
 EXP = vd.MODELS["dyn-exp1"]
 MID = sum(EXP.awd_rear_max) / 2  # the coupling fraction of the central draw (u = 0)
-CRR = vv.CRR
+CRR = vs.CRR
 COMBOS = [
     ("sedan", "fwd"),
     ("sedan", "rwd"),
@@ -84,10 +78,10 @@ PRIMARY = "route_exceedance_rate"
 
 def mu_snow(cond, tire):
     """Central traction mu of the single contact the label uses, and the snow coefficient."""
-    (c, mu, _, _, _), *rest = vv.central(cond, tire, CONDS[cond])
+    (c, mu, _, _, _), *rest = vs.central(cond, tire, CONDS[cond])
     if rest:
         raise ValueError(f"{cond} is a mixture under {CONDS[cond]}")
-    s = estimate_snow(vv.state(cond), None, 140, vv.SNOW).normalized_snow_resistance
+    s = estimate_snow(vs.state(cond), None, 140, vs.SNOW).normalized_snow_resistance
     return mu, s
 
 
@@ -96,12 +90,12 @@ def v2_grade(mu, drivetrain, resist):
     return 100 * t if t >= 0 else np.nan
 
 
-def exp_label(kind, dt, tire, cond, grade, model, start=False, samples=vv.SAMPLES, unc="combined"):
-    v = vv.vehicle(kind, dt, tire)
+def exp_label(kind, dt, tire, cond, grade, model, start=False, samples=vs.SAMPLES, unc="combined"):
+    v = vs.vehicle(kind, dt, tire)
     with vd.applied(model, v):
-        return vv.label(
+        return vs.label(
             v,
-            vv.state(cond),
+            vs.state(cond),
             grade,
             START_SPEED if start else 8.0,
             stops=(STOP,) if start else (),
@@ -222,9 +216,9 @@ def math(_):
         for g in (0.0, 8.0, 16.0):
             for start in (False, True):
                 a = exp_label(kind, dt, "all_season", "packed_snow", g, "v2", start, 200)
-                b = vv.label(
-                    vv.vehicle(kind, dt, "all_season"),
-                    vv.state("packed_snow"),
+                b = vs.label(
+                    vs.vehicle(kind, dt, "all_season"),
+                    vs.state("packed_snow"),
                     g,
                     START_SPEED if start else 8.0,
                     stops=(STOP,) if start else (),
@@ -315,7 +309,7 @@ def _grid_task(args):
                         condition=cond,
                         grade=g,
                         error=err,
-                        **{k: r.get(k, np.nan) for k in vv.RATES},
+                        **{k: r.get(k, np.nan) for k in vs.RATES},
                     )
                 )
     return rows
@@ -346,7 +340,7 @@ def crossings():
         x, y = d.grade.to_numpy(), d[key].to_numpy(float)
         out.append(
             dict(zip(["experiment", "model", "vehicle", "drivetrain", "tire", "condition"], keys))
-            | {f"grade_rate_{int(q * 100):02d}": vv.crossing(x, y, q) for q in (0.05, 0.5, 0.95)}
+            | {f"grade_rate_{int(q * 100):02d}": vs.crossing(x, y, q) for q in (0.05, 0.5, 0.95)}
         )
     c = pd.DataFrame(out)
     c.to_csv(OUT / "crossings.csv", index=False)
@@ -422,24 +416,19 @@ def sensitivity(_):
 _STATE = {}
 
 
+TAGS = ("label_rules", "vehicle_dynamics")
+
+
 def _load():
     import pickle
 
-    _STATE["plan"] = pickle.loads(ls.PLAN.read_bytes())
-    base = json.loads(ls.CONFIG.read_text())
+    _STATE["plan"] = pickle.loads(label_plan.PLAN.read_bytes())
+    base = json.loads(label_plan.CONFIG.read_text())
     _STATE["cfg"] = dict(
         production=base,
         v2=base | {"label_rules": "v2", "vehicle_dynamics": "v2"},
         exp=vd.load_config(CONFIG),
     )
-
-
-def canonical(out):
-    meta = {
-        k: v for k, v in out["metadata"].items() if k not in ("label_rules", "vehicle_dynamics")
-    }
-    diag = {k: v for k, v in out["diagnostics"].items() if k != "runtime_s"}
-    return json.dumps(out | {"metadata": meta, "diagnostics": diag}, sort_keys=True, default=repr)
 
 
 def _pilot_task(ids):
@@ -453,7 +442,8 @@ def _pilot_task(ids):
         exp = vd.run_one(cfgs["exp"], row, road)
         rec = dict(
             scenario_id=i,
-            v2_identical_to_production=canonical(prod) == canonical(v2),
+            v2_identical_to_production=label_plan.canonical(prod, TAGS)
+            == label_plan.canonical(v2, TAGS),
             exp_features_identical=json.dumps(prod["features"], sort_keys=True, default=repr)
             == json.dumps(exp["features"], sort_keys=True, default=repr),
             exp_tag=exp["metadata"]["vehicle_dynamics"],
@@ -469,8 +459,8 @@ def pilot(args):
     import pickle
 
     OUT.mkdir(parents=True, exist_ok=True)
-    by_id, _ = pickle.loads(ls.PLAN.read_bytes())
-    m = ls.strata()
+    by_id, _ = pickle.loads(label_plan.PLAN.read_bytes())
+    m = label_plan.strata()
     d = pd.DataFrame(by_id.values()).set_index("scenario_id").join(m[["quality", "stratum"]])
     d = d[d.quality == "eligible"]
     d["stops"] = np.where(d.stop_positions != "[]", "stops", "no_stops")
@@ -483,20 +473,16 @@ def pilot(args):
     cols = ["drivetrain", "vehicle_type", "tire_type", "stops", "stratum", "road_stratum", "weight"]
     s[cols].to_csv(OUT / "pilot_sample.csv")
     ids = list(s.index)
-    chunks = [ids[k : k + 8] for k in range(0, len(ids), 8)]
-    rows = []
-    with ProcessPoolExecutor(args.workers, initializer=_load) as pool:
-        for part in pool.map(_pilot_task, chunks):
-            rows += part
-            print(len(rows), flush=True)
-    pd.DataFrame(rows).to_csv(OUT / "pilot_runs.csv", index=False)
+    r = vs.run_cells(_pilot_task, ids, args.workers, size=8, initializer=_load)
+    r.to_csv(OUT / "pilot_runs.csv", index=False)
 
 
 def report(_):
     s = pd.read_csv(OUT / "pilot_sample.csv", index_col=0)
     r = pd.read_csv(OUT / "pilot_runs.csv", index_col=0).join(s)
     stored = pd.concat(
-        pd.read_csv(ls.DATA / f"labels_{k}.csv", index_col=0) for k in ("train", "validation")
+        pd.read_csv(label_plan.DATA / f"labels_{k}.csv", index_col=0)
+        for k in ("train", "validation")
     ).loc[r.index]
     diffs = {}
     for k in TARGETS:
@@ -508,7 +494,7 @@ def report(_):
     e["delta"] = e[f"exp_{PRIMARY}"] - e[f"v2_{PRIMARY}"]
     e["hs_delta"] = e.exp_hill_start_exceedance_rate - e.v2_hill_start_exceedance_rate
     e["tr_delta"] = e.exp_traction_exceedance_rate - e.v2_traction_exceedance_rate
-    c2, c3 = ls.category(e[f"v2_{PRIMARY}"]), ls.category(e[f"exp_{PRIMARY}"])
+    c2, c3 = label_plan.category(e[f"v2_{PRIMARY}"]), label_plan.category(e[f"exp_{PRIMARY}"])
     e["category_changed"] = c2 != c3
     by = e.groupby(["drivetrain", "stops"]).agg(
         routes=("delta", "size"),
@@ -698,7 +684,7 @@ def evidence(_):
 
 def plots(_):
     FIG.mkdir(parents=True, exist_ok=True)
-    INK, GRID, MUTED, SLOTS = ls.INK, ls.GRID, ls.MUTED, ls.SLOTS
+    INK, GRID, MUTED, SLOTS = figures.INK, figures.GRID, figures.MUTED, figures.SLOTS
     t = pd.read_csv(OUT / "tables.csv")
     names = [
         f"{k} {d.replace('four_wd', '4wd').upper() if d != 'four_wd' else '4WD'}" for k, d in COMBOS
@@ -735,7 +721,7 @@ def plots(_):
             fontsize=9,
             color=INK,
         )
-        ls._style(ax, "x")
+        figures.style(ax, "x")
     axes[0].legend(frameon=False, fontsize=7, loc="lower right")
     fig.suptitle(
         "Central closed-form limits; model outputs, not measurements", fontsize=9, color=MUTED
@@ -784,7 +770,7 @@ def plots(_):
         "JAF 2017 FWD compact: tested outcome vs predicted limit", fontsize=9, color=INK, pad=22
     )
     ax.legend(frameon=False, fontsize=7, loc="lower center", bbox_to_anchor=(0.5, 1.04), ncol=3)
-    ls._style(ax, "x")
+    figures.style(ax, "x")
     fig.tight_layout()
     fig.savefig(FIG / "jaf_t1.png", dpi=160)
     plt.close(fig)
@@ -822,7 +808,7 @@ def plots(_):
         f"Restart limit at μ {mu:.2f} (JAF all-season packed-snow proxy)", fontsize=9, color=INK
     )
     ax.legend(frameon=False, fontsize=7)
-    ls._style(ax, "both")
+    figures.style(ax, "both")
     fig.tight_layout()
     fig.savefig(FIG / "restart_vs_accel.png", dpi=160)
     plt.close(fig)
@@ -844,7 +830,7 @@ def plots(_):
             ax.set_yticks(np.arange(len(params)) + 0.18, params, fontsize=7)
             ax.axvline(0, color=INK, lw=0.8)
             ax.set_title(f"{c}: {col} {base:.1f} %", fontsize=8, color=INK)
-            ls._style(ax, "x")
+            figures.style(ax, "x")
     axes[-1, 0].set_xlabel(
         "change in grade (points); blue = high end, orange = low end", fontsize=8
     )
@@ -883,7 +869,7 @@ def plots(_):
                 fontsize=8,
                 color=INK,
             )
-            ls._style(ax, "both")
+            figures.style(ax, "both")
     axes[0, 0].legend(frameon=False, fontsize=6)
     for ax in axes[1]:
         ax.set_xlabel("grade (%)", fontsize=8)
@@ -919,7 +905,7 @@ def plots(_):
             ax.set_xlabel(f"v2 {title} (frozen)", fontsize=8)
             ax.set_ylabel(f"dyn-exp1 {title}", fontsize=8)
             ax.set_title(f"Pilot, same routes and seeds: {title}", fontsize=9, color=INK)
-            ls._style(ax, "both")
+            figures.style(ax, "both")
         axes[0].legend(frameon=False, fontsize=7, loc="lower right")
         fig.tight_layout()
         fig.savefig(FIG / "pilot.png", dpi=160)

@@ -9,14 +9,15 @@ Experimental models go to data/models/v2_dynamic_20k, never to the release.
 
 import argparse
 import json
-import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import joblib
+import model_diagnostics as md
 import numpy as np
 import pandas as pd
+import v2_experiments as base
 from catboost import CatBoostRegressor
 from lightgbm import LGBMRegressor
 from sklearn.compose import ColumnTransformer
@@ -27,21 +28,22 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from slopeaware.dataset.kinematics import GEOMETRY, KINEMATIC
+from slopeaware.dataset.schema import CATEGORIES
+from slopeaware.friction.evidence import registry
+from slopeaware.friction.model import friction_profile
+from slopeaware.friction.tires import TireConfiguration
+from slopeaware.ml import v2 as ex
+from slopeaware.pipeline import model as mi
+from slopeaware.research import live_routes
+from slopeaware.risk.monte_carlo import Settings, simulate
+from slopeaware.surface.local import COMPACT, CURVES, RUNS
+from slopeaware.vehicle.configuration import Assumptions, VehicleConfiguration
+from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
+from slopeaware.vehicle.snow_resistance import SnowModel
+from slopeaware.vehicle.speed_profile import DRIVERS
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import model_diagnostics as md  # noqa: E402
-import model_validation as mv  # noqa: E402
-import v2_experiments as base  # noqa: E402
-
-from slopeaware.dataset.kinematics import GEOMETRY, KINEMATIC  # noqa: E402
-from slopeaware.dataset.schema import CATEGORIES  # noqa: E402
-from slopeaware.friction.evidence import registry  # noqa: E402
-from slopeaware.ml import v2 as ex  # noqa: E402
-from slopeaware.pipeline import model as mi  # noqa: E402
-from slopeaware.risk.monte_carlo import simulate  # noqa: E402
-from slopeaware.surface.local import COMPACT, CURVES, RUNS  # noqa: E402
-from slopeaware.vehicle.speed_profile import DRIVERS  # noqa: E402
 
 DATA = ROOT / "data/datasets/v2_dynamic_20k"
 EXP = ROOT / "data/experiments/v2_dynamic_20k"
@@ -179,19 +181,20 @@ def score(y, preds, masks, cov):
 
 
 def simulate_dynamic(task):
-    """mv.simulate_rate with the frozen 10C.3A specification: evidence registry, typical driver."""
+    """live_routes.simulate_rate with the frozen 10C.3A specification: evidence registry,
+    typical driver."""
     road_id, ph, config, seed = task
-    v = dict(zip(mv.KEYS, config))
-    vehicle = mv.VehicleConfiguration(
+    v = dict(zip(live_routes.KEYS, config))
+    vehicle = VehicleConfiguration(
         v["vehicle_type"],
         v["drivetrain"],
-        mv.TireConfiguration(v["tire_type"], v["traction_device"]),
+        TireConfiguration(v["tire_type"], v["traction_device"]),
         v["transmission"],
         *CFG["presets"][v["vehicle_type"]],
     )
     speed = v["speed_kmh"] / 3.6
     table = registry(CFG["friction_registry"])
-    sections = mv.friction_profile(
+    sections = friction_profile(
         road_id,
         ph.surface,
         ph.states,
@@ -209,16 +212,16 @@ def simulate_dynamic(task):
         ph.geometry,
         ph.end,
         speed,
-        parameters=mv.Assumptions(
-            mv.SYNTHETIC_UTILIZATION[vehicle.drivetrain], 0.012, rolling_basis="background"
+        parameters=Assumptions(
+            SYNTHETIC_UTILIZATION[vehicle.drivetrain], 0.012, rolling_basis="background"
         ),
-        snow_model=mv.SnowModel("synthetic_depth", k_underbody=0.1),
+        snow_model=SnowModel("synthetic_depth", k_underbody=0.1),
         mode="synthetic",
         registry=table,
         driver=DRIVER,
         mixed_surface_policy="synthetic_mixture",
         weighting="equal",
-        config=mv.Settings(CFG["samples"], seed, CFG["mc_batch_size"], CFG["uncertainty"]),
+        config=Settings(CFG["samples"], seed, CFG["mc_batch_size"], CFG["uncertainty"]),
     ).route
     rate = r["route_exceedance_rate"]
     ok = (
@@ -234,12 +237,12 @@ def kin(ph, speed):
 
 
 def references(workers):
-    m = md.routes(None)
+    m = live_routes.routes(None)
     rows, tasks = [], []
-    for name in mv.ROUTES:
-        _, phs = md.physicals(m[name])
+    for name in live_routes.ROUTES:
+        _, phs = live_routes.physicals(m[name])
         for (scenario, w), ph in phs.items():
-            for c, cfg in enumerate(mv.CONFIGS):
+            for c, cfg in enumerate(live_routes.CONFIGS):
                 seed = 1000 * c + 10 * w + mi.SCENARIOS.index(scenario)
                 rows.append(dict(route=name, scenario=scenario, window=w, config=c))
                 tasks.append((f"{name}:{w}", ph, cfg, seed))
@@ -261,10 +264,10 @@ def development_inputs(m):
     the same function live inference uses."""
     sims = pd.read_csv(EXP / "reference_sims.csv")
     x = base.window_inputs(m).drop(columns="_unknown_state_share")
-    phs = {name: md.physicals(m[name])[1] for name in mv.ROUTES}
+    phs = {name: live_routes.physicals(m[name])[1] for name in live_routes.ROUTES}
     frames = []
-    for c, cfg in enumerate(mv.CONFIGS):
-        xc = x.assign(**dict(zip(mv.KEYS, cfg))).reset_index()
+    for c, cfg in enumerate(live_routes.CONFIGS):
+        xc = x.assign(**dict(zip(live_routes.KEYS, cfg))).reset_index()
         k = pd.DataFrame(
             [kin(phs[r.route][(r.scenario, r.window)], cfg[5]) for r in xc.itertuples()]
         )
@@ -279,7 +282,9 @@ def development_inputs(m):
         xi = xi.join(
             pd.DataFrame([base.local_features(ph.surface, ph.profile, ph.geometry, ph.states)])
         )
-        xs.append(xi.assign(**dict(zip(mv.KEYS, cfg))).join(pd.DataFrame([kin(ph, cfg[5])])))
+        xs.append(
+            xi.assign(**dict(zip(live_routes.KEYS, cfg))).join(pd.DataFrame([kin(ph, cfg[5])]))
+        )
     ctrl = pd.concat(xs, ignore_index=True)
     ref = sims[sims.route.eq("controlled")].reset_index(drop=True)
     ctrl = ctrl.join(ref[["factor", "level", "sim", "sim_eligible"]])
@@ -298,7 +303,7 @@ def run_models(params, used):
     xt, yt, mt = load("train")
     xv, yv, mv_ = load("validation")
     cols = specs(used)
-    m = md.routes(None)
+    m = live_routes.routes(None)
     dev, ctrl = development_inputs(m)
     dev_ok = dev.sim_eligible.astype(bool).to_numpy()
     masks = subsets(xv, mv_)
@@ -341,7 +346,7 @@ def run_models(params, used):
     )
     ys = dev.sim.to_numpy()
     dev_rows = []
-    for route in ("all", *mv.ROUTES):
+    for route in ("all", *live_routes.ROUTES):
         sel = dev_ok & (dev.route.eq(route).to_numpy() if route != "all" else True)
         for sub, extra in (
             ("all", True),
@@ -413,7 +418,7 @@ def curves(params, used, model="xgb_dyn", repeats=3):
     xt, yt, mt = load("train")
     xv, yv, mv_ = load("validation")
     cols = specs(used)[model]
-    m = md.routes(None)
+    m = live_routes.routes(None)
     dev, _ = development_inputs(m)
     ok = dev.sim_eligible.astype(bool).to_numpy()
     masks = subsets(xv, mv_)

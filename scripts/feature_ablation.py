@@ -8,23 +8,20 @@ ablation   XGBoost + dynamic interactions without each candidate feature or grou
 
 import argparse
 import json
-import sys
 import time
 from pathlib import Path
 
+import dynamic_training as dt
+import dynamic_training_50k as d50
 import numpy as np
 import pandas as pd
 
+from slopeaware.dataset.schema import CATEGORIES, GROUPS
+from slopeaware.ml import frozen
+from slopeaware.ml import v2 as ex
+from slopeaware.research import live_routes
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import dynamic_training as dt  # noqa: E402
-import dynamic_training_50k as d50  # noqa: E402
-import model_diagnostics as md  # noqa: E402
-
-from slopeaware.dataset.schema import CATEGORIES, GROUPS  # noqa: E402
-from slopeaware.ml import frozen  # noqa: E402
-from slopeaware.ml import v2 as ex  # noqa: E402
 
 OUT = ROOT / "data/experiments/feature_selection"
 SEEDS = range(5)
@@ -166,7 +163,7 @@ def ablation():
     xv, yv, mv = d50.load("validation")
     masks = d50.sets(xv, yv, mv)
     y = yv.to_numpy()
-    dev, _ = dt.development_inputs(md.routes(None))
+    dev, _ = dt.development_inputs(live_routes.routes(None))
     ok = dev.sim_eligible.astype(bool).to_numpy()
     routes = d50.long_routes()
     rows, preds, other = [], {}, []

@@ -10,7 +10,6 @@ come from labels_train.csv only; reserved test labels are never opened. Nothing 
 
 import argparse
 import json
-import sys
 import time
 import tracemalloc
 from concurrent.futures import ProcessPoolExecutor
@@ -20,38 +19,34 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from scipy.stats import ks_2samp  # noqa: E402
-from sklearn.neighbors import NearestNeighbors  # noqa: E402
+import matplotlib.pyplot as plt
+import model_validation as mv
+import numpy as np
+import pandas as pd
+from scipy.stats import ks_2samp
+from sklearn.neighbors import NearestNeighbors
 
-sys.path.insert(0, str(Path(__file__).parent))
-import model_validation as mv  # noqa: E402
+from slopeaware.dataset.features import SPATIAL, pilot_inputs
+from slopeaware.friction.model import friction_profile
+from slopeaware.friction.tires import TireConfiguration
+from slopeaware.ml import frozen
+from slopeaware.pipeline import model as mi
+from slopeaware.research import live_routes
+from slopeaware.research.live_routes import physicals, routes
+from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
+from slopeaware.roads.maintenance import MaintenancePolicy
+from slopeaware.roads.surface import SurfaceMaterial
+from slopeaware.simulation.geometry import generate_geometry
+from slopeaware.surface.state import SurfaceState
+from slopeaware.terrain.geometry import RoadGeometry
+from slopeaware.terrain.profile import RoadProfile
 
-from slopeaware.api.app import make_client  # noqa: E402
-from slopeaware.api.config import Settings as ApiSettings  # noqa: E402
-from slopeaware.dataset.features import SPATIAL, pilot_inputs  # noqa: E402
-from slopeaware.friction.model import friction_profile  # noqa: E402
-from slopeaware.friction.tires import TireConfiguration  # noqa: E402
-from slopeaware.ml import frozen  # noqa: E402
-from slopeaware.pipeline import Context, analyze  # noqa: E402
-from slopeaware.pipeline import model as mi  # noqa: E402
-from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile  # noqa: E402
-from slopeaware.roads.maintenance import MaintenancePolicy  # noqa: E402
-from slopeaware.roads.surface import SurfaceMaterial  # noqa: E402
-from slopeaware.simulation.geometry import generate_geometry  # noqa: E402
-from slopeaware.surface.state import SurfaceState  # noqa: E402
-from slopeaware.terrain.geometry import RoadGeometry  # noqa: E402
-from slopeaware.terrain.profile import RoadProfile  # noqa: E402
-
-ROOT = mv.ROOT
+ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data/processed/diagnostics"
 FIG = ROOT / "docs/figures/diagnostics"
 DATASET = ROOT / "data/datasets/large_v1"
-LIVE = ("cdfd3ddcc7a41e58", pd.Timestamp("2026-12-26T00:00Z"))  # live App Gap route, Phase 10B
 BIG = 0.25
-NON_DEVICE = [0, 1, 2, 3, 6]  # mv.CONFIGS without chains or socks
+NON_DEVICE = [0, 1, 2, 3, 6]  # live_routes.CONFIGS without chains or socks
 STAGES = ("audit", "parity", "errors", "aggregation", "fallback")
 
 
@@ -76,37 +71,6 @@ def figure(name):
     plt.close("all")
 
 
-def routes(pool):
-    path = OUT / "route_inputs.pkl"
-    if path.exists():
-        return pd.read_pickle(path)
-    out = {name: mv.prepare(rid, pool)[0] for name, rid in mv.ROUTES.items()}
-    s = ApiSettings(offline=True)
-    client = make_client(s)
-    client.__class__ = mv.Replay
-    route = json.loads((ROOT / f"data/api/routes/{LIVE[0]}.json").read_text())
-    lat, lon = ([p[i] for p in route["coordinates"]] for i in (1, 0))
-    ctx = Context(client=client, dem_cache=s.dem_cache, workers=4, pool=pool)
-    out["app_gap_live"] = analyze(ctx, lat, lon, LIVE[1], now=LIVE[1] - pd.Timedelta("1h"))[
-        "model_inputs"
-    ]
-    OUT.mkdir(parents=True, exist_ok=True)
-    pd.to_pickle(out, path)
-    return out
-
-
-def physicals(m, edges=None, smoothing=10.0):
-    src = m["source"]
-    wins = mi.windows(
-        src["points"].distance_m, src["rows"], src["controls"], src["unit_at"], edges=edges
-    )
-    items = mi.physical(
-        src["points"], src["frame"], src["z"], wins, src["units"], m["departure"], src["events"]
-    )
-    keep = {(k[1], k[3]): ph for k, ph in items if k[0] == "open_meteo" and k[2] == smoothing}
-    return wins, keep
-
-
 def base_rows(m):
     rows = m["rows"].xs(("open_meteo", 10.0), level=("provider", "smoothing_m"))
     return rows.drop(index="custom", level="scenario", errors="ignore")
@@ -116,7 +80,7 @@ def predict(x, configs):
     """Model values, shape (len(configs), len(x))."""
     predictor = frozen.release()[0]
     x = x.drop(columns="_unknown_state_share", errors="ignore")
-    rows = pd.concat([x.assign(**dict(zip(mv.KEYS, c))) for c in configs])
+    rows = pd.concat([x.assign(**dict(zip(live_routes.KEYS, c))) for c in configs])
     p = predictor.predict_batch(rows.reset_index(drop=True)).prediction_clipped.to_numpy()
     return p.reshape(len(configs), len(x))
 
@@ -421,7 +385,7 @@ def parity(m, pool):
                     vertex_m=vertex,
                     sigma_m=sigma,
                     phys=ph,
-                    model=model_value(ph, mv.CONFIGS[0]),
+                    model=model_value(ph, live_routes.CONFIGS[0]),
                     **{
                         k: f[k]
                         for k in (
@@ -435,8 +399,8 @@ def parity(m, pool):
                     },
                 )
             )
-    tasks = [(f"parity{i}", r["phys"], mv.CONFIGS[0], 500 + i) for i, r in enumerate(rows)]
-    for r, s in zip(rows, pool.map(mv.simulate_rate, tasks, chunksize=2)):
+    tasks = [(f"parity{i}", r["phys"], live_routes.CONFIGS[0], 500 + i) for i, r in enumerate(rows)]
+    for r, s in zip(rows, pool.map(live_routes.simulate_rate, tasks, chunksize=2)):
         r.update(sim=s["sim"], sim_eligible=s["sim_eligible"])
         del r["phys"]
     geo = pd.DataFrame(rows)
@@ -469,7 +433,7 @@ def parity(m, pool):
         if name == "app_gap_live":
             continue
         x = r["rows"].xs("open_meteo", level="provider")
-        p = predict(x, [mv.CONFIGS[0]])[0]
+        p = predict(x, [live_routes.CONFIGS[0]])[0]
         frame = x.reset_index()[["scenario", "smoothing_m", "window"]].assign(
             model=p,
             max_curv=x.max_abs_curvature_per_m.to_numpy(),
@@ -552,7 +516,7 @@ def errors(m, pool):
         [0, 50, 150, 1e5],
         labels=["< 50 m", "50–150 m", "> 150 m or straight"],
     )
-    d["config_name"] = d.config.map(lambda c: " ".join(map(str, mv.CONFIGS[c][:4])))
+    d["config_name"] = d.config.map(lambda c: " ".join(map(str, live_routes.CONFIGS[c][:4])))
 
     def summary(g):
         return pd.Series(
@@ -624,7 +588,7 @@ def errors(m, pool):
     for _, p in pairs.iterrows():
         ph0 = phs[p.route][("none", p.window)]
         for label, fn in swaps.items():
-            ph, cfg = fn(ph0, mv.CONFIGS[p.config])
+            ph, cfg = fn(ph0, live_routes.CONFIGS[p.config])
             rows.append(
                 dict(
                     route=p.route,
@@ -636,7 +600,7 @@ def errors(m, pool):
                 )
             )
             tasks.append((f"{p.route}:{p.window}", ph, cfg, 7000 + len(tasks)))
-    for r, s in zip(rows, pool.map(mv.simulate_rate, tasks, chunksize=2)):
+    for r, s in zip(rows, pool.map(live_routes.simulate_rate, tasks, chunksize=2)):
         r.update(s)
     swap = pd.DataFrame(rows)
     save("errors_swaps", swap)
@@ -647,7 +611,7 @@ def errors(m, pool):
     env = [c for c in numeric() if train[c].notna().mean() > 0.5]
     near = []
     for _, p in pairs.iterrows():
-        cfg = dict(zip(mv.KEYS, mv.CONFIGS[p.config]))
+        cfg = dict(zip(live_routes.KEYS, live_routes.CONFIGS[p.config]))
         pool_rows = train[
             (train.tire_type == cfg["tire_type"])
             & (train.traction_device == "none")
@@ -795,7 +759,9 @@ def controlled_points(m):
         ]
         stops = tuple(np.linspace(0, d[-1], p["stops"] + 2)[1:-1].round(1))
         ph = synthetic(g, flat(d, p["grade"]), pieces, weather, end, stops)
-        out.append((factor, str(level), ph, mv.CONFIGS[p["config"]][:5] + (float(p["speed"]),)))
+        out.append(
+            (factor, str(level), ph, live_routes.CONFIGS[p["config"]][:5] + (float(p["speed"]),))
+        )
     return out
 
 
@@ -808,7 +774,7 @@ def controlled(m, pool):
             dict(factor=factor, level=level, model=model_value(ph, cfg), **state_summary(ph))
         )
         tasks.append(("controlled", ph, cfg, 9000 + len(tasks)))
-    for r, s in zip(rows, pool.map(mv.simulate_rate, tasks, chunksize=2)):
+    for r, s in zip(rows, pool.map(live_routes.simulate_rate, tasks, chunksize=2)):
         r.update(s)
     grid = pd.DataFrame(rows)
     save("errors_controlled", grid)
@@ -857,7 +823,7 @@ def aggregation(m, pool):
             )
         )
     a = pd.DataFrame(rows)
-    se = np.sqrt(a.full * (1 - a.full) / mv.SAMPLES)
+    se = np.sqrt(a.full * (1 - a.full) / live_routes.SAMPLES)
     tol = 2 * np.sqrt(2) * se  # two Monte Carlo estimates compared
 
     def within(lo, hi, margin):
@@ -891,7 +857,7 @@ def aggregation(m, pool):
         keys = [("none", w.index) for w in wins]
         x = mi.inputs([(k, phs[k]) for k in keys], m[name]["departure"])
         for c in (0, 3):
-            p = predict(x, [mv.CONFIGS[c]])[0]
+            p = predict(x, [live_routes.CONFIGS[c]])[0]
             for (scenario, i), v in zip(keys, p):
                 rows.append(
                     dict(
@@ -904,7 +870,9 @@ def aggregation(m, pool):
                         window_m=wins[i].end_m - wins[i].start_m,
                     )
                 )
-                tasks.append((f"{name}:{i}", phs[(scenario, i)], mv.CONFIGS[c], 11000 + len(tasks)))
+                tasks.append(
+                    (f"{name}:{i}", phs[(scenario, i)], live_routes.CONFIGS[c], 11000 + len(tasks))
+                )
     full = {}
     for name in ("app_gap", "kancamagus"):
         _, phs = physicals(
@@ -912,11 +880,13 @@ def aggregation(m, pool):
         )
         for c in (0, 3):
             full[(name, c)] = [
-                (f"{name}:full", phs[("none", 0)], mv.CONFIGS[c], 12000 + 10 * c + s)
+                (f"{name}:full", phs[("none", 0)], live_routes.CONFIGS[c], 12000 + 10 * c + s)
                 for s in range(3)
             ]
     sims = list(
-        pool.map(mv.simulate_rate, tasks + [t for v in full.values() for t in v], chunksize=2)
+        pool.map(
+            live_routes.simulate_rate, tasks + [t for v in full.values() for t in v], chunksize=2
+        )
     )
     for r, s in zip(rows, sims):
         r.update(sim=s["sim"], sim_eligible=s["sim_eligible"])
@@ -999,24 +969,26 @@ def offset_edges(d, length, offset):
 
 def fallback(m, pool):
     tasks, meta = [], []
-    for name in mv.ROUTES:
+    for name in live_routes.ROUTES:
         _, phs = physicals(
             m[name], edges=np.array([0, len(m[name]["source"]["points"].distance_m) - 1])
         )
         for c in (0, 3, 6):
             for n in (500, 1000, 2000):
                 for seed in range(5):
-                    tasks.append((f"{name}:full", phs[("none", 0)], mv.CONFIGS[c], 20000 + seed, n))
+                    tasks.append(
+                        (f"{name}:full", phs[("none", 0)], live_routes.CONFIGS[c], 20000 + seed, n)
+                    )
                     meta.append(dict(route=name, config=c, trials=n, seed=seed))
     mem = mv.TreeMemory()
     t = time.perf_counter()
-    res = list(pool.map(mv.simulate_rate, tasks, chunksize=1))
+    res = list(pool.map(live_routes.simulate_rate, tasks, chunksize=1))
     wall = time.perf_counter() - t
     mem.stop.set()
     f = pd.DataFrame([a | b for a, b in zip(meta, res)])
     save("fallback_runs", f)
     picks = [i for i, r in enumerate(res) if r["sim_eligible"]][::25]
-    repeat = all(mv.simulate_rate(tasks[i])["sim"] == res[i]["sim"] for i in picks)
+    repeat = all(live_routes.simulate_rate(tasks[i])["sim"] == res[i]["sim"] for i in picks)
 
     _, phs = physicals(
         m["kancamagus"],
@@ -1025,7 +997,7 @@ def fallback(m, pool):
     peak = {}
     for n in (500, 1000, 2000):
         tracemalloc.start()
-        mv.simulate_rate(("mem", phs[("none", 0)], mv.CONFIGS[0], 1, n))
+        live_routes.simulate_rate(("mem", phs[("none", 0)], live_routes.CONFIGS[0], 1, n))
         peak[n] = tracemalloc.get_traced_memory()[1] / 2**20
         tracemalloc.stop()
     g = f.groupby(["route", "config", "trials"])
@@ -1041,9 +1013,9 @@ def fallback(m, pool):
     save("fallback_variability", var)
 
     unsupported = {}
-    for name in mv.ROUTES:
+    for name in live_routes.ROUTES:
         ph = full_physical(m[name])
-        cfg = dict(zip(mv.KEYS, mv.CONFIGS[3]))
+        cfg = dict(zip(live_routes.KEYS, live_routes.CONFIGS[3]))
         tire = TireConfiguration(cfg["tire_type"], cfg["traction_device"])
         secs = friction_profile(
             name, ph.surface, ph.states, tire, ph.end, mode="synthetic", speed_mps=8.33

@@ -21,28 +21,29 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from slopeaware.friction.evidence import registry  # noqa: E402
-from slopeaware.friction.mixed_surface import candidates  # noqa: E402
-from slopeaware.friction.model import estimate_friction, friction_profile  # noqa: E402
-from slopeaware.friction.tires import TireConfiguration  # noqa: E402
-from slopeaware.risk.monte_carlo import Settings, simulate  # noqa: E402
-from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile  # noqa: E402
-from slopeaware.roads.maintenance import MaintenanceObservation, MaintenancePolicy  # noqa: E402
-from slopeaware.simulation.geometry import generate_geometry  # noqa: E402
-from slopeaware.simulation.roads import generate_road  # noqa: E402
-from slopeaware.surface.classification import classify as classify_state  # noqa: E402
-from slopeaware.surface.maintenance import MaintenanceEvent  # noqa: E402
-from slopeaware.surface.simulation import simulate as simulate_surface  # noqa: E402
-from slopeaware.surface.state import SurfaceParameters, SurfaceState  # noqa: E402
-from slopeaware.vehicle.configuration import Assumptions, VehicleConfiguration  # noqa: E402
-from slopeaware.vehicle.dynamics import dynamics  # noqa: E402
-from slopeaware.vehicle.snow_resistance import SnowModel  # noqa: E402
-from slopeaware.vehicle.speed_profile import DRIVERS  # noqa: E402
-from slopeaware.weather.profile import WeatherProfile  # noqa: E402
+from slopeaware.friction.evidence import registry
+from slopeaware.friction.mixed_surface import candidates
+from slopeaware.friction.model import estimate_friction, friction_profile
+from slopeaware.friction.tires import TireConfiguration
+from slopeaware.research.figures import INK, style
+from slopeaware.risk.monte_carlo import Settings, simulate
+from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
+from slopeaware.roads.maintenance import MaintenanceObservation, MaintenancePolicy
+from slopeaware.simulation.geometry import generate_geometry
+from slopeaware.simulation.roads import generate_road
+from slopeaware.surface.classification import classify as classify_state
+from slopeaware.surface.maintenance import MaintenanceEvent
+from slopeaware.surface.simulation import simulate as simulate_surface
+from slopeaware.surface.state import SurfaceParameters, SurfaceState
+from slopeaware.vehicle.configuration import Assumptions, VehicleConfiguration
+from slopeaware.vehicle.dynamics import dynamics
+from slopeaware.vehicle.snow_resistance import SnowModel
+from slopeaware.vehicle.speed_profile import DRIVERS
+from slopeaware.weather.profile import WeatherProfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data/experiments/surface_audit_10c5d"
@@ -438,18 +439,7 @@ def dataset(_):
 
 # ---------------------------------------------------------------- figures
 
-INK, GRID, MUTED = "#1f2328", "#d0d7de", "#8c959f"
 BLUE, ORANGE, GREEN, PURPLE = "#2a7fde", "#ef6c2e", "#1aa37a", "#8a63d2"
-
-
-def _style(ax):
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(MUTED)
-    ax.tick_params(colors=INK, labelsize=8)
-    ax.grid(color=GRID, lw=0.6)
-    ax.set_axisbelow(True)
 
 
 def plots(_):
@@ -471,7 +461,7 @@ def plots(_):
     axes[2].axhline(0, color=INK, lw=0.8)
     for ax in axes:
         ax.set_xlabel("Snow depth (cm)", fontsize=8)
-        _style(ax)
+        style(ax)
     axes[0].legend(frameon=False, fontsize=7)
     axes[1].legend(frameon=False, fontsize=7)
     fig.suptitle(
@@ -498,7 +488,7 @@ def plots(_):
         "8% climb, 300 m, stop at 150 m, sedan FWD, 30 km/h, 2,000 trials", fontsize=9, color=INK
     )
     ax.legend(frameon=False, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2)
-    _style(ax)
+    style(ax)
     ax.grid(axis="y", visible=False)
     fig.tight_layout()
     fig.savefig(FIG / "route_by_condition.png", dpi=160)

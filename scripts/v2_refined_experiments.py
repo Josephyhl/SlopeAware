@@ -9,7 +9,6 @@ All use the v1.0 hyperparameters. Local features of large_v1 and the original pi
 refreshed ones in data/experiments/v2_refined.
 """
 
-import sys
 from pathlib import Path
 
 import matplotlib
@@ -18,16 +17,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import v2_experiments as base
+import v2_pilot_summary as summary
+
+from slopeaware.ml import v2 as ex
+from slopeaware.research import live_routes
+from slopeaware.surface.local import COMPACT, CURVES, RUNS
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import model_diagnostics as md  # noqa: E402
-import v2_experiments as base  # noqa: E402
-import v2_pilot_summary as summary  # noqa: E402
-
-from slopeaware.ml import v2 as ex  # noqa: E402
-from slopeaware.surface.local import COMPACT, CURVES, RUNS  # noqa: E402
 
 PILOT = ROOT / "data/datasets/v2_pilot"
 REFINED = ROOT / "data/datasets/v2_refined"
@@ -213,7 +210,7 @@ def main():
     parent = parent_bootstrap(models, sets)
     base.save("bootstrap", pd.concat([boot.assign(grouping="region"), parent]))
 
-    m = md.routes(None)
+    m = live_routes.routes(None)
     joined, xs = base.development(models, m)
     dev, order, dev_boot = base.development_tables(models, joined)
     base.save("development_metrics", dev)

@@ -3,23 +3,21 @@
 python scripts/plot_dynamic_speed.py
 """
 
-import sys
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from dynamic_speed_experiments import SYNTHETIC
 
-from slopeaware.terrain.curvature import aligned_intervals  # noqa: E402
-from slopeaware.vehicle.forces import G  # noqa: E402
-from slopeaware.vehicle.speed_profile import DRIVERS, road_profile  # noqa: E402
+from slopeaware.terrain.curvature import aligned_intervals
+from slopeaware.vehicle.forces import G
+from slopeaware.vehicle.speed_profile import DRIVERS, road_profile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from dynamic_speed_experiments import SYNTHETIC  # noqa: E402
 
 FIG = ROOT / "docs/figures/dynamic_speed"
 INK, MUTED, ACCENT = "#123B68", "#94A3B8", "#0F766E"

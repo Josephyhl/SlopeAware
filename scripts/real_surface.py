@@ -16,25 +16,25 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from slopeaware.dataset.features import SPATIAL  # noqa: E402
-from slopeaware.maps.client import GeoClient  # noqa: E402
-from slopeaware.ml.readiness import compatibility  # noqa: E402
-from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile  # noqa: E402
-from slopeaware.roads.features import surface_route_features  # noqa: E402
-from slopeaware.roads.maintenance import MaintenanceObservation, MaintenancePolicy  # noqa: E402
-from slopeaware.roads.route_attributes import ROAD_TYPES  # noqa: E402
-from slopeaware.roads.surface import SurfaceMaterial  # noqa: E402
-from slopeaware.surface import reconstruction as rc  # noqa: E402
-from slopeaware.surface.features import surface_state_features  # noqa: E402
-from slopeaware.surface.state import SurfaceState  # noqa: E402
-from slopeaware.terrain.geometry import RoadGeometry  # noqa: E402
-from slopeaware.terrain.profile import RoadProfile  # noqa: E402
-from slopeaware.weather import sources as src  # noqa: E402
-from slopeaware.weather.features import weather_features  # noqa: E402
+from slopeaware.dataset.features import SPATIAL
+from slopeaware.maps.client import GeoClient
+from slopeaware.ml.readiness import compatibility
+from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
+from slopeaware.roads.features import surface_route_features
+from slopeaware.roads.maintenance import MaintenanceObservation, MaintenancePolicy
+from slopeaware.roads.route_attributes import ROAD_TYPES
+from slopeaware.roads.surface import SurfaceMaterial
+from slopeaware.surface import reconstruction as rc
+from slopeaware.surface.features import surface_state_features
+from slopeaware.surface.state import SurfaceState
+from slopeaware.terrain.geometry import RoadGeometry
+from slopeaware.terrain.profile import RoadProfile
+from slopeaware.weather import sources as src
+from slopeaware.weather.features import weather_features
 
 ROOT = Path(__file__).resolve().parents[1]
 USER_AGENT = "SlopeAware/0.1 (winter road accessibility research prototype)"

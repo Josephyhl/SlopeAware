@@ -10,7 +10,6 @@
 """
 
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +22,6 @@ from slopeaware.ml.dataset import validate_inputs
 from slopeaware.ml.v2 import fit, model_inputs, predict, release_spec
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 OUT = ROOT / "data/experiments/applicability_audit"
 V1 = ROOT / "data/datasets/large_v1"
 WIDTHS = (3.0, 4.0, 6.0, 8.0, 12.0, 20.0, 30.0, np.nan)

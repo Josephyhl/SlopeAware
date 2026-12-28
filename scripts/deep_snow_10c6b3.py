@@ -19,11 +19,8 @@ frozen artifacts are unchanged.
 """
 
 import argparse
-import importlib.util
 import json
 import pickle
-import sys
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from itertools import product
 from pathlib import Path
@@ -31,31 +28,27 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from slopeaware.dataset.generation import RATES, TARGETS, quality, run_one
+from slopeaware.experimental import snow_resistance as sr
+from slopeaware.friction.model import friction_profile
+from slopeaware.research import figures, label_plan
+from slopeaware.research import vehicle_scenarios as vs
+from slopeaware.surface.state import SurfaceState
+from slopeaware.vehicle.parameters import SYNTHETIC_PRESETS, SYNTHETIC_UTILIZATION
+from slopeaware.vehicle.snow_resistance import estimate_snow
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 
-import label_sensitivity_10c6a as ls  # noqa: E402
-
-from slopeaware.dataset.generation import RATES, TARGETS, quality, run_one  # noqa: E402
-from slopeaware.experimental import snow_resistance as sr  # noqa: E402
-from slopeaware.friction.model import friction_profile  # noqa: E402
-from slopeaware.surface.state import SurfaceState  # noqa: E402
-from slopeaware.vehicle.parameters import SYNTHETIC_PRESETS, SYNTHETIC_UTILIZATION  # noqa: E402
-from slopeaware.vehicle.snow_resistance import estimate_snow  # noqa: E402
-
-_spec = importlib.util.spec_from_file_location("vv", ROOT / "scripts/vehicle_validation_10c6b.py")
-vv = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(vv)
 
 OUT = ROOT / "data/experiments/deep_snow_10c6b3"
 FIG = ROOT / "docs/figures/deep_snow_10c6b3"
 CONFIG = ROOT / "configs/experimental/snow_resistance_exp1.json"
 EXP = sr.model("snow-exp1")
-CRR = vv.CRR
+CRR = vs.CRR
 DENSITY = {"light": 100.0, "settled": 200.0, "dense": 250.0, "wet": 400.0}
 DEPTHS = np.arange(0, 51, 1.0)
 CLASSES = tuple(SYNTHETIC_PRESETS)
@@ -64,17 +57,17 @@ CORNERS = list(product((-1.0, 1.0), repeat=4))
 
 def loose_state(depth_cm, density=100.0, packed_cm=0.0):
     params = replace(
-        vv.SURFACE,
+        vs.SURFACE,
         fresh_density_kg_m3=density,
-        packed_density_kg_m3=max(vv.SURFACE.packed_density_kg_m3, density),
+        packed_density_kg_m3=max(vs.SURFACE.packed_density_kg_m3, density),
     )
     packed = packed_cm * params.packed_density_kg_m3 / 100
-    return SurfaceState(vv.T0, -5, depth_cm * density / 100, packed, 0, 0, parameters=params)
+    return SurfaceState(vs.T0, -5, depth_cm * density / 100, packed, 0, 0, parameters=params)
 
 
 def v2_drag(depth, density, clearance_mm, packed_cm=0.0):
     s = loose_state(depth, density, packed_cm)
-    return estimate_snow(s, None, clearance_mm, vv.SNOW).normalized_snow_resistance
+    return estimate_snow(s, None, clearance_mm, vs.SNOW).normalized_snow_resistance
 
 
 def exp_drag(depth, density, clearance_mm, radius, packed_cm=0.0, u=(0.0,) * 4, m=EXP):
@@ -216,10 +209,10 @@ def evidence(_):
 
 
 def traction(tire, cond="fresh_snow"):
-    v = vv.vehicle("sedan", "fwd", tire)
-    s = vv.state(cond)
+    v = vs.vehicle("sedan", "fwd", tire)
+    s = vs.state(cond)
     sec = friction_profile(
-        "r", vv.surface(), {0.0: s}, v.tire, vv.T0, mode="synthetic", registry=vv.TABLE, speed_mps=8
+        "r", vs.surface(), {0.0: s}, v.tire, vs.T0, mode="synthetic", registry=vs.TABLE, speed_mps=8
     )
     return sec[0].estimate.traction.central
 
@@ -377,14 +370,14 @@ KEEP = (
     "upper_bound",
     "confirmed_case_rate",
 )
-SMALL = {"minimum_evaluable": 0.9 * vv.SAMPLES, "minimum_coverage": 0.9}
+SMALL = {"minimum_evaluable": 0.9 * vs.SAMPLES, "minimum_coverage": 0.9}
 
 
 def label(kind, dt, tire, s, grade, variant):
-    v = vv.vehicle(kind, dt, tire)
+    v = vs.vehicle(kind, dt, tire)
     try:
         with sr.applied(variant, v):
-            r, err = vv.label(v, s, grade), ""
+            r, err = vs.label(v, s, grade), ""
     except ValueError as exc:
         r, err = {}, str(exc)
     out = {k: r.get(k, np.nan) for k in KEEP} | dict(error=err)
@@ -401,7 +394,7 @@ def _grid_task(cells):
     out = []
     for (kind, dt), tire, depth, grade in cells:
         for snow, variant in GRID_RUNS:
-            s = loose_state(depth, DENSITY[snow]) if depth else vv.state("dry")
+            s = loose_state(depth, DENSITY[snow]) if depth else vs.state("dry")
             rec = dict(vehicle=kind, drivetrain=dt, tire=tire, depth_cm=depth, grade=grade)
             out.append(
                 rec | dict(snow=snow, variant=variant) | label(kind, dt, tire, s, grade, variant)
@@ -409,20 +402,10 @@ def _grid_task(cells):
     return out
 
 
-def _run(task, cells, workers, size=6):
-    chunks = [cells[k : k + size] for k in range(0, len(cells), size)]
-    rows = []
-    with ProcessPoolExecutor(workers) as pool:
-        for part in pool.map(task, chunks):
-            rows += part
-            print(len(rows), flush=True)
-    return pd.DataFrame(rows)
-
-
 def grid(args):
     OUT.mkdir(parents=True, exist_ok=True)
     cells = list(product(GRID_VEHICLES, GRID_TIRES, GRID_DEPTHS, GRID_GRADES))
-    d = _run(_grid_task, cells, args.workers)
+    d = vs.run_cells(_grid_task, cells, args.workers)
     d.to_csv(OUT / "grid.csv", index=False)
     lvl = d[(d.grade == 0) & (d.tire == "winter")]
     print(
@@ -463,7 +446,7 @@ def _maint_task(cells):
 def maintenance(args):
     OUT.mkdir(parents=True, exist_ok=True)
     cells = list(product(MAINTENANCE, EVENTS, M_VEHICLES, ("all_season", "winter"), M_GRADES))
-    d = _run(_maint_task, cells, args.workers)
+    d = vs.run_cells(_maint_task, cells, args.workers)
     d.to_csv(OUT / "maintenance.csv", index=False)
     print(
         d[d.tire == "all_season"]
@@ -503,14 +486,14 @@ _STATE = {}
 
 def snowy_strata():
     m = pd.read_csv(
-        ls.DATA / "metadata.csv",
+        label_plan.DATA / "metadata.csv",
         usecols=["scenario_id", "split", "quality", "maintenance", "vehicle_type"]
         + ["drivetrain", "tire_type", "traction_device", "stop_positions", "preset_clearance_mm"],
         index_col=0,
     )
     m = m[m.split.isin(["train", "validation"])]
     f = pd.read_csv(
-        ls.DATA / "features.csv",
+        label_plan.DATA / "features.csv",
         usecols=["scenario_id", "estimated_snow_depth_cm"],
         index_col=0,
     )
@@ -523,18 +506,12 @@ def snowy_strata():
 
 
 def _load():
-    _STATE["plan"] = pickle.loads(ls.PLAN.read_bytes())
-    base = json.loads(ls.CONFIG.read_text())
+    _STATE["plan"] = pickle.loads(label_plan.PLAN.read_bytes())
+    base = json.loads(label_plan.CONFIG.read_text())
     exp = sr.load_config(CONFIG)
     _STATE["cfg"] = {"production": base} | {
         k: exp | dict(zip(TAGS, v, strict=True)) for k, v in PILOT_COMBOS.items()
     }
-
-
-def canonical(out):
-    meta = {k: v for k, v in out["metadata"].items() if k not in TAGS}
-    diag = {k: v for k, v in out["diagnostics"].items() if k != "runtime_s"}
-    return json.dumps(out | {"metadata": meta, "diagnostics": diag}, sort_keys=True, default=repr)
 
 
 def _pilot_task(ids):
@@ -549,7 +526,9 @@ def _pilot_task(ids):
         for k in PILOT_COMBOS:
             out = sr.run_one(cfgs[k], row, road)
             if k == "v2":
-                rec["v2_identical_to_production"] = canonical(prod) == canonical(out)
+                rec["v2_identical_to_production"] = label_plan.canonical(
+                    prod, TAGS
+                ) == label_plan.canonical(out, TAGS)
             rec[f"{k}_features_identical"] = (
                 json.dumps(out["features"], sort_keys=True, default=repr) == feats
             )
@@ -562,7 +541,7 @@ def _pilot_task(ids):
 
 def pilot(args):
     OUT.mkdir(parents=True, exist_ok=True)
-    by_id, _ = pickle.loads(ls.PLAN.read_bytes())
+    by_id, _ = pickle.loads(label_plan.PLAN.read_bytes())
     d = snowy_strata()
     d = d[d.index.isin(by_id)]
     rng = np.random.default_rng(PILOT_SEED)
@@ -574,13 +553,8 @@ def pilot(args):
     s = pd.concat(picked)
     s.drop(columns=["split", "stop_positions"]).to_csv(OUT / "pilot_sample.csv")
     ids = list(s.index)
-    chunks = [ids[k : k + 4] for k in range(0, len(ids), 4)]
-    rows = []
-    with ProcessPoolExecutor(args.workers, initializer=_load) as pool:
-        for part in pool.map(_pilot_task, chunks):
-            rows += part
-            print(len(rows), flush=True)
-    pd.DataFrame(rows).to_csv(OUT / "pilot_runs.csv", index=False)
+    r = vs.run_cells(_pilot_task, ids, args.workers, size=4, initializer=_load)
+    r.to_csv(OUT / "pilot_runs.csv", index=False)
 
 
 def _transitions(r, a, b):
@@ -595,7 +569,8 @@ def report(_):
     s = s.drop(columns=["preset_clearance_mm"], errors="ignore").join(strata)
     r = pd.read_csv(OUT / "pilot_runs.csv", index_col=0).join(s).copy()
     stored = pd.concat(
-        pd.read_csv(ls.DATA / f"labels_{k}.csv", index_col=0) for k in ("train", "validation")
+        pd.read_csv(label_plan.DATA / f"labels_{k}.csv", index_col=0)
+        for k in ("train", "validation")
     ).loc[r.index]
     diffs = {}
     for k in TARGETS:
@@ -632,22 +607,24 @@ def report(_):
         res = dict(quality_transitions=_transitions(r, base, exp))
         for name, sub in (("both_finite", both), ("both_eligible", e)):
             w = sub.weight / sub.weight.sum()
-            dl = sub[f"{exp}_{ls.PRIMARY}"] - sub[f"{base}_{ls.PRIMARY}"]
+            dl = sub[f"{exp}_{label_plan.PRIMARY}"] - sub[f"{base}_{label_plan.PRIMARY}"]
             res[name] = dict(
                 routes=len(sub),
                 weighted_mean_route_change=float((w * dl).sum()),
                 weighted_mean_abs_route_change=float((w * dl.abs()).sum()),
                 share_up=float(w[dl > 1e-12].sum()),
                 share_down=float(w[dl < -1e-12].sum()),
-                weighted_base_route=float((w * sub[f"{base}_{ls.PRIMARY}"]).sum()),
-                weighted_exp_route=float((w * sub[f"{exp}_{ls.PRIMARY}"]).sum()),
+                weighted_base_route=float((w * sub[f"{base}_{label_plan.PRIMARY}"]).sum()),
+                weighted_exp_route=float((w * sub[f"{exp}_{label_plan.PRIMARY}"]).sum()),
                 mean_change_by_rate={
                     k: float((w * (sub[f"{exp}_{k}"] - sub[f"{base}_{k}"])).fillna(0).sum())
                     for k in RATES.values()
                 },
             )
         out["pairs"][f"{exp} vs {base}"] = res
-        both = both.assign(delta=both[f"{exp}_{ls.PRIMARY}"] - both[f"{base}_{ls.PRIMARY}"])
+        both = both.assign(
+            delta=both[f"{exp}_{label_plan.PRIMARY}"] - both[f"{base}_{label_plan.PRIMARY}"]
+        )
         r2 = r.assign(
             cov_change=r[f"{exp}_route_coverage_ratio"].fillna(0)
             - r[f"{base}_route_coverage_ratio"].fillna(0),
@@ -677,14 +654,7 @@ def report(_):
 
 # ---------------------------------------------------------------- plots
 
-INK, MUTED, SLOTS = ls.INK, ls.MUTED, ls.SLOTS
-
-
-def _save(fig, name):
-    FIG.mkdir(parents=True, exist_ok=True)
-    fig.tight_layout()
-    fig.savefig(FIG / name, dpi=160)
-    plt.close(fig)
+INK, MUTED, SLOTS = figures.INK, figures.MUTED, figures.SLOTS
 
 
 def plots(_):
@@ -706,12 +676,12 @@ def plots(_):
         ax.set_title(f"{kind}: snow drag per unit weight", fontsize=9, color=INK)
         ax.set_xlabel("snow depth (cm)", fontsize=8)
         ax.set_ylim(0, 0.35)
-        ls._style(ax, "y")
+        figures.style(ax, "y")
     axes[0].set_ylabel("drag / normal force", fontsize=8)
     axes[0].plot([], [], color=MUTED, ls="--", label="v2 (no density input: light = dense)")
     axes[0].plot([], [], color=MUTED, ls=":", label="snow-exp1 lower bound (unsupported)")
     axes[0].legend(frameon=False, fontsize=7, loc="upper left")
-    _save(fig, "resistance_curves.png")
+    figures.save(fig, FIG / "resistance_curves.png")
 
     e = pd.read_csv(OUT / "evidence_civ.csv")
     fig, ax = plt.subplots(figsize=(6, 4.2))
@@ -742,8 +712,8 @@ def plots(_):
     ax.set_ylabel("model drag / weight", fontsize=8)
     ax.set_title("Light 4x4 truck towing sets (CRREL 95-7), 1:1 line", fontsize=9, color=INK)
     ax.legend(frameon=False, fontsize=7)
-    ls._style(ax, "both")
-    _save(fig, "evidence_civ.png")
+    figures.style(ax, "both")
+    figures.save(fig, FIG / "evidence_civ.png")
 
     g = pd.read_csv(OUT / "immobilise_grade.csv")
     fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
@@ -770,7 +740,7 @@ def plots(_):
             f"all-season tyres, {snow} snow ({DENSITY[snow]:.0f} kg/m³)", fontsize=9, color=INK
         )
         ax.set_xlabel("snow depth (cm)", fontsize=8)
-        ls._style(ax, "y")
+        figures.style(ax, "y")
     axes[0].set_ylabel("climbable grade, central values (%)", fontsize=8)
     axes[0].legend(frameon=False, fontsize=7)
     axes[1].text(
@@ -780,7 +750,7 @@ def plots(_):
         fontsize=7,
         color=MUTED,
     )
-    _save(fig, "immobilisation.png")
+    figures.save(fig, FIG / "immobilisation.png")
 
     cl = pd.read_csv(OUT / "clearance.csv")
     fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
@@ -798,10 +768,10 @@ def plots(_):
             color=INK,
         )
         ax.set_xlabel("ground clearance (mm)", fontsize=8)
-        ls._style(ax, "y")
+        figures.style(ax, "y")
     axes[0].set_ylabel("snow drag / weight", fontsize=8)
     axes[0].legend(frameon=False, fontsize=7, ncol=2)
-    _save(fig, "clearance_sensitivity.png")
+    figures.save(fig, FIG / "clearance_sensitivity.png")
 
     d = pd.read_csv(OUT / "grid.csv")
     fig, axes = plt.subplots(1, 2, figsize=(10, 4))
@@ -819,12 +789,12 @@ def plots(_):
     for ax in axes:
         ax.set_xlabel("snow depth (cm)", fontsize=8)
         ax.set_ylim(-0.02, 1.02)
-        ls._style(ax, "y")
+        figures.style(ax, "y")
     axes[0].legend(frameon=False, fontsize=7)
     fig.suptitle(
         "Monte Carlo grid: 6 vehicles x 3 tyres x 6 grades per depth", fontsize=9, color=INK
     )
-    _save(fig, "grid_eligibility.png")
+    figures.save(fig, FIG / "grid_eligibility.png")
 
     if (OUT / "pilot_summary.json").exists():
         p = pd.read_csv(OUT / "pilot_by_group.csv")
@@ -846,14 +816,14 @@ def plots(_):
             ax.axhline(0, color=INK, lw=1)
             ax.set_xticks(x, [f"{b} cm" for b in names], fontsize=7)
             ax.set_ylabel(lab, fontsize=8)
-            ls._style(ax, "y")
+            figures.style(ax, "y")
         axes[0].legend(frameon=False, fontsize=7)
         fig.suptitle(
             "Paired pilot on snowy 50k train/validation routes, by estimated depth band",
             fontsize=9,
             color=INK,
         )
-        _save(fig, "pilot.png")
+        figures.save(fig, FIG / "pilot.png")
 
 
 def main():

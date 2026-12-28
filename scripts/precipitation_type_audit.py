@@ -13,46 +13,44 @@ Provider data at the RWIS cells comes from the 10C.4C cache; at the ASOS points 
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from slopeaware.research import observations
+from slopeaware.surface import reconstruction as rc
+from slopeaware.weather import sources as src
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import external_validation_10c4c as ev  # noqa: E402
-
-from slopeaware.surface import reconstruction as rc  # noqa: E402
-from slopeaware.weather import sources as src  # noqa: E402
 
 RAW = ROOT / "data/raw/precipitation_type_audit"
 OUT = ROOT / "data/experiments/precipitation_type_audit"
 FIG = ROOT / "docs/figures/precipitation_type_audit"
-PRODUCTS = tuple(ev.OM)  # era5, gfs, fc24
+PRODUCTS = tuple(observations.OM)  # era5, gfs, fc24
 LABEL = {"era5": "ERA5", "gfs": "GFS/HRRR history", "fc24": "GFS/HRRR 24 h forecast"}
 WET_MM = 0.1  # provider hour counted as precipitating
-ASOS = sorted(set(ev.ASOS_NET) | {a for *_, a in ev.SITES.values()})
+ASOS = sorted(set(observations.ASOS_NET) | {a for *_, a in observations.SITES.values()})
 CLASSES = ["freezing_rain", "ice_pellets", "rain_snow", "snow", "rain", "unknown", "none"]
 N_BOOT = 2000
 
 
 def fetch(_):
-    meta = ev.stations()
+    meta = observations.stations()
     RAW.mkdir(parents=True, exist_ok=True)
     for sid in ASOS:
-        for w in ev.WINTERS:
+        for w in observations.WINTERS:
             for kind in PRODUCTS:
-                url, model, suffix = ev.OM[kind]
-                a, b = ev.period(w, 4)
+                url, model, suffix = observations.OM[kind]
+                a, b = observations.period(w, 4)
                 hourly = ",".join(v + suffix for v in src.OM_HOURLY.split(","))
                 q = src.open_meteo_params([meta[sid]["lat"]], [meta[sid]["lon"]], models=model)
                 q |= {"hourly": hourly, "start_date": f"{a:%Y-%m-%d}", "end_date": f"{b:%Y-%m-%d}"}
-                ev.get(url, q, RAW / f"om_{kind}_{sid}_{w}.json")
+                observations.get(url, q, RAW / f"om_{kind}_{sid}_{w}.json")
 
 
 # Explicit types served by the Open-Meteo historical-forecast API (not used by the app).
@@ -93,15 +91,15 @@ NBM_TYPE = {
 
 
 def fetch_explicit(_):
-    meta = ev.stations()
-    url = ev.OM["gfs"][0]
+    meta = observations.stations()
+    url = observations.OM["gfs"][0]
     for sid in ASOS:
-        for w in ev.WINTERS:
-            a, b = ev.period(w, 4)
+        for w in observations.WINTERS:
+            a, b = observations.period(w, 4)
             for kind, (model, hourly) in EXPLICIT.items():
                 q = src.open_meteo_params([meta[sid]["lat"]], [meta[sid]["lon"]], models=model)
                 q |= {"hourly": hourly, "start_date": f"{a:%Y-%m-%d}", "end_date": f"{b:%Y-%m-%d}"}
-                ev.get(url, q, RAW / f"om_{kind}_{sid}_{w}.json")
+                observations.get(url, q, RAW / f"om_{kind}_{sid}_{w}.json")
 
 
 def explicit_frame(kind, sid, w):
@@ -135,7 +133,7 @@ def explicit(_):
     """Score explicit provider types against ASOS at the ASOS point."""
     rows = []
     for st in ASOS:
-        for w in ev.WINTERS:
+        for w in observations.WINTERS:
             t = asos(st, w)
             for kind in EXPLICIT:
                 t = t.join(explicit_frame(kind, st, w).add_prefix(f"{kind}:"))
@@ -241,11 +239,11 @@ def old_class(wx):
 
 
 def asos(sid, w):
-    d = pd.read_csv(ev.RAW / f"asos_{sid}_{w}.csv", low_memory=False)
+    d = pd.read_csv(observations.RAW / f"asos_{sid}_{w}.csv", low_memory=False)
     d["t"] = pd.to_datetime(d.valid).dt.tz_localize("UTC").dt.ceil("h")
     d = d.drop_duplicates("t", keep="last").set_index("t")
     wx = d.wxcodes.astype(object).fillna("").astype(str)
-    a, b = (pd.Timestamp(x).tz_localize("UTC") for x in ev.period(w))
+    a, b = (pd.Timestamp(x).tz_localize("UTC") for x in observations.period(w))
     keep = (d.index >= a) & (d.index < b)
     return pd.DataFrame(
         {
@@ -264,7 +262,7 @@ def asos(sid, w):
 
 def provider(path, kind):
     body = json.loads(path.read_text())
-    suffix = ev.OM[kind][2]
+    suffix = observations.OM[kind][2]
     body["hourly"] = {k.removesuffix(suffix): v for k, v in body["hourly"].items()}
     f = src.parse_open_meteo(body, kind, "", reanalysis=True)
     code = np.array([np.nan if v is None else v for v in body["hourly"]["weather_code"]], float)
@@ -294,18 +292,18 @@ def table():
     """One row per ASOS station-hour with every provider at the ASOS point and, for the RWIS
     sites that use that ASOS, at the RWIS cell (first site in SITES order)."""
     site_of = {}
-    for sid, (*_, a) in ev.SITES.items():
+    for sid, (*_, a) in observations.SITES.items():
         site_of.setdefault(a, sid)
     rows = []
     for st in ASOS:
-        for w in ev.WINTERS:
+        for w in observations.WINTERS:
             t = asos(st, w)
             for kind in PRODUCTS:
                 p = provider(RAW / f"om_{kind}_{st}_{w}.json", kind)
                 p["delivered"] = delivered(p)
                 t = t.join(p.add_prefix(f"{kind}:"))
                 if st in site_of:
-                    q = provider(ev.RAW / f"om_{kind}_{site_of[st]}_{w}.json", kind)
+                    q = provider(observations.RAW / f"om_{kind}_{site_of[st]}_{w}.json", kind)
                     q["delivered"] = delivered(q)
                     t = t.join(q.add_prefix(f"{kind}@rwis:"))
             rows.append(t)
@@ -317,11 +315,11 @@ def table():
 def ten_c_four_c(t):
     """Reproduce 10C.4C: site-hours (every RWIS site with its ASOS), RWIS cells, old classes."""
     out = []
-    for sid, (*_, a) in ev.SITES.items():
-        for w in ev.WINTERS:
+    for sid, (*_, a) in observations.SITES.items():
+        for w in observations.WINTERS:
             o = asos(a, w)
             for kind in PRODUCTS:
-                q = provider(ev.RAW / f"om_{kind}_{sid}_{w}.json", kind)
+                q = provider(observations.RAW / f"om_{kind}_{sid}_{w}.json", kind)
                 j = o.join(q)
                 wet = (j.precip >= 0.25) & (j.old != "none")
                 fz = wet & (j.old == "freezing")
@@ -580,7 +578,7 @@ def rephase(df, by):
 
 def surface_task(args):
     sid, w, kind, h, days, code_type, truth = args
-    base = ev.forcing_frame(h, kind)
+    base = observations.forcing_frame(h, kind)
     frames = {
         VARIANTS[0]: base,
         VARIANTS[1]: rephase(base, code_type),
@@ -591,7 +589,9 @@ def surface_task(args):
         f = rc.forcing(df)
         for d in days:
             try:
-                r = rc.run(f, d - pd.Timedelta(hours=ev.HISTORY_H), d + pd.Timedelta(hours=24))
+                r = rc.run(
+                    f, d - pd.Timedelta(hours=observations.HISTORY_H), d + pd.Timedelta(hours=24)
+                )
             except ValueError:
                 continue
             r = r[r.index > d][["condition", "ice_thickness_mm", "snow_depth_cm"]]
@@ -604,17 +604,17 @@ def surface(_):
     from our split, from the provider's weather_code, or from the ASOS report."""
     from concurrent.futures import ProcessPoolExecutor
 
-    hourly = pd.read_pickle(ev.OUT / "hourly.pkl")
+    hourly = pd.read_pickle(observations.TABLES / "hourly.pkl")
     tasks = []
     for (sid, w), h in hourly.groupby(["site", "winter"]):
-        a = ev.SITES[sid][3]
+        a = observations.SITES[sid][3]
         truth = asos(a, w).truth
         fz = truth[truth == "freezing_rain"].index.floor("D").unique()
         days = sorted(set(fz) | set(fz + pd.Timedelta(days=1)))
         if not days:
             continue
         for kind in PRODUCTS:
-            p = provider(ev.RAW / f"om_{kind}_{sid}_{w}.json", kind)
+            p = provider(observations.RAW / f"om_{kind}_{sid}_{w}.json", kind)
             tasks.append((sid, w, kind, h.drop(columns=["site", "winter"]), days, p.om_type, truth))
     with ProcessPoolExecutor(7) as pool:
         out = pd.concat([x for x in pool.map(surface_task, tasks) if x is not None])
@@ -626,8 +626,8 @@ def surface(_):
         how="left",
     )
     tr = []
-    for sid, (*_, a) in ev.SITES.items():
-        for w in ev.WINTERS:
+    for sid, (*_, a) in observations.SITES.items():
+        for w in observations.WINTERS:
             tr.append(asos(a, w)[["truth"]].assign(site=sid, winter=w))
     tr = pd.concat(tr).rename_axis("time_utc").reset_index()
     j = j.merge(tr, on=["time_utc", "site", "winter"], how="left")

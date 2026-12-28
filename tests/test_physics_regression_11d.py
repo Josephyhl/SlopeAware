@@ -10,7 +10,6 @@ Regenerate only when a change of physics is intended:
 """
 
 import hashlib
-import importlib.util
 import json
 import math
 import os
@@ -35,6 +34,7 @@ from slopeaware.experimental import (
     vehicle_dynamics,
 )
 from slopeaware.experimental import route_simulation as rs
+from slopeaware.research import vehicle_scenarios as vs
 from tests.test_model_integration import VEHICLE, straight  # noqa: F401
 from tests.test_pipeline import dem  # noqa: F401
 
@@ -197,11 +197,6 @@ def _windows(inputs):
 
 
 def _validation():
-    spec = importlib.util.spec_from_file_location(
-        "vv11d", ROOT / "scripts/vehicle_validation_10c6b.py"
-    )
-    vv = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(vv)
     out = {}
     for physics in ("phys-exp1", "phys-exp2"):
         names = integrated.PHYSICS[physics]
@@ -210,12 +205,12 @@ def _validation():
             ("suv", "winter", "fresh_snow", 20, 8, ()),
             ("sedan", "all_season", "wet_ice", None, 6, (100.0,)),
         ):
-            v = vv.vehicle(kind, "awd" if kind == "suv" else "fwd", tire)
+            v = vs.vehicle(kind, "awd" if kind == "suv" else "fwd", tire)
             density = 150.0 if physics == "phys-exp2" else None
             with integrated.applied(names, v, density=density):
-                route = vv.label(v, vv.state(cond, depth), grade, stops=stops, samples=200)
+                route = vs.label(v, vs.state(cond, depth), grade, stops=stops, samples=200)
             out[f"validation/{physics}/{kind}/{cond}"] = dict(
-                rates={k: _plain(route.get(k)) for k in vv.RATES}, digest=_digest(route)
+                rates={k: _plain(route.get(k)) for k in vs.RATES}, digest=_digest(route)
             )
     return out
 

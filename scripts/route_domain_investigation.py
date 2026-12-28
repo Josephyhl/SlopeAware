@@ -19,44 +19,18 @@ import pandas as pd
 import rasterio
 from pyproj import Transformer
 
-from slopeaware.api.app import make_client
 from slopeaware.api.config import Settings
 from slopeaware.elevation.dem import bilinear
-from slopeaware.maps.client import GeoClient
 from slopeaware.maps.route import GEOD
 from slopeaware.ml import frozen
-from slopeaware.pipeline import Context, analyze
 from slopeaware.pipeline import model as mi
+from slopeaware.research.live_routes import replay_saved
 from slopeaware.terrain.curvature import point_curvature
 from slopeaware.terrain.features import interval_grades
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data/processed/route_domain"
 FIXTURES = ROOT / "tests/fixtures/route_domain"
-
-
-class Replay(GeoClient):
-    def _get_json(self, url, params, max_age_s=...):
-        return super()._get_json(url, params, None)
-
-
-def replay(route_id):
-    route = json.loads((ROOT / f"data/api/routes/{route_id}.json").read_text())
-    job = next(
-        json.loads(p.read_text())
-        for p in sorted((ROOT / "data/api/analyses").glob("*.json"))
-        if json.loads(p.read_text())["request"]["route_id"] == route_id
-    )
-    s = Settings(offline=True)
-    client = make_client(s)
-    client.__class__ = Replay
-    lat = [c[1] for c in route["coordinates"]]
-    lon = [c[0] for c in route["coordinates"]]
-    ctx = Context(client=client, dem_cache=s.dem_cache, workers=4)
-    res = analyze(ctx, lat, lon, job["request"]["departure_utc"], now=job["created_utc"])
-    if res["errors"] or client.stats.get("requests"):
-        raise RuntimeError(f"Replay incomplete: {res['errors']} {dict(client.stats)}")
-    return route, res
 
 
 def cached_dem(lon, lat, prefix="USGS_1M_"):
@@ -142,7 +116,7 @@ def main():
     ap.add_argument("--fixture", help="name for the regression fixture")
     args = ap.parse_args()
     route_id = args.route_id
-    route, res = replay(route_id)
+    route, res = replay_saved(route_id)
     m = res["model_inputs"]
     src = m["source"]
     base = m["rows"].xs(("open_meteo", 10.0), level=("provider", "smoothing_m"))

@@ -17,11 +17,8 @@ frozen artifacts are unchanged.
 """
 
 import argparse
-import importlib.util
 import json
-import sys
-from concurrent.futures import ProcessPoolExecutor
-from contextlib import contextmanager, nullcontext
+from contextlib import nullcontext
 from dataclasses import replace
 from itertools import product
 from math import atan, cos, sqrt
@@ -30,38 +27,34 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from slopeaware.dataset.generation import RATES, TARGETS, run_one
+from slopeaware.experimental import ice_friction as ice
+from slopeaware.experimental import vehicle_dynamics as vd
+from slopeaware.experimental.label_candidates import applied as applied_rules
+from slopeaware.experimental.label_rules import rule
+from slopeaware.friction.model import friction_profile
+from slopeaware.research import figures, label_plan
+from slopeaware.research import vehicle_scenarios as vs
+from slopeaware.risk.monte_carlo import current
+from slopeaware.surface.state import SurfaceState
+from slopeaware.vehicle.forces import G
+from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 
-import label_sensitivity_10c6a as ls  # noqa: E402
-
-from slopeaware.dataset.generation import RATES, TARGETS, run_one  # noqa: E402
-from slopeaware.experimental import ice_friction as ice  # noqa: E402
-from slopeaware.experimental import vehicle_dynamics as vd  # noqa: E402
-from slopeaware.experimental.label_candidates import applied as applied_rules  # noqa: E402
-from slopeaware.experimental.label_rules import rule  # noqa: E402
-from slopeaware.friction.model import friction_profile  # noqa: E402
-from slopeaware.risk.monte_carlo import current  # noqa: E402
-from slopeaware.surface.state import SurfaceState  # noqa: E402
-from slopeaware.vehicle.forces import G  # noqa: E402
-from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION  # noqa: E402
-
-_spec = importlib.util.spec_from_file_location("vv", ROOT / "scripts/vehicle_validation_10c6b.py")
-vv = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(vv)
 
 OUT = ROOT / "data/experiments/ice_friction_10c6b2"
 FIG = ROOT / "docs/figures/ice_friction_10c6b2"
 CONFIG = ROOT / "configs/experimental/ice_friction_exp1.json"
 EXP = ice.model("ice-exp1")
-BASE = vv.TABLE
+BASE = vs.TABLE
 TABLES = {"v2": BASE, "ice-exp1": ice.table(BASE, EXP)}
-CRR = vv.CRR
-TIRES = tuple(vv.TIRES)
+CRR = vs.CRR
+TIRES = tuple(vs.TIRES)
 TEMPS = (-15.0, -10.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0, -0.5, 0.0)
 KMH = 1 / 3.6
 MID = 0.75  # AWD coupling of the dyn-exp1 central draw
@@ -69,19 +62,19 @@ WET_WATER = 0.5
 
 
 def ice_state(temp, water=0.0):
-    return SurfaceState(vv.T0, temp, 0.0, 0.0, water, 1.0, parameters=vv.SURFACE)
+    return SurfaceState(vs.T0, temp, 0.0, 0.0, water, 1.0, parameters=vs.SURFACE)
 
 
 def contacts(tire, temp, water=0.0, model="v2", rules="v2"):
     """(condition, traction, braking, lateral, braking lower, braking upper, weight) per contact."""
     tab = TABLES[model]
-    v = vv.vehicle(tire=tire)
+    v = vs.vehicle(tire=tire)
     sec = friction_profile(
         "r",
-        vv.surface(),
+        vs.surface(),
         {0.0: ice_state(temp, water)},
         v.tire,
-        vv.T0,
+        vs.T0,
         mode="synthetic",
         registry=tab,
         speed_mps=8.0,
@@ -395,22 +388,12 @@ GRID_GRADES = np.arange(-12, 13, 3.0)
 STOP = 150.0
 
 
-@contextmanager
-def using(table):
-    old = vv.TABLE
-    vv.TABLE = table
-    try:
-        yield
-    finally:
-        vv.TABLE = old
-
-
-def grid_label(tire, dt, state, grade, combo, stops, samples=vv.SAMPLES):
+def grid_label(tire, dt, state, grade, combo, stops, samples=vs.SAMPLES):
     rules, dyn, model = COMBOS[combo]
     temp, water = STATES[state]
-    v = vv.vehicle("sedan", dt, tire)
-    with using(TABLES[model]), vd.applied(dyn, v):
-        return vv.label(
+    v = vs.vehicle("sedan", dt, tire)
+    with vd.applied(dyn, v):
+        return vs.label(
             v,
             ice_state(temp, water),
             grade,
@@ -418,6 +401,7 @@ def grid_label(tire, dt, state, grade, combo, stops, samples=vv.SAMPLES):
             stops=(STOP,) if stops else (),
             rules=rules,
             samples=samples,
+            table=TABLES[model],
         )
 
 
@@ -430,20 +414,14 @@ def _grid_task(args):
             except Exception as e:  # noqa: BLE001
                 r, err = {}, repr(e)
             rec = dict(tire=tire, drivetrain=dt, state=state, grade=grade, stops=stops)
-            out.append(rec | dict(combo=combo, error=err) | {k: r.get(k, np.nan) for k in vv.RATES})
+            out.append(rec | dict(combo=combo, error=err) | {k: r.get(k, np.nan) for k in vs.RATES})
     return out
 
 
 def grid(args):
     OUT.mkdir(parents=True, exist_ok=True)
     cells = list(product(TIRES, ("fwd", "awd"), STATES, GRID_GRADES, (False, True)))
-    chunks = [cells[k : k + 20] for k in range(0, len(cells), 20)]
-    rows = []
-    with ProcessPoolExecutor(args.workers) as pool:
-        for part in pool.map(_grid_task, chunks):
-            rows += part
-            print(len(rows), flush=True)
-    d = pd.DataFrame(rows)
+    d = vs.run_cells(_grid_task, cells, args.workers, size=20)
     d.to_csv(OUT / "grid.csv", index=False)
     p = d.pivot_table(
         index=["state", "combo"], values="route_exceedance_rate", columns="stops", aggfunc="mean"
@@ -469,14 +447,14 @@ _STATE = {}
 
 def icy_strata():
     m = pd.read_csv(
-        ls.DATA / "metadata.csv",
+        label_plan.DATA / "metadata.csv",
         usecols=["scenario_id", "split", "quality", "tire_type", "traction_device"]
         + ["drivetrain", "stop_positions", "env_stratum"],
         index_col=0,
     )
     m = m[m.split.isin(["train", "validation"])]
     loc = pd.read_csv(
-        ls.DATA / "local.csv",
+        label_plan.DATA / "local.csv",
         usecols=["scenario_id", "icy_max_surface_temperature_c", "icy_max_water_mm"],
         index_col=0,
     )
@@ -488,23 +466,18 @@ def icy_strata():
     return m
 
 
+TAGS = ("label_rules", "vehicle_dynamics", "ice_friction")
+
+
 def _load():
     import pickle
 
-    _STATE["plan"] = pickle.loads(ls.PLAN.read_bytes())
-    base = json.loads(ls.CONFIG.read_text())
+    _STATE["plan"] = pickle.loads(label_plan.PLAN.read_bytes())
+    base = json.loads(label_plan.CONFIG.read_text())
     exp = ice.load_config(CONFIG)
     _STATE["cfg"] = {"production": base} | {
-        k: exp | dict(zip(("label_rules", "vehicle_dynamics", "ice_friction"), v, strict=True))
-        for k, v in PILOT_COMBOS.items()
+        k: exp | dict(zip(TAGS, v, strict=True)) for k, v in PILOT_COMBOS.items()
     }
-
-
-def canonical(out):
-    tags = ("label_rules", "vehicle_dynamics", "ice_friction")
-    meta = {k: v for k, v in out["metadata"].items() if k not in tags}
-    diag = {k: v for k, v in out["diagnostics"].items() if k != "runtime_s"}
-    return json.dumps(out | {"metadata": meta, "diagnostics": diag}, sort_keys=True, default=repr)
 
 
 def _pilot_task(ids):
@@ -519,7 +492,9 @@ def _pilot_task(ids):
         for k in PILOT_COMBOS:
             out = ice.run_one(cfgs[k], row, road)
             if k == "v2":
-                rec["v2_identical_to_production"] = canonical(prod) == canonical(out)
+                rec["v2_identical_to_production"] = label_plan.canonical(
+                    prod, TAGS
+                ) == label_plan.canonical(out, TAGS)
             rec[f"{k}_features_identical"] = (
                 json.dumps(out["features"], sort_keys=True, default=repr) == feats
             )
@@ -533,7 +508,7 @@ def pilot(args):
     import pickle
 
     OUT.mkdir(parents=True, exist_ok=True)
-    by_id, _ = pickle.loads(ls.PLAN.read_bytes())
+    by_id, _ = pickle.loads(label_plan.PLAN.read_bytes())
     d = icy_strata()
     d = d[d.index.isin(by_id)]
     rng = np.random.default_rng(PILOT_SEED)
@@ -545,20 +520,16 @@ def pilot(args):
     s = pd.concat(picked)
     s.drop(columns=["split", "quality", "stop_positions"]).to_csv(OUT / "pilot_sample.csv")
     ids = list(s.index)
-    chunks = [ids[k : k + 8] for k in range(0, len(ids), 8)]
-    rows = []
-    with ProcessPoolExecutor(args.workers, initializer=_load) as pool:
-        for part in pool.map(_pilot_task, chunks):
-            rows += part
-            print(len(rows), flush=True)
-    pd.DataFrame(rows).to_csv(OUT / "pilot_runs.csv", index=False)
+    r = vs.run_cells(_pilot_task, ids, args.workers, size=8, initializer=_load)
+    r.to_csv(OUT / "pilot_runs.csv", index=False)
 
 
 def report(_):
     s = pd.read_csv(OUT / "pilot_sample.csv", index_col=0)
     r = pd.read_csv(OUT / "pilot_runs.csv", index_col=0).join(s)
     stored = pd.concat(
-        pd.read_csv(ls.DATA / f"labels_{k}.csv", index_col=0) for k in ("train", "validation")
+        pd.read_csv(label_plan.DATA / f"labels_{k}.csv", index_col=0)
+        for k in ("train", "validation")
     ).loc[r.index]
     diffs = {}
     for k in TARGETS:
@@ -579,16 +550,19 @@ def report(_):
     for exp, base in PAIRS.items():
         e = r[(r[f"{exp}_quality"] == "eligible") & (r[f"{base}_quality"] == "eligible")].copy()
         w = e.weight / e.weight.sum()
-        dl = e[f"{exp}_{ls.PRIMARY}"] - e[f"{base}_{ls.PRIMARY}"]
-        c0, c1 = ls.category(e[f"{base}_{ls.PRIMARY}"]), ls.category(e[f"{exp}_{ls.PRIMARY}"])
+        dl = e[f"{exp}_{label_plan.PRIMARY}"] - e[f"{base}_{label_plan.PRIMARY}"]
+        c0, c1 = (
+            label_plan.category(e[f"{base}_{label_plan.PRIMARY}"]),
+            label_plan.category(e[f"{exp}_{label_plan.PRIMARY}"]),
+        )
         out["pairs"][f"{exp} vs {base}"] = dict(
             routes=len(e),
             weighted_mean_route_change=float((w * dl).sum()),
             weighted_mean_abs_route_change=float((w * dl.abs()).sum()),
             share_up=float(w[dl > 1e-12].sum()),
             share_down=float(w[dl < -1e-12].sum()),
-            weighted_base_route=float((w * e[f"{base}_{ls.PRIMARY}"]).sum()),
-            weighted_exp_route=float((w * e[f"{exp}_{ls.PRIMARY}"]).sum()),
+            weighted_base_route=float((w * e[f"{base}_{label_plan.PRIMARY}"]).sum()),
+            weighted_exp_route=float((w * e[f"{exp}_{label_plan.PRIMARY}"]).sum()),
             mean_change_by_rate={
                 k: float((w * (e[f"{exp}_{k}"] - e[f"{base}_{k}"])).sum()) for k in RATES.values()
             },
@@ -616,7 +590,7 @@ def report(_):
 
 def plots(_):
     FIG.mkdir(parents=True, exist_ok=True)
-    INK, MUTED, SLOTS = ls.INK, ls.MUTED, ls.SLOTS
+    INK, MUTED, SLOTS = figures.INK, figures.MUTED, figures.SLOTS
     mus = pd.read_csv(OUT / "mu.csv")
 
     # 1 braking coefficient against surface temperature, with temperature-stated vehicle tests
@@ -642,7 +616,7 @@ def plots(_):
                 ax.scatter(np.minimum(x, 0.4), y, marker=mk, s=26, color=INK, label=lab, zorder=4)
         ax.set_title(tire.replace("_", "-"), fontsize=9, color=INK)
         ax.set_xlabel("ice surface temperature (°C)", fontsize=8)
-        ls._style(ax, "y")
+        figures.style(ax, "y")
     axes[0].set_ylabel("level ABS deceleration (g) = μ_b + crr", fontsize=8)
     handles = {}
     for ax in axes:
@@ -690,7 +664,7 @@ def plots(_):
         fontsize=8,
         color=MUTED,
     )
-    ls._style(ax, "x")
+    figures.style(ax, "x")
     fig.tight_layout()
     fig.savefig(FIG / "jaf_ratio.png", dpi=160)
     plt.close(fig)
@@ -719,7 +693,7 @@ def plots(_):
         ax.set_aspect("equal")
         ax.set_title(m, fontsize=9, color=INK)
         ax.set_xlabel("measured mean ABS deceleration (g)", fontsize=8)
-        ls._style(ax, "both")
+        figures.style(ax, "both")
     axes[0].set_ylabel("predicted μ_b + crr (g)", fontsize=8)
     fig.suptitle(
         "Dots: stated temperature (diamonds: +1 °C points of the pairs). Bars and ticks:"
@@ -753,7 +727,7 @@ def plots(_):
         ax.set_title(tire.replace("_", "-"), fontsize=9, color=INK)
         ax.set_xlabel("downhill grade (%)", fontsize=8)
         ax.set_ylim(0, 400)
-        ls._style(ax, "y")
+        figures.style(ax, "y")
     axes[0].set_ylabel("label stopping distance from 40 km/h (m; 400 = no stop)", fontsize=8)
     axes[0].legend(frameon=False, fontsize=7, loc="upper left")
     fig.suptitle(
@@ -769,7 +743,7 @@ def plots(_):
     g = pd.read_csv(OUT / "grid.csv")
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
     for ax, stops in zip(axes, (False, True), strict=True):
-        d = g[g.stops == stops].groupby(["state", "combo"])[ls.PRIMARY].mean().unstack()
+        d = g[g.stops == stops].groupby(["state", "combo"])[label_plan.PRIMARY].mean().unstack()
         d = d.loc[list(STATES), list(COMBOS)]
         x = np.arange(len(d))
         for k, c in enumerate(COMBOS):
@@ -777,7 +751,7 @@ def plots(_):
             ax.bar(x + (k - 1.5) * 0.2, d[c], 0.18, color=SLOTS[k], label=name)
         ax.set_xticks(x, [k.replace(" C", " °C") for k in STATES], fontsize=8)
         ax.set_title("one stop mid-route" if stops else "no stop", fontsize=9, color=INK)
-        ls._style(ax, "y")
+        figures.style(ax, "y")
     axes[0].set_ylabel("mean route exceedance rate (grid)", fontsize=8)
     axes[0].legend(frameon=False, fontsize=7, loc="upper left")
     fig.suptitle(
@@ -805,7 +779,7 @@ def plots(_):
     ax.set_title(
         "Paired pilot on icy 50k train/validation routes (cold: ice ≤ -3 °C)", fontsize=9, color=INK
     )
-    ls._style(ax, "y")
+    figures.style(ax, "y")
     fig.tight_layout()
     fig.savefig(FIG / "pilot.png", dpi=160)
     plt.close(fig)

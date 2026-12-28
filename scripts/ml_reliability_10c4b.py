@@ -17,25 +17,22 @@ in data/models. The simulator is only run, never changed.
 import argparse
 import json
 import pickle
-import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import dynamic_training as dt
+import dynamic_training_50k as d50
 import joblib
+import model_diagnostics as md
 import numpy as np
 import pandas as pd
 
+from slopeaware.dataset.schema import CATEGORIES
+from slopeaware.ml import v2 as ex
+from slopeaware.research import label_plan, live_routes
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import dynamic_training as dt  # noqa: E402
-import dynamic_training_50k as d50  # noqa: E402
-import model_diagnostics as md  # noqa: E402
-import model_validation as mv  # noqa: E402
-
-from slopeaware.dataset.schema import CATEGORIES  # noqa: E402
-from slopeaware.ml import v2 as ex  # noqa: E402
 
 DATA = d50.DATA
 OUT = ROOT / "data/experiments/ml_reliability_10c4b"
@@ -85,9 +82,7 @@ def data(split):
 def plan(cache):
     if cache and Path(cache).exists():
         return pickle.loads(Path(cache).read_bytes())
-    import verify_physics_10c4a as vp
-
-    return vp.plan_rows(None)
+    return label_plan.plan_rows(None)
 
 
 # ---------------------------------------------------------------- predictions
@@ -99,7 +94,7 @@ def predict(cache=None):
     xt, yt, mt = data("train")
     xv, yv, mv_ = data("validation")
     params, cols = schemas()
-    m = md.routes(None)
+    m = live_routes.routes(None)
     dev, ctrl = dt.development_inputs(m)
     pd.to_pickle((dev, ctrl), OUT / "inputs_development.pkl")
     val = pd.DataFrame({"y": yv, "se": mv_.se}, index=xv.index)
@@ -317,9 +312,9 @@ def spatial_overlap(tol_m=15.0):
     near = tree.query(vp, distance_upper_bound=tol_m)[0] < tol_m
     vid = np.array(ids["validation"])
     shared = pd.Series(near).groupby(vid).mean()
-    m = md.routes(None)
+    m = live_routes.routes(None)
     dev = {}
-    for name in mv.ROUTES:
+    for name in live_routes.ROUTES:
         p = m[name]["source"]["points"]
         q = xy(np.asarray(p.lat), np.asarray(p.lon))
         dev[name] = dict(
@@ -403,7 +398,7 @@ def parity_task(task):
     states = {a: h[-1].state for a, h in hist.items()}
     ph = mi.Physical(geometry, profile, surface, states, weather, end, 0.0)
     live = mi.inputs([(row["scenario_id"], ph)], end).drop(columns="_unknown_state_share")
-    keys = dict(zip(mv.KEYS, [row[k] for k in mv.KEYS]))
+    keys = dict(zip(live_routes.KEYS, [row[k] for k in live_routes.KEYS]))
     live = live.assign(**keys)
     local = pd.DataFrame([local_features(surface, profile, geometry, states)], index=live.index)
     live = ex._with_local(live, local)
@@ -542,14 +537,14 @@ def boundary(workers=6):
 
     from slopeaware.pipeline import model as mi
 
-    m = md.routes(None)
+    m = live_routes.routes(None)
     rows, tasks, xs = [], [], []
-    for name in mv.ROUTES:
+    for name in live_routes.ROUTES:
         d = m[name]["source"]["points"].distance_m
         e = mi.window_edges(d)
         half = (d[e[1]] - d[e[0]]) / 2
         shifted = np.unique(np.r_[0, np.searchsorted(d, d[e[:-1]] + half), len(d) - 1])
-        _, phs = md.physicals(m[name], edges=shifted)
+        _, phs = live_routes.physicals(m[name], edges=shifted)
         for (scenario, w), ph in phs.items():
             xi = mi.inputs([((name, scenario, w), ph)], ph.end).drop(columns="_unknown_state_share")
             loc = pd.DataFrame(
@@ -557,9 +552,9 @@ def boundary(workers=6):
                 index=xi.index,
             )
             start_m, end_m = float(d[shifted[w]]), float(d[shifted[w + 1]])
-            for c, cfg in enumerate(mv.CONFIGS):
+            for c, cfg in enumerate(live_routes.CONFIGS):
                 kin = pd.DataFrame([dt.kin(ph, cfg[5])], index=xi.index)
-                xs.append(xi.join(loc).assign(**dict(zip(mv.KEYS, cfg))).join(kin))
+                xs.append(xi.join(loc).assign(**dict(zip(live_routes.KEYS, cfg))).join(kin))
                 rows.append(
                     dict(
                         route=name,
@@ -585,7 +580,7 @@ def boundary(workers=6):
             [dt.predict(mm["model"], mm["columns"], x) for mm in (load_model(k, s) for s in SEEDS)],
             axis=0,
         )
-    edges = {n: mi.window_edges(m[n]["source"]["points"].distance_m) for n in mv.ROUTES}
+    edges = {n: mi.window_edges(m[n]["source"]["points"].distance_m) for n in live_routes.ROUTES}
     pd.to_pickle(
         {n: m[n]["source"]["points"].distance_m[e] for n, e in edges.items()},
         OUT / "window_edges.pkl",
@@ -1309,7 +1304,7 @@ def routes():
     d = preds("development")
     ok = d[d.sim_eligible.astype(bool)].copy()
     rows = []
-    for route in ("all", *mv.ROUTES):
+    for route in ("all", *live_routes.ROUTES):
         g = ok if route == "all" else ok[ok.route.eq(route)]
         for k in SCHEMAS:
             rows.append(
@@ -1359,7 +1354,7 @@ def routes():
             for stat in ("max", "mean"):
                 s, p = g[f"sim_{stat}"].to_numpy(), g[f"p{k}_{stat}"].to_numpy()
                 tau = kendalltau(s, p)[0] if np.ptp(s) > 0 else np.nan
-                top = s.max() - s[np.argmax(p)] <= mv.NOISE
+                top = s.max() - s[np.argmax(p)] <= live_routes.NOISE
                 rank.append(
                     dict(
                         route=route,
@@ -1369,7 +1364,7 @@ def routes():
                         configs=len(g),
                         kendall=tau,
                         top_config_within_noise=top,
-                        safest_within_noise=s[np.argmin(p)] - s.min() <= mv.NOISE,
+                        safest_within_noise=s[np.argmin(p)] - s.min() <= live_routes.NOISE,
                     )
                 )
     pd.DataFrame(rank).to_csv(OUT / "route_ranking.csv", index=False)
@@ -1661,7 +1656,7 @@ def plots():
     d = d[d.sim_eligible.astype(bool)]
     agg = pd.read_csv(OUT / "route_aggregates.csv")
     fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4.2))
-    for i, route in enumerate(mv.ROUTES):
+    for i, route in enumerate(live_routes.ROUTES):
         g = d[d.route.eq(route)]
         color = (SLOTS + (INK, MUTED))[i]
         a.scatter(g.p125, g.sim, s=8, color=color, alpha=0.6, linewidths=0, label=route)

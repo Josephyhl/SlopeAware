@@ -12,186 +12,45 @@ Nothing in production, datasets or frozen artifacts is changed.
 """
 
 import argparse
-import sys
-from contextlib import nullcontext
 from math import atan, cos, hypot, sin, sqrt
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from slopeaware.friction.model import FrictionEstimate
+from slopeaware.friction.parameters import Band
+from slopeaware.research.figures import INK, SLOTS, style
+from slopeaware.research.vehicle_scenarios import (
+    CONDITIONS,
+    CRR,
+    RATES,
+    SNOW,
+    TIRES,
+    central,
+    crossing,
+    state,
+    vehicle,
+)
+from slopeaware.vehicle.configuration import Assumptions
+from slopeaware.vehicle.dynamics import dynamics
+from slopeaware.vehicle.forces import G
+from slopeaware.vehicle.parameters import SYNTHETIC_PRESETS, SYNTHETIC_UTILIZATION
+from slopeaware.vehicle.snow_resistance import estimate_snow
+from slopeaware.vehicle.traction import maximum_grade_pct
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
-from slopeaware.experimental.label_candidates import applied  # noqa: E402
-from slopeaware.experimental.label_rules import rule  # noqa: E402
-from slopeaware.friction.evidence import registry  # noqa: E402
-from slopeaware.friction.model import FrictionEstimate, friction_profile  # noqa: E402
-from slopeaware.friction.parameters import Band  # noqa: E402
-from slopeaware.friction.tires import TireConfiguration  # noqa: E402
-from slopeaware.risk.monte_carlo import Settings, current, simulate  # noqa: E402
-from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile  # noqa: E402
-from slopeaware.roads.maintenance import MaintenanceObservation, MaintenancePolicy  # noqa: E402
-from slopeaware.simulation.geometry import generate_geometry  # noqa: E402
-from slopeaware.simulation.roads import generate_road  # noqa: E402
-from slopeaware.surface.state import SurfaceParameters, SurfaceState  # noqa: E402
-from slopeaware.vehicle.configuration import Assumptions, VehicleConfiguration  # noqa: E402
-from slopeaware.vehicle.dynamics import dynamics  # noqa: E402
-from slopeaware.vehicle.forces import G  # noqa: E402
-from slopeaware.vehicle.parameters import SYNTHETIC_PRESETS, SYNTHETIC_UTILIZATION  # noqa: E402
-from slopeaware.vehicle.snow_resistance import SnowModel, estimate_snow  # noqa: E402
-from slopeaware.vehicle.traction import maximum_grade_pct  # noqa: E402
 
 OUT = ROOT / "data/experiments/vehicle_validation_10c6b"
 FIG = ROOT / "docs/figures/vehicle_validation_10c6b"
-T0 = pd.Timestamp("2025-01-15", tz="UTC")
-SURFACE = SurfaceParameters(hourly_compaction_fraction=0, timestep_minutes=10)
-TABLE = registry("unpaved-v2-evidence")  # the 50k registry
-SNOW = SnowModel("synthetic_depth", k_underbody=0.1)  # the 50k resistance model
-CRR = 0.012  # the 50k background rolling coefficient
-SAMPLES, SEED = 400, 7
-LENGTH = 300.0
 
-# Explicit surface states: (fresh SWE, packed SWE, water, ice, surface temperature C).
-# Fresh snow 100 kg/m3 (1 mm SWE = 1 cm), packed 300 kg/m3.
-CONDITIONS = {
-    "dry": (0, 0, 0, 0, -5),
-    "wet": (0, 0, 0.5, 0, 2),
-    "fresh_snow": (2.0, 0, 0, 0, -5),
-    "packed_snow": (0, 3.0, 0, 0, -5),
-    "slush": (2.0, 0, 1.0, 0, 0),
-    "ice": (0, 0, 0, 1.0, -5),
-    "wet_ice": (0, 0, 0.5, 1.0, 0),
-}
 RULED = ("slush", "wet_ice")  # conditions whose labels differ between v2 and v3-exp1
-TIRES = {
-    "summer": ("summer", "none"),
-    "all_season": ("all_season", "none"),
-    "all_weather": ("all_weather", "none"),
-    "winter": ("winter", "none"),
-    "studded": ("studded_winter", "none"),
-    "all_season+chains": ("all_season", "snow_chains"),
-    "all_season+socks": ("all_season", "snow_socks"),
-}
 DRIVETRAINS = ("fwd", "rwd", "awd", "four_wd")
 GRADES = np.arange(0, 31, 1.0)
-
-
-def state(cond, depth_cm=None):
-    fresh, packed, water, ice, temp = CONDITIONS[cond]
-    if depth_cm is not None:
-        fresh = float(depth_cm)  # fresh snow depth in cm equals SWE in mm at 100 kg/m3
-    return SurfaceState(T0, temp, fresh, packed, water, ice, parameters=SURFACE)
-
-
-def vehicle(kind="sedan", drivetrain="fwd", tire="all_season"):
-    mass, gap = SYNTHETIC_PRESETS[kind]
-    t, device = TIRES[tire]
-    return VehicleConfiguration(
-        kind, drivetrain, TireConfiguration(t, device), "automatic", mass, gap
-    )
-
-
-def surface(stops=()):
-    obs = MaintenanceObservation(False, False, False, None, None, None, T0, "synthetic")
-    section = RoadInterval(
-        0,
-        LENGTH,
-        "asphalt",
-        RoadAttributes("residential", 6, 2),
-        MaintenancePolicy(True, "municipal", "regular"),
-        obs,
-    )
-    return SurfaceProfile(LENGTH, (section,), stops)
-
-
-def label(
-    v,
-    s,
-    grade,
-    speed_mps=8.0,
-    *,
-    geometry="straight",
-    radius=None,
-    stops=(),
-    rules="v2",
-    samples=SAMPLES,
-    uncertainty="combined",
-):
-    """Route-level labels for one scenario through the unchanged `simulate` (50k settings)."""
-    profile = generate_road(
-        "custom",
-        road_length_m=LENGTH,
-        sampling_interval_m=5,
-        segments=[(LENGTH, grade)],
-        minimum_grade_pct=-35,
-        maximum_grade_pct=35,
-    )
-    kw = dict(turn_radius_m=radius, turn_angle_deg=180) if radius else {}
-    geo = generate_geometry(geometry, road_length_m=LENGTH, sampling_interval_m=2, **kw)
-    sf = surface(stops)
-    secs = friction_profile(
-        "r", sf, {0.0: s}, v.tire, T0, mode="synthetic", registry=TABLE, speed_mps=speed_mps
-    )
-    with applied(rule(rules)) if rules != "v2" else nullcontext():
-        r = simulate(
-            v,
-            secs,
-            sf,
-            profile,
-            geo,
-            T0,
-            speed_mps,
-            parameters=Assumptions(
-                SYNTHETIC_UTILIZATION[v.drivetrain], CRR, rolling_basis="background"
-            ),
-            snow_model=SNOW,
-            mode="synthetic",
-            registry=TABLE,
-            mixed_surface_policy="synthetic_mixture",
-            config=Settings(samples, SEED, 128, uncertainty),
-        )
-    return r.route
-
-
-RATES = [
-    "route_exceedance_rate",
-    "traction_exceedance_rate",
-    "braking_exceedance_rate",
-    "cornering_exceedance_rate",
-    "combined_exceedance_rate",
-    "hill_start_exceedance_rate",
-    "clearance_exposure_rate",
-    "no_finite_stop_rate",
-]
-
-
-def central(cond, tire, rules="v2"):
-    """Central (traction, braking, lateral) of the contact the label path uses, its weight."""
-    v = vehicle(tire=tire)
-    sf = surface()
-    sec = friction_profile(
-        "r", sf, {0.0: state(cond)}, v.tire, T0, mode="synthetic", registry=TABLE, speed_mps=8.0
-    )[0]
-    with applied(rule(rules)) if rules != "v2" else nullcontext():
-        contacts = current().contacts(sec, 8.0, "equal", None, TABLE)
-    if not contacts:
-        e = sec.estimate
-        return [(cond, e.mu_traction, e.mu_braking, e.mu_lateral, 1.0)]
-    return [
-        (
-            c.condition,
-            c.estimate.mu_traction,
-            c.estimate.mu_braking,
-            c.estimate.mu_lateral,
-            c.weight,
-        )
-        for c in contacts
-    ]
 
 
 # ---------------------------------------------------------------- mathematical correctness
@@ -413,18 +272,6 @@ def grid(_):
                     )
     print("snow depth done", len(rows), flush=True)
     pd.DataFrame(rows).to_csv(OUT / "grid.csv", index=False)
-
-
-def crossing(g, y, level):
-    """First grade at which y reaches level (linear interpolation), NaN if never."""
-    y = np.asarray(y, float)
-    idx = np.flatnonzero(np.nan_to_num(y, nan=-1) >= level)
-    if not len(idx):
-        return np.nan
-    i = idx[0]
-    if i == 0:
-        return float(g[0])
-    return float(g[i - 1] + (level - y[i - 1]) * (g[i] - g[i - 1]) / (y[i] - y[i - 1]))
 
 
 def max_grades():
@@ -867,19 +714,7 @@ def evidence(_):
     print(t[["key", "topic", "simulator", "verdict"]].to_string(index=False))
 
 
-INK, GRID, MUTED = "#1f2328", "#d0d7de", "#8c959f"
-SLOTS = ["#2a7fde", "#ef6c2e", "#1aa37a", "#8a63d2", "#d1408f", "#8c6d1f", "#4c566a"]
 COND_ORDER = list(CONDITIONS)
-
-
-def _style(ax, grid="both"):
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(MUTED)
-    ax.tick_params(colors=INK, labelsize=8)
-    ax.grid(axis=grid, color=GRID, lw=0.6)
-    ax.set_axisbelow(True)
 
 
 def plots(_):
@@ -958,7 +793,7 @@ def plots(_):
         "All-season FWD sedan climbing at 8 m/s: label against grade", fontsize=9, color=INK
     )
     ax.legend(frameon=False, fontsize=7, ncol=2, loc="center right")
-    _style(ax)
+    style(ax)
     fig.tight_layout()
     fig.savefig(FIG / "rate_vs_grade.png", dpi=160)
     plt.close(fig)
@@ -986,7 +821,7 @@ def plots(_):
         color=INK,
     )
     ax.legend(frameon=False, fontsize=7)
-    _style(ax)
+    style(ax)
     fig.tight_layout()
     fig.savefig(FIG / "drivetrain_reference.png", dpi=160)
     plt.close(fig)
@@ -1019,7 +854,7 @@ def plots(_):
     axes[2].set_title("Route exceedance, 10 % uphill, winter tyres", fontsize=9, color=INK)
     for ax in axes:
         ax.set_xlabel("Fresh snow depth (cm)", fontsize=8)
-        _style(ax)
+        style(ax)
     axes[0].legend(frameon=False, fontsize=7)
     fig.tight_layout()
     fig.savefig(FIG / "snow_depth.png", dpi=160)
@@ -1050,7 +885,7 @@ def plots(_):
     axes[1].set_yscale("log")
     for ax in axes:
         ax.set_xlabel("Downhill grade (%)", fontsize=8)
-        _style(ax)
+        style(ax)
     axes[0].legend(frameon=False, fontsize=7, ncol=2)
     fig.tight_layout()
     fig.savefig(FIG / "descent.png", dpi=160)
@@ -1077,7 +912,7 @@ def plots(_):
     ax.set_ylabel("Combined-grip exceedance rate", fontsize=8)
     ax.set_title("25 m hairpin, flat, all-season FWD", fontsize=9, color=INK)
     ax.legend(frameon=False, fontsize=7, ncol=2)
-    _style(ax)
+    style(ax)
     fig.tight_layout()
     fig.savefig(FIG / "turns.png", dpi=160)
     plt.close(fig)

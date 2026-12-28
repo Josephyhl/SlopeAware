@@ -22,9 +22,6 @@ artifact, model or dataset file is written; reserved test labels are never read.
 import argparse
 import json
 import math
-import pickle
-import shutil
-import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
@@ -32,6 +29,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from slopeaware.research.label_plan import plan_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data/experiments/physics_10c4a"
@@ -1153,43 +1152,6 @@ def rate_name(k):
     return {"clearance": "clearance_exposure_rate", "no_finite_stop": "no_finite_stop_rate"}.get(
         k, k + "_exceedance_rate"
     )
-
-
-def plan_rows(cache=None):
-    """The 50k plan and roads, rebuilt read-only (about 30 s). Screening decisions are read
-    from copies of the cached files, so nothing in the dataset folders can be written."""
-    if cache and Path(cache).exists():
-        return pickle.loads(Path(cache).read_bytes())
-    from slopeaware.dataset import v2
-
-    cfg = json.loads(CONFIG.read_text())
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
-        sources = [("base", DATA)] + [
-            (f"r{i}", ROOT / f) for i, f in enumerate(cfg.get("reuse", ()))
-        ]
-        for name, src in sources:
-            (tmp / name).mkdir()
-            for f in ("screening_rows.json", "screening.csv"):
-                if (src / f).exists():
-                    shutil.copy(src / f, tmp / name / f)
-        cfg["reuse"] = [str(tmp / name) for name, _ in sources[1:]]
-        windows = v2.load_windows(
-            [ROOT / f for f in cfg["real_folders"]], cfg.get("subregions", False)
-        )
-        tiers = [
-            [
-                w | dict(id=f"{t['name']}-{w['id']}")
-                for w in v2.load_windows([ROOT / f for f in t["real_folders"]], True)
-            ]
-            for t in cfg.get("tiers", ())
-        ]
-        plan, roads = v2.make_plan_expandable(cfg, windows, tiers)
-        plan = v2._screen_rows(cfg, plan, roads, tmp / "base", 1)
-    out = ({r["scenario_id"]: r for r in plan}, roads)
-    if cache:
-        Path(cache).write_bytes(pickle.dumps(out))
-    return out
 
 
 def stored():
