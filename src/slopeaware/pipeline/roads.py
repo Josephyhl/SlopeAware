@@ -5,7 +5,7 @@ import json
 from ..roads import vtrans
 from ..roads.route_attributes import coverage, frontend_fixture, match_quality, route_attributes
 from .corridor import chunk_bboxes
-from .overlap import overlapping
+from .overlap import requests
 
 # VTrans data covers Vermont only. Its bounding box also takes in strips of NH, NY and MA,
 # where VTrans has no centerlines to match, so those samples stay unmatched.
@@ -28,7 +28,7 @@ def fetch_vtrans(ctx, points):
         return vtrans.fetch(ctx.client, box)
 
     seen, features = set(), []
-    for found in overlapping(fetch, chunk_bboxes(points)):
+    for found in requests(fetch, chunk_bboxes(points)):
         for f in found:
             key = f.get("attributes", {}).get("OBJECTID") or json.dumps(f, sort_keys=True)
             if key not in seen:

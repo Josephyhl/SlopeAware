@@ -10,7 +10,7 @@ import pandas as pd
 from ..maps.client import GeoServiceError
 from ..weather import sources as src
 from ..weather.timeline import hourly, indicators, location_series, route_samples
-from .overlap import Tasks, overlapping
+from .overlap import Tasks, requests
 
 HISTORY_H = 72
 AFTER_H = 24
@@ -64,24 +64,31 @@ def nws_points(ctx, places):
         url = f"{src.NWS}/points/{lat:.4f},{lon:.4f}"
         return ctx.client.get_json(url, max_age_s=STATIC_S)["properties"]
 
-    return overlapping(fetch, places)
+    return requests(fetch, places)
 
 
-def early_nws_points(ctx, points):
-    """Look up the regularly spaced samples while the terrain, which adds the rest, is read.
+def early_nws(ctx, points):
+    """Ask for the regularly spaced samples and their forecasts while the terrain, which adds the
+    rest, is read.
 
-    The client caches the answers. Returns the error, if any, so that a service that is down is
-    not asked again.
+    The client caches the answers. Returns the errors of the two steps, if any, so that a service
+    that is down is not asked again.
     """
     d = points.distance_m
     at = [int(np.abs(d - x).argmin()) for x in np.arange(0, d[-1], sample_spacing(float(d[-1])))]
     at = list(dict.fromkeys([*at, len(d) - 1]))
     try:
-        nws_points(ctx, [(points.lat[i], points.lon[i]) for i in at])
+        props = nws_points(ctx, [(points.lat[i], points.lon[i]) for i in at])
+        cells = nws_cells(props)
     except GeoServiceError as error:
-        return error
+        return error, None
     except KeyError:  # reported by the weather stage, which reads the same answer
-        return None
+        return None, None
+    try:
+        requests(lambda cell: nws_grid(ctx, cell), cells)
+    except GeoServiceError as error:
+        return None, error
+    return None, None
 
 
 def station_frame(ctx, stations_url, start, end):
@@ -104,21 +111,29 @@ def station_frame(ctx, stations_url, start, end):
     return info, obs[obs.index <= end]
 
 
+def nws_cells(props):
+    return list(dict.fromkeys((p["gridId"], p["gridX"], p["gridY"]) for p in props))
+
+
+def nws_grid(ctx, cell):
+    ctx.check()
+    url = f"{src.NWS}/gridpoints/{cell[0]}/{cell[1]},{cell[2]}"
+    return url, ctx.client.get_json(url, max_age_s=ctx.weather_max_age_s)
+
+
 def nws_grids(ctx, props):
     """The parsed forecast of every grid cell in the point metadata."""
-    cells = list(dict.fromkeys((p["gridId"], p["gridX"], p["gridY"]) for p in props))
+    cells = nws_cells(props)
 
-    def fetch(key):
-        ctx.check()
-        url = f"{src.NWS}/gridpoints/{key[0]}/{key[1]},{key[2]}"
-        grid = ctx.client.get_json(url, max_age_s=ctx.weather_max_age_s)
+    def fetch(cell):
+        url, grid = nws_grid(ctx, cell)
         return src.parse_nws_grid(grid, retrieved=ctx.client.fetched_at(url))
 
-    return dict(zip(cells, overlapping(fetch, cells)))
+    return dict(zip(cells, requests(fetch, cells)))
 
 
-def weather(ctx, points, z, focus, departure, now, early=lambda: None):
-    """Hourly frames per sample and the frontend fixture; `early` waits for early_nws_points."""
+def weather(ctx, points, z, focus, departure, now, early=lambda: (None, None)):
+    """Hourly frames per sample and the frontend fixture; `early` waits for early_nws."""
     d = points.distance_m
     hours = window(departure, now)
     spacing = sample_spacing(float(d[-1]))
@@ -138,14 +153,21 @@ def weather(ctx, points, z, focus, departure, now, early=lambda: None):
     )
 
     def sample_points():
-        error = early()
+        error, _ = early()
         if error is not None:
             raise error
         return nws_points(ctx, [(p.lat, p.lon) for p in samples])
 
+    def sample_grids():
+        props = props_task.result()
+        _, error = early()
+        if error is not None:
+            raise error
+        return nws_grids(ctx, props)
+
     with Tasks(ctx) as tasks:
         props_task = tasks.start(sample_points)
-        grids_task = tasks.start(lambda: nws_grids(ctx, props_task.result()))
+        grids_task = tasks.start(sample_grids)
         body = ctx.client.get_json(src.OPEN_METEO, params, max_age_s=ctx.weather_max_age_s)
         bodies = body if isinstance(body, list) else [body]
         valid = pd.Timestamp(ctx.client.fetched_at(src.OPEN_METEO, params) or now)

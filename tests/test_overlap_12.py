@@ -1,5 +1,6 @@
 """Services asked at the same time (Phase 12C) and worker processes (12E)."""
 
+import json
 import os
 import threading
 import time
@@ -18,13 +19,14 @@ from slopeaware.api.workers import Workers
 from slopeaware.elevation import dem as dem_module
 from slopeaware.elevation.dem import DemSource, sample_corridor
 from slopeaware.maps import GeoClient, GeoServiceError
-from slopeaware.pipeline import Cancelled, Context, analyze
+from slopeaware.pipeline import Cancelled, Context, analyze, run
 from slopeaware.pipeline import segmented as sg
-from slopeaware.pipeline.overlap import Tasks, overlapping
+from slopeaware.pipeline.overlap import Tasks, overlapping, requests
 from slopeaware.pipeline.run import STAGES
 from tests.test_pipeline import NOW, ROUTE_LAT, ROUTE_LON, FakeClient, dem  # noqa: F401
 from tests.test_real_route import FakeResponse
 from tests.test_real_terrain import dem_tile, to_lonlat  # noqa: F401
+from tests.test_real_weather import grid_body
 
 DEPARTURE = NOW + pd.Timedelta(hours=12)
 
@@ -124,6 +126,20 @@ def test_overlapping_keeps_order_and_stops_after_a_failure():
     assert len(seen) < 20
 
 
+def test_a_service_that_is_down_is_asked_once():
+    assert requests(lambda n: n * n, range(20)) == [n * n for n in range(20)]
+    assert requests(abs, []) == []
+    seen = []
+
+    def down(n):
+        seen.append(n)
+        raise ValueError("down")
+
+    with pytest.raises(ValueError, match="down"):
+        requests(down, range(200))
+    assert seen == [0]
+
+
 def _analysis(client, tmp_path, **k):
     ctx = Context(client=client, dem_cache=tmp_path / "dem_cache", workers=2, **k)
     return analyze(ctx, ROUTE_LAT, ROUTE_LON, DEPARTURE, now=NOW), ctx
@@ -156,6 +172,39 @@ def test_each_service_failure_is_reported_once_and_the_rest_continues(dem, tmp_p
     assert max(asked.values()) == 1
 
 
+@pytest.mark.parametrize("down", [None, "/points/", "/gridpoints/"])
+def test_forecasts_requested_early_change_nothing(dem, tmp_path, monkeypatch, down):  # noqa: F811
+    outputs = []
+    for early in (True, False):
+        client, asked = FakeClient(dem), Counter()
+        real = client.get_json
+
+        def get_json(url, params=None, max_age_s=..., real=real, asked=asked):
+            asked[url] += 1
+            if down and down in url:
+                raise GeoServiceError("the forecast is down")
+            if "/points/" in url:
+                cell = int(float(url.split(",")[1]) * -100)
+                return {"properties": {"gridId": "BOU", "gridX": cell, "gridY": 1,
+                                       "timeZone": "America/Denver"}}  # fmt: skip
+            if "/gridpoints/" in url:
+                return grid_body()
+            return real(url, params, max_age_s)
+
+        client.get_json = get_json
+        if not early:
+            monkeypatch.setattr(run, "early_nws", lambda ctx, points: (None, None))
+        out, _ = _analysis(client, tmp_path / str(early))
+        parts = ("errors", "availability", "weather", "surface")
+        outputs.append(json.dumps([out[k] for k in parts], default=str))
+        if down:
+            assert max(n for url, n in asked.items() if down in url) == 1
+        else:
+            assert sum("/gridpoints/" in url for url in asked) > 1
+    assert outputs[0] == outputs[1]
+    assert ("the forecast is down" in outputs[0]) == bool(down)
+
+
 def test_cancelling_during_the_first_requests_raises(dem, tmp_path):  # noqa: F811
     cancelled = threading.Event()
     client = FakeClient(dem)
@@ -174,12 +223,14 @@ def test_a_failing_section_stops_the_others(dem, tmp_path, monkeypatch):  # noqa
     monkeypatch.setattr(sg, "SINGLE_M", 1000.0)
     monkeypatch.setattr(sg.sections, "SECTION_M", 1000.0)
     monkeypatch.setattr(sg, "PAD_M", 200.0)
-    started, stopped = [], threading.Event()
+    started, running, stopped = [], threading.Event(), threading.Event()
 
     def broken(ctx, lat, lon, departure, *a, eta, **k):
         started.append(eta)
         if eta == departure:
+            assert running.wait(5)
             raise TypeError("a mistake in the first section")
+        running.set()
         while not ctx.cancelled():
             time.sleep(0.01)
         stopped.set()

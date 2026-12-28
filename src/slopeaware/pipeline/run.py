@@ -18,7 +18,7 @@ from .overlap import Cancelled, Tasks
 from .roads import fetch_vtrans, roads
 from .surface import surface
 from .terrain import elevation, terrain
-from .weather import WeatherWindowError, clean, early_nws_points, weather, window
+from .weather import WeatherWindowError, clean, early_nws, weather, window
 
 STAGES = ("road_network", "terrain", "roads", "weather", "surface", "model")
 WEIGHTS = {
@@ -103,7 +103,7 @@ def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
         osm = tasks.start(fetch_osm, ctx.client, points)
         heights = tasks.start(elevation, ctx, points)
         vtrans = tasks.start(fetch_vtrans, ctx, points)
-        nws = tasks.start(early_nws_points, ctx, points) if _in_reach(departure, now) else None
+        nws = tasks.start(early_nws, ctx, points) if _in_reach(departure, now) else None
 
         got = _stage(ctx, "road_network", errors, tasks.result, osm)
         osm_body, osm_time = got if got else ({"elements": []}, None)
@@ -154,7 +154,7 @@ def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
             focus,
             departure,
             now,
-            lambda: tasks.result(nws) if nws else None,
+            lambda: tasks.result(nws) if nws else (None, None),
         )
     frames, valid, weather_fixture, availability["weather"] = got if got else (None,) * 4
 

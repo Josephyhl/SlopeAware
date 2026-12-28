@@ -37,7 +37,7 @@ PRODUCTS = {"1m": "/Elevation/1m/", "13": "/Elevation/13/TIFF/", "1": "/Elevatio
 NOMINAL_RESOLUTION_M = {"1m": 1.0, "13": 10.0, "1": 30.0}
 
 
-# Windows one thread reads in a row: enough to share blocks, few enough to spread the work.
+# Most windows one thread reads in a row: enough to share blocks, few enough to spread the work.
 GROUP_WINDOWS = 6
 
 
@@ -274,8 +274,8 @@ class _Reader:
     """Reads the windows of several sources at once, neighbouring ones on the same thread."""
 
     def __init__(self, read, workers, settings):
-        self.read, self.settings = read, settings
-        self.pool = ThreadPoolExecutor(max(1, workers), thread_name_prefix="dem")
+        self.read, self.settings, self.workers = read, settings, max(1, workers)
+        self.pool = ThreadPoolExecutor(self.workers, thread_name_prefix="dem")
         self.stop, self.jobs, self.count = threading.Event(), {}, itertools.count(1)
         self.done = 0
 
@@ -291,7 +291,9 @@ class _Reader:
         """Queue the windows of one source; replaces what was queued under the same key."""
         for future in self.jobs.pop(key, ()):
             future.cancel()
-        groups = [chunks[a : a + GROUP_WINDOWS] for a in range(0, len(chunks), GROUP_WINDOWS)]
+        # A short route has fewer windows than would keep every thread busy in full groups.
+        size = max(1, min(GROUP_WINDOWS, math.ceil(len(chunks) / self.workers)))
+        groups = [chunks[a : a + size] for a in range(0, len(chunks), size)]
         self.jobs[key] = [self.pool.submit(self._group, source, group) for group in groups]
 
     def _group(self, source, chunks):

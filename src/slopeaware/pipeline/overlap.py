@@ -1,5 +1,6 @@
 """Waiting for several data services at once, without outliving a cancelled analysis."""
 
+import threading
 from concurrent.futures import ThreadPoolExecutor, wait
 
 # Requests to one service in progress at once. The client has the last word: it spaces requests
@@ -41,8 +42,29 @@ def overlapping(fn, items, at_once=OVERLAP):
     items = list(items)
     if len(items) < 2:
         return [fn(x) for x in items]
+    failed = threading.Event()
+
+    def step(item):
+        if failed.is_set():
+            return None  # never seen: an earlier item raises first
+        try:
+            return fn(item)
+        except BaseException:
+            failed.set()
+            raise
+
     pool = ThreadPoolExecutor(min(at_once, len(items)), thread_name_prefix="analysis-io")
     try:
-        return list(pool.map(fn, items))
+        return list(pool.map(step, items))
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
+
+
+def requests(fn, items):
+    """`overlapping` for requests to one service: the first runs alone.
+
+    A service that is down is then asked for one item and not for several. The pause between
+    requests is mostly longer than an answer takes, so this costs little.
+    """
+    items = list(items)
+    return [fn(x) for x in items[:1]] + overlapping(fn, items[1:])
