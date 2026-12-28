@@ -134,6 +134,54 @@ def estimate(parts, vehicles, provider, total, gaps=()):
             for reason in s["reasons"]:
                 reason |= {"text": describe(reason), "cause": cause(reason)}
             s["coverage"] = coverage(s, total, gaps)
+    if len(vehicles) > 1:
+        out["comparison"] = comparison(out["results"], total, gaps)
+    return out
+
+
+def comparison(results, total, gaps=()):
+    """Per maintenance scenario, every vehicle's window values on the road where all of them have
+    one, so that a difference comes from the vehicles; and the road left out, with its reasons."""
+    from ..ml import frozen
+
+    out = []
+    for same in zip(*(r["scenarios"] for r in results), strict=True):
+        common, excluded = [], [(a, b, [why]) for a, b, _, why in gaps]
+        for ws in zip(*(s["window_values"] for s in same), strict=True):
+            if all(w["value"] is not None for w in ws):
+                common.append(ws)
+            else:
+                why = [
+                    s["reasons"][i]
+                    for s, w in zip(same, ws) if w["value"] is None for i in w["reasons"]
+                ]  # fmt: skip
+                why = {r["message"]: r for r in why if r["status"] in frozen.BLOCKING}
+                excluded.append((ws[0]["start_m"], ws[0]["end_m"], list(why.values())))
+        joined = []
+        for a, b, why in sorted(excluded, key=lambda x: x[0]):
+            if joined and a - joined[-1]["end_m"] < 1:
+                joined[-1]["end_m"] = b
+                joined[-1]["reasons"] += why
+            else:
+                joined.append({"start_m": a, "end_m": b, "reasons": why})
+        compared = sum(ws[0]["end_m"] - ws[0]["start_m"] for ws in common)
+        out.append(
+            {
+                "scenario": same[0]["scenario"],
+                "windows": len(common),
+                "compared_m": round(compared, 1),
+                "compared_share": round(compared / total, 4),
+                "values": [
+                    {
+                        "lower": max(w["value"] for w in own),
+                        "upper": min(1.0, sum(w["value"] for w in own)),
+                        "status": frozen.worst([w["status"] for w in own]),
+                    }
+                    for own in zip(*common)
+                ],
+                "excluded": [x | {"reasons": summary(x["reasons"])} for x in joined],
+            }
+        )
     return out
 
 
@@ -223,7 +271,7 @@ def coverage(scenario, total, gaps=(), found=()):
         # A window that is fine by itself has no value when the whole route is blocked.
         c = "outside" if w["value"] is None and w["status"] not in BLOCKING else w["status"]
         why = [scenario["reasons"][i] for i in w["reasons"]]
-        why = [r for r in why if r["status"] == c]
+        why = [r for r in why if r["status"] in (BLOCKING if c in BLOCKING else (c,))]
         at = w["start_m"]
         for a, b, other in found if w["value"] is None else ():
             if w["start_m"] <= a < b <= w["end_m"]:
@@ -241,7 +289,7 @@ def coverage(scenario, total, gaps=(), found=()):
             last["reasons"] += why
         else:
             sections.append({"start_m": a, "end_m": b, "class": c, "label": CLASSES[c],
-                             "reasons": why})  # fmt: skip
+                             "reasons": [*why]})  # fmt: skip
     dist = dict.fromkeys(CLASSES, 0.0)
     for s in sections:
         s["reasons"] = summary(s["reasons"])

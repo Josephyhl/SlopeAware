@@ -1,3 +1,4 @@
+import type { JudgedSection } from "../lib/coverage";
 import { label } from "../lib/format";
 import { classCategory, materialCategory } from "../lib/road";
 import { CONDITION, MAINTENANCE_LABEL } from "../lib/surface";
@@ -21,6 +22,8 @@ export interface HoverInfo {
   segment: Segment | null;
   condition: { label: string; color: string };
   reasons: Reason[];
+  /** How this spot was judged; null without a model or simulator. */
+  judged: string | null;
   /** Road name, material, class and maintenance, in one line. */
   context: string;
 }
@@ -47,7 +50,7 @@ const upper = (r: [number, number] | null, v: number | null) => (r ? r[1] : (v ?
  * What is at distance `d` along the route and why it may be demanding, from the same 5 m samples,
  * segments and road attributes the map colours use. Values are estimates where the surface is involved.
  */
-export function hoverInfo(d: number, profile: ProfileSample[], segments: Segment[] | null, road: RoadData | null, demand: boolean): HoverInfo | null {
+export function hoverInfo(d: number, profile: ProfileSample[], segments: Segment[] | null, road: RoadData | null, demand: boolean, sections: JudgedSection[] | null = null): HoverInfo | null {
   const s = nearestSample(profile, d);
   if (!s) return null;
   const segment = segments?.find((x) => d >= x.startM && d <= x.endM) ?? null;
@@ -100,5 +103,5 @@ export function hoverInfo(d: number, profile: ProfileSample[], segments: Segment
     .filter(Boolean)
     .join(" · ");
 
-  return { distanceM: s.distanceM, level: demand && segment ? segment.severity : null, segment, condition, reasons: reasons.slice(0, 4), context };
+  return { distanceM: s.distanceM, level: demand && segment ? segment.severity : null, segment, condition, reasons: reasons.slice(0, 4), judged: sections?.length ? coveringAt(sections, d).label : null, context };
 }

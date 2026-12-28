@@ -6,6 +6,13 @@ export function duration(s: number): string {
 }
 
 export const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
+/** A share of trials; small ones keep a decimal. */
+export const rate = (r: number | null | undefined) => (r === null || r === undefined ? "—" : pct(r, r > 0 && r < 0.01 ? 1 : 0));
+/** Kilometres such as "1.2–3.4"; short stretches keep a second decimal. */
+export const span = (startM: number, endM: number, digits = endM - startM < 500 ? 2 : 1) => {
+  const [a, b] = [startM, endM].map((m) => (m / 1000).toFixed(digits));
+  return a === b ? a : `${a}–${b}`;
+};
 export const grade = (g: number) => `${g.toFixed(1)}%`;
 
 export const LABELS: Record<string, string> = {
@@ -45,6 +52,9 @@ export const LABELS: Record<string, string> = {
   plowed: "Plowed",
   partially_plowed: "Partially plowed",
   not_plowed: "Not plowed",
+  state: "State",
+  municipal: "Municipal",
+  private: "Private",
   low: "Low",
   moderate: "Moderate",
   high: "High",

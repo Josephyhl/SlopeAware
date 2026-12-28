@@ -151,6 +151,32 @@ def test_every_window_names_its_own_reasons(dem, tmp_path):  # noqa: F811
     )
 
 
+def test_vehicles_are_compared_on_the_road_they_share():
+    def result(*values):
+        reasons = [{"status": "outside", "feature": "speed_kmh", "message": "Too fast"}]
+        windows = [
+            {"start_m": 1000.0 * n, "end_m": 1000.0 * (n + 1), "value": v,
+             "status": "limited" if v is not None else "outside",
+             "reasons": [] if v is not None else [0]}
+            for n, v in enumerate(values)
+        ]  # fmt: skip
+        return {"scenarios": [{"scenario": "none", "window_values": windows, "reasons": reasons}]}
+
+    gaps = [(3000.0, 4000.0, "basic", "Terrain only")]
+    # the second vehicle has no value on the first kilometre, where the first one is worst
+    [c] = section_estimates.comparison([result(0.9, 0.2, 0.1), result(None, 0.3, 0.1)], 4000, gaps)
+    assert (c["compared_m"], c["compared_share"], c["windows"]) == (2000.0, 0.5, 2)
+    assert [v["lower"] for v in c["values"]] == [0.2, 0.3]
+    assert [v["upper"] for v in c["values"]] == pytest.approx([0.3, 0.4])
+    assert [v["status"] for v in c["values"]] == ["limited", "limited"]
+    assert c["excluded"] == [
+        {"start_m": 0.0, "end_m": 1000.0, "reasons": ["Too fast."]},
+        {"start_m": 3000.0, "end_m": 4000.0, "reasons": ["Terrain only"]},
+    ]
+    [c] = section_estimates.comparison([result(None, 0.2), result(0.1, None)], 2000)
+    assert c["values"] == [] and c["compared_m"] == 0
+
+
 def test_a_long_section_gives_one_sentence_per_cause():
     def reason(feature, message):
         return {"status": "outside", "feature": feature, "message": message}
@@ -171,3 +197,18 @@ def driver():
     from slopeaware.vehicle.speed_profile import DRIVERS
 
     return DRIVERS["typical"]
+
+
+def test_sections_cut_from_one_window_keep_their_own_reasons():
+    def why(text):
+        return {"status": "outside", "message": text, "feature": text, "where": ""}
+
+    def window(a, b, i):
+        return {"start_m": a, "end_m": b, "status": "outside", "value": None, "reasons": [i]}
+
+    s = {"window_values": [window(0, 100, 0), window(100, 300, 1)],
+         "reasons": [why("short"), why("steep")]}  # fmt: skip
+    found = [(0, 50, "physics"), (50, 100, "conditional"), (100, 300, "conditional")]
+    out = section_estimates.coverage(s, 300, found=found)["sections"]
+    assert [x["class"] for x in out] == ["physics", "conditional"]
+    assert out[0]["reasons"] == ["Short."] and out[1]["reasons"] == ["Short.", "Steep."]

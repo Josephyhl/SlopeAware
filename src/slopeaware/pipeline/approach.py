@@ -109,7 +109,7 @@ def _terrain(d, z, grade, known):
 
 def _road(rows):
     """Distance by surface and by who maintains it, and every restriction with its source."""
-    surfaces, highways, responsibility, restrictions = {}, {}, {}, []
+    surfaces, classes, responsibility, restrictions = {}, {}, {}, []
 
     def restrict(a, b, kind, value, source):
         same = next((x for x in restrictions if x["kind"] == kind and x["value"] == value
@@ -124,8 +124,8 @@ def _road(rows):
     for a, b, r in rows:
         kind = (r["surface_type"], r["surface_status"], r["pavement"])
         surfaces[kind] = surfaces.get(kind, 0.0) + b - a
-        name = r["highway"] or "unknown"
-        highways[name] = highways.get(name, 0.0) + b - a
+        road = r["highway"], r["service"]
+        classes[road] = classes.get(road, 0.0) + b - a
         winter = r["winter"]
         who = winter["responsibility"] or "unknown"
         responsibility[who] = responsibility.get(who, 0.0) + b - a
@@ -144,7 +144,10 @@ def _road(rows):
             for (t, s, p), m in sorted(surfaces.items(), key=lambda x: -x[1])
         ],
         "unpaved_m": sum(m for (_, _, p), m in surfaces.items() if p == "unpaved"),
-        "highway_m": highways,
+        "classes": [
+            {"highway": h, "service": s, "distance_m": m}
+            for (h, s), m in sorted(classes.items(), key=lambda x: -x[1])
+        ],
         "responsibility_m": responsibility,
         "restrictions": restrictions,
     }

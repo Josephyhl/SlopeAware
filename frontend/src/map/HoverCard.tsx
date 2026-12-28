@@ -50,6 +50,7 @@ export default function HoverCard({ info }: { info: HoverInfo }) {
         </ul>
       )}
 
+      {info.judged && <p className="mt-2 text-[11px] text-slate-600">Analysis: {info.judged}</p>}
       <p className="mt-2 truncate text-[10.5px] text-slate-400" title={info.context}>
         {info.context}
       </p>

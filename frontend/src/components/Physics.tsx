@@ -1,7 +1,7 @@
 import { AlertTriangle, Loader2, Play, Plus, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { label, pct } from "../lib/format";
-import type { ForecastProvider, PhysicsService, SimCategory, SimRate, SimCondition, SimDensity, SimProgress, SimSurface, SimTrials, SimulationResult, SimVehicleResult } from "../services/types";
+import { label, pct, rate, span } from "../lib/format";
+import type { Assumption, ForecastProvider, PhysicsService, SimCategory, SimRate, SimCondition, SimDensity, SimProgress, SimSection, SimSurface, SimTrials, SimulationResult, SimVehicleResult } from "../services/types";
 import type { Vehicle } from "../types";
 import { scenarioLabel } from "./ModelCard";
 import { VEHICLE_OPTIONS, VehicleSelect, vehicleSummary } from "./Planner";
@@ -45,12 +45,10 @@ const ROWS: { key: SimCategory; label: string }[] = [
 ];
 const KIND: Record<string, string> = { traction: "Traction", braking: "Braking", cornering: "Cornering", combined: "Combined grip", hill_start: "Hill start" };
 
-const kmText = (m: number) => (m / 1000).toFixed(1);
-const range = (a: number, b: number) => (kmText(a) === kmText(b) ? `km ${kmText(a)}` : `km ${kmText(a)}–${kmText(b)}`);
-const rateText = (r: number | null | undefined) => (r === null || r === undefined ? "—" : pct(r, r > 0 && r < 0.01 ? 1 : 0));
+const range = (a: number, b: number) => `km ${span(a, b)}`;
 /** The rate, or its bounds when fewer than 90% of trials could be evaluated. */
 const value = (x: SimRate | null | undefined) =>
-  !x || x.rate === null ? "—" : x.coverage !== null && x.coverage < 0.9 && x.lower !== null && x.upper !== null ? `${rateText(x.lower)}–${rateText(x.upper)}` : rateText(x.rate);
+  !x || x.rate === null ? "—" : x.coverage !== null && x.coverage < 0.9 && x.lower !== null && x.upper !== null ? `${rate(x.lower)}–${rate(x.upper)}` : rate(x.rate);
 const partial = (x: SimRate | null | undefined) => !!x && x.rate !== null && x.coverage !== null && x.coverage < 0.9;
 const lengthText = (r: SimVehicleResult) => (r.length ? `${(r.length.exceededM / 1000).toFixed(r.length.exceededM < 1000 ? 2 : 1)} km` : "—");
 const barColor = (r: number) => (r >= 0.5 ? "bg-red-500" : r >= 0.1 ? "bg-amber-500" : "bg-primary");
@@ -66,6 +64,8 @@ interface Settings {
   trials: SimTrials;
 }
 const DEFAULTS: Settings = { mode: "reconstructed", scenario: "none", density: "typical", condition: "ice", depth: 10, rho: 120, others: [], trials: 500 };
+
+const NONE: Assumption[] = [];
 
 /** Settings and results per analysis, kept when the panel remounts (layout or model switch). */
 const MEMORY = new Map<string, { settings: Settings; results: Map<string, SimulationResult>; last: SimulationResult | null }>();
@@ -84,6 +84,7 @@ export default function PhysicsPanel({
   analysisId,
   vehicle,
   provider,
+  assumptions = NONE,
   customEvents,
   onResult,
   onFocusRange,
@@ -92,6 +93,8 @@ export default function PhysicsPanel({
   analysisId: string;
   vehicle: Vehicle;
   provider: ForecastProvider;
+  /** What the user assumes on chosen stretches. */
+  assumptions?: Assumption[];
   customEvents: boolean;
   onResult: (r: SimVehicleResult | null) => void;
   onFocusRange?: (startM: number, endM: number) => void;
@@ -110,7 +113,7 @@ export default function PhysicsPanel({
   const speed = Math.min(60, Math.max(5, vehicle.speedKmh));
   const vehicles = [{ ...vehicle, speedKmh: speed }, ...others.map((o) => ({ ...o, speedKmh: speed, transmission: vehicle.transmission }))];
   const surface: SimSurface = mode === "reconstructed" ? { mode, scenario, provider, density } : { mode, condition, depthCm: depth, densityKgM3: rho };
-  const key = JSON.stringify([vehicles, surface, trials]);
+  const key = JSON.stringify([vehicles, surface, trials, assumptions]);
   const current = mem.results.get(key) ?? null;
   const shown = state.status === "ready" ? state.result : (current ?? mem.last);
 
@@ -123,7 +126,7 @@ export default function PhysicsPanel({
     abort.current = ctrl;
     setState({ status: "running", progress: null });
     try {
-      const result = await service.simulate(analysisId, vehicles, surface, trials, (p) => !ctrl.signal.aborted && setState({ status: "running", progress: p }), ctrl.signal);
+      const result = await service.simulate(analysisId, vehicles, surface, trials, (p) => !ctrl.signal.aborted && setState({ status: "running", progress: p }), ctrl.signal, assumptions);
       mem.results.set(key, result);
       mem.last = result;
       if (!ctrl.signal.aborted) setState({ status: "ready", result });
@@ -288,6 +291,12 @@ function Progress({ progress }: { progress: SimProgress | null }) {
   );
 }
 
+/** Every reason on an unsupported stretch, as its windows name them where they do. */
+function whyNot(r: SimVehicleResult, s: SimSection) {
+  const own = r.windows.flatMap((w) => (w.status !== "simulated" && w.text && w.startM < s.endM && w.endM > s.startM ? [w.text] : []));
+  return [...new Set(own.length ? own : s.reasons)].join(". ") || "Not simulated";
+}
+
 function Results({ result, stale, onFocusRange }: { result: SimulationResult; stale: boolean; onFocusRange?: (a: number, b: number) => void }) {
   const first = result.results[0];
   const route = first.route.route;
@@ -300,7 +309,7 @@ function Results({ result, stale, onFocusRange }: { result: SimulationResult; st
           <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Any limit exceeded</div>
           <div className="text-[30px] font-semibold leading-none tabular-nums text-navy">{value(route)}</div>
           <div className="mt-1 text-[11px] text-slate-500">
-            {partial(route) ? `of trials · ${pct(route!.coverage!)} could be evaluated` : route && route.low !== null && route.high !== null ? `of trials · 95% interval ${rateText(route.low)}–${rateText(route.high)}` : "of trials"}
+            {partial(route) ? `of trials · ${pct(route!.coverage!)} could be evaluated` : route && route.low !== null && route.high !== null ? `of trials · 95% interval ${rate(route.low)}–${rate(route.high)}` : "of trials"}
           </div>
         </div>
         <div className="text-right">
@@ -313,7 +322,7 @@ function Results({ result, stale, onFocusRange }: { result: SimulationResult; st
       {first.length && (
         <p className="rounded-lg bg-canvas px-2.5 py-1.5 text-[12px] text-slate-600 ring-1 ring-slate-200/70">
           Expected length over a limit: <span className="font-semibold tabular-nums text-navy">{lengthText(first)}</span>
-          {first.length.share !== null && ` (${rateText(first.length.share)} of simulated road)`}
+          {first.length.share !== null && ` (${rate(first.length.share)} of simulated road)`}
         </p>
       )}
 
@@ -330,7 +339,7 @@ function Results({ result, stale, onFocusRange }: { result: SimulationResult; st
                   <span className="flex-1 text-slate-600">
                     <span className="font-medium text-navy">{range(c.startM, c.endM)}</span> · {KIND[c.kind]}
                   </span>
-                  <span className="tabular-nums font-medium text-navy">{rateText(c.rate)}</span>
+                  <span className="tabular-nums font-medium text-navy">{rate(c.rate)}</span>
                 </button>
               </li>
             ))}
@@ -343,15 +352,14 @@ function Results({ result, stale, onFocusRange }: { result: SimulationResult; st
       {unsupported.length > 0 && (
         <div>
           <div className="mb-1 text-[12px] font-semibold text-navy">Not simulated · dashed on the map</div>
-          <ul className="space-y-1">
-            {unsupported.slice(0, 6).map((s) => (
+          <ul className="scrollbar-thin max-h-72 space-y-1 overflow-y-auto">
+            {unsupported.map((s) => (
               <li key={s.startM}>
                 <button type="button" onClick={() => onFocusRange?.(s.startM, s.endM)} className="text-left text-xs text-slate-600 hover:text-navy">
-                  <span className="font-medium text-navy">{range(s.startM, s.endM)}</span> · {s.reasons[0] ?? "Not simulated"}
+                  <span className="font-medium text-navy">{range(s.startM, s.endM)}</span> · {whyNot(first, s)}
                 </button>
               </li>
             ))}
-            {unsupported.length > 6 && <li className="text-xs text-slate-400">+{unsupported.length - 6} more</li>}
           </ul>
         </div>
       )}

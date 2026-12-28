@@ -3,7 +3,7 @@ import { ArrowRight, Check, Info } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { label, pct } from "../../lib/format";
 import { severityOf } from "../../services/analysis";
-import type { ForecastProvider, Services } from "../../services/types";
+import type { Assumption, ForecastProvider, Services } from "../../services/types";
 import type { Drivetrain, RouteAnalysis, TireType, TractionDevice, Vehicle } from "../../types";
 import { VEHICLE_OPTIONS } from "../Planner";
 import { SEVERITY_CLASS } from "../ui";
@@ -16,6 +16,8 @@ export interface CompareProps {
   analysis: RouteAnalysis | null;
   vehicle: Vehicle;
   provider?: ForecastProvider;
+  /** What the user assumes on chosen stretches; the same for every setup. */
+  assumptions?: Assumption[];
   onVehicle: (v: Vehicle) => void;
 }
 

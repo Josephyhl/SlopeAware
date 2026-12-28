@@ -1,12 +1,13 @@
 import { AlertTriangle, Info, RotateCw, Snowflake, X } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import type { RouteCoverage } from "../hooks/useModelRequests";
 import { duration, grade, km, label, pct } from "../lib/format";
 import { severityOf } from "../services/analysis";
 import type { ForecastProvider, MaintenanceAssumptions, Progress, SpeedMode } from "../services/types";
 import type { CategoryShare, Route, RouteAnalysis } from "../types";
 import ModelCard, { type ModelState } from "./ModelCard";
-import { CoverageSection } from "./Coverage";
-import { modelCoverage } from "../lib/coverage";
-import type { ReactNode } from "react";
+import ApproachSection from "./Approach";
+import { CoverageSection, type OnFocusRange } from "./Coverage";
 import { availabilitySummary } from "./DataSources";
 import { DetailSection, TripSummary, weatherWords } from "./Summary";
 import { SurfaceSection } from "./Surface";
@@ -224,13 +225,19 @@ export function AnalysisBody({
   sources,
   engineSwitch,
   physics,
+  judged = null,
+  assumptions,
 }: {
+  /** Live mode: how each section was judged, by the model or the simulator. */
+  judged?: RouteCoverage | null;
+  /** Live mode: the user's own assumptions about chosen stretches. */
+  assumptions?: ReactNode;
   /** Live mode: the ML model / physics simulator choice, shown above the summary. */
   engineSwitch?: ReactNode;
   /** The experimental physics simulator panel; replaces the model section when given. */
   physics?: ReactNode;
-  /** Show a stretch of the route on the map. */
-  onFocusRange?: (startM: number, endM: number) => void;
+  /** Show a stretch of the route on the map and the profile. */
+  onFocusRange?: OnFocusRange;
   speedMode?: SpeedMode;
   /** Provenance for the finished analysis, shown as the last, collapsed section. */
   sources?: ReactNode;
@@ -245,6 +252,8 @@ export function AnalysisBody({
   onAssumptions: (a: MaintenanceAssumptions) => void;
   onProvider: (p: ForecastProvider) => void;
 }) {
+  const [approachOpen, setApproachOpen] = useState(false);
+  const approachSection = useRef<HTMLDivElement>(null);
   if (state.status === "idle")
     return (
       <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-center">
@@ -280,7 +289,12 @@ export function AnalysisBody({
     );
 
   const { analysis, stale } = state;
-  const coverage = modelCoverage(model?.status === "ready" ? model.data : null);
+  const approach = analysis.bundle.approach;
+  const showApproach = (last: { startM: number; endM: number }) => {
+    setApproachOpen(true);
+    onFocusRange?.(last.startM, last.endM, false);
+    approachSection.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  };
   const s = analysis.summary;
   const worst = [...analysis.segments].sort((a, b) => b.score - a.score).slice(0, 3);
   const c = analysis.weather.conditions;
@@ -304,7 +318,13 @@ export function AnalysisBody({
       <AccessAlert analysis={analysis} />
       {engineSwitch}
       {physics}
-      <TripSummary analysis={analysis} model={model && speedMode === "dynamic" ? { status: "idle" } : model} coverage={coverage} onSelectSegment={onSelectSegment} />
+      <TripSummary analysis={analysis} model={model && speedMode === "dynamic" ? { status: "idle" } : model} coverage={judged?.coverage} onSelectSegment={onSelectSegment} onApproach={approach?.length ? () => showApproach(approach[0]) : undefined} />
+
+      {!!approach?.length && (
+        <div ref={approachSection}>
+          <ApproachSection approach={approach} destination={analysis.route.destination} provider={analysis.provider} judged={judged} open={approachOpen} onOpen={setApproachOpen} onFocusRange={onFocusRange} />
+        </div>
+      )}
 
       <h3 className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Details</h3>
 
@@ -317,7 +337,8 @@ export function AnalysisBody({
         </DetailSection>
       )}
 
-      <CoverageSection sections={analysis.bundle.sections} coverage={coverage} onFocusRange={onFocusRange} />
+      <CoverageSection sections={analysis.bundle.sections} judged={judged} onFocusRange={onFocusRange} />
+      {assumptions}
 
       {analysis.estimate && (
         <DetailSection title="Most demanding segments" summary={`${worst.length} stretches to watch, tap one to see it on the map`} badge={<SimBadge>Demo formula</SimBadge>}>

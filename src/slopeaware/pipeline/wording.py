@@ -28,6 +28,12 @@ NAMES = {
     "left_turn_count": ("left turns", ""),
     "right_turn_count": ("right turns", ""),
     "sharp_turn_count": ("sharp turns", ""),
+    "curvature_std_per_m": ("variation in curviness", "1/m"),
+    "net_heading_change_deg": ("overall change of direction", "°"),
+    "private_ratio": ("share of private road", ""),
+    "winter_maintained_ratio": ("share of road with winter maintenance", ""),
+    "steep_curve_ice_distance_m": ("length of steep curves on ice", "m"),
+    "steep_curve_unplowed_distance_m": ("length of steep unplowed curves", "m"),
 }
 SPAN = re.compile(
     r"^(?P<name>\w+) = (?P<v>[-\d.e+]+)(?P<at> at km [\d.]+)?, "
@@ -76,9 +82,9 @@ def summary(reasons):
             out.append(key)
             continue
         worst = AT_KM.sub("", describe(max(group, key=_excess)))
-        differ = len({r["message"] for r in group}) > 1
+        differ = len({tuple(re.findall(r"[\d.]+", describe(r))) for r in group}) > 1
         windows = f" Most extreme of {len(group)} windows." if differ else ""
-        out.append(worst.rstrip(".") + "." + windows)
+        out.append(worst + windows)
     return out
 
 
@@ -104,12 +110,12 @@ def describe(reason):
         text = msg
         for k in NAMES:
             text = text.replace(k, name(k))
-        return text[0].upper() + text[1:]
+        return text[0].upper() + text[1:].rstrip(".") + "."
     label, unit = NAMES.get(m["name"], (m["name"].replace("_", " "), ""))
     v = float(m["v"])
     where = m["at"] or ""
     if m["lo"] is None:
-        return f"Unusual {label} ({v:.3g} {unit}){where}: beyond 98% of the training roads."
+        return f"Unusual {label} ({_number(v, unit)}){where}: beyond 98% of the training roads."
     lo, hi = float(m["lo"]), float(m["hi"])
     side = "above" if v > hi else "below"
     if m["name"] in EASIER_ABOVE and v > hi:
@@ -117,5 +123,9 @@ def describe(reason):
             f"Straighter road than any trained on{where} (curves gentler than {hi:.0f} m radius); "
             "outside the model's training range, which says nothing about how safe it is."
         )
-    span = f"{lo:.3g}–{hi:.3g} {unit}".strip()
-    return f"{label.capitalize()} {v:.3g} {unit}{where} is {side} the trained range ({span})."
+    span = f"{_number(lo)}–{_number(hi, unit)}"
+    return f"{label.capitalize()} {_number(v, unit)}{where} is {side} the trained range ({span})."
+
+
+def _number(x, unit=""):
+    return f"{x:.0f} {unit}".strip() if abs(x) >= 1000 else f"{x:.3g} {unit}".strip()

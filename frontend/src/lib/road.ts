@@ -1,13 +1,14 @@
 import type { RoadAttributes } from "../services/types";
 
 export type RoadOverlayId = "material" | "class" | "winter" | "access";
-export type Overlay = "demand" | RoadOverlayId | "snow" | "ice" | "surface";
+export type Overlay = "demand" | "coverage" | RoadOverlayId | "snow" | "ice" | "surface";
 
 export const OVERLAYS: { id: Overlay; label: string }[] = [
   { id: "demand", label: "Demand (demo heuristic)" },
   { id: "surface", label: "Surface condition (estimate)" },
   { id: "snow", label: "Road snow depth (estimate)" },
   { id: "ice", label: "Ice thickness (estimate)" },
+  { id: "coverage", label: "Analysis coverage" },
   { id: "material", label: "Road material" },
   { id: "class", label: "Road classification" },
   { id: "winter", label: "Winter maintenance" },
@@ -73,11 +74,14 @@ const CLASS: Record<string, [string, string]> = {
   track: ["Track", "#B45309"],
 };
 
-export function classCategory(r: RoadAttributes): Category {
+export function classCategory(r: Pick<RoadAttributes, "highway">): Category {
   if (!r.highway) return cat("unknown", "Unmatched", UNKNOWN, true);
   const [label, color] = CLASS[r.highway] ?? [r.highway, "#A5B4FC"];
   return cat(r.highway, label, color);
 }
+
+/** "Service, driveway": the class with OSM's kind of service road. */
+export const roadClass = (r: Pick<RoadAttributes, "highway" | "service">) => [classCategory(r).label, r.service?.replaceAll("_", " ")].filter(Boolean).join(", ");
 
 export function winterCategory(r: RoadAttributes): Category {
   const w = r.winter;

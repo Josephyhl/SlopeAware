@@ -41,6 +41,7 @@ const interval = (r: Raw): RoadAttributes => ({
   hgv: r.hgv as string | null,
   maxlengthM: r.maxlength_m as number | null,
   oneway: r.oneway as string | null,
+  service: (r.service as string | null | undefined) ?? null,
   bridge: r.bridge as boolean,
   conditionalRestrictions: r.conditional_restrictions as RoadAttributes["conditionalRestrictions"],
   jurisdiction: r.jurisdiction as string,
