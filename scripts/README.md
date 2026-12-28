@@ -3,7 +3,7 @@
 Run every script from the repository root, for example
 `python scripts/physics/verify_physics_10c4a.py plots`. The commands and results of each phase are
 in [docs](../docs). Most scripts need the optional dependencies described in the
-[main README](../README.md).
+[development setup](../docs/development.md).
 
 Conventions:
 
