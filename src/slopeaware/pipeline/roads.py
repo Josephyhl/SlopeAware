@@ -5,6 +5,7 @@ import json
 from ..roads import vtrans
 from ..roads.route_attributes import coverage, frontend_fixture, match_quality, route_attributes
 from .corridor import chunk_bboxes
+from .overlap import requests
 
 # VTrans data covers Vermont only. Its bounding box also takes in strips of NH, NY and MA,
 # where VTrans has no centerlines to match, so those samples stay unmatched.
@@ -17,10 +18,18 @@ def in_vermont_bbox(points):
     return bool(((lon >= w) & (lon <= e) & (lat >= s) & (lat <= n)).any())
 
 
-def fetch_vtrans(client, points):
+def fetch_vtrans(ctx, points):
+    """VTrans centerlines near the route; none for a route outside Vermont's bounding box."""
+    if not in_vermont_bbox(points):
+        return []
+
+    def fetch(box):
+        ctx.check()
+        return vtrans.fetch(ctx.client, box)
+
     seen, features = set(), []
-    for box in chunk_bboxes(points):
-        for f in vtrans.fetch(client, box):
+    for found in requests(fetch, chunk_bboxes(points)):
+        for f in found:
             key = f.get("attributes", {}).get("OBJECTID") or json.dumps(f, sort_keys=True)
             if key not in seen:
                 seen.add(key)
@@ -28,11 +37,10 @@ def fetch_vtrans(client, points):
     return features
 
 
-def roads(ctx, points, osm_body, osm_time):
+def roads(ctx, points, osm_body, osm_time, features):
     lat, lon, d = points.lat, points.lon, points.distance_m
-    features, vtrans_time = [], None
+    vtrans_time = None
     if in_vermont_bbox(points):
-        features = fetch_vtrans(ctx.client, points)
         vtrans_time = ctx.client.fetched_at(vtrans.ROADS_URL, vtrans.query(chunk_bboxes(points)[0]))
     ctx.check()
     rows, controls, om, vm = route_attributes(lat, lon, d, osm_body, features, osm_time)

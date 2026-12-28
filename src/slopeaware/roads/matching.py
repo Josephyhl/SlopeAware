@@ -54,6 +54,42 @@ def _segment_distances(px, py, ax, ay, bx, by):
     return gap[np.arange(len(px)), k], np.arctan2(dy, dx)[k]
 
 
+def _best_path(emit, trans):
+    """State per row with the least total cost; the last state must be possible everywhere.
+
+    A state that is impossible (infinite cost) in a row can neither precede nor follow it, so each
+    step compares only the few states possible in both rows. States stay in their order, so equal
+    totals resolve as in a comparison of all states.
+    """
+    n = len(emit)
+    possible = np.isfinite(emit)
+    # Neighbouring samples mostly share their candidates: find them once per run of equal rows.
+    changes = np.flatnonzero((possible[1:] != possible[:-1]).any(axis=1)) + 1
+    starts = np.r_[0, changes, n]
+    steps = [None] * n
+    before = np.flatnonzero(possible[0])
+    score = emit[0, before]
+    for a, b in zip(starts[:-1], starts[1:]):
+        now = np.flatnonzero(possible[a])
+        for i in range(max(a, 1), b):
+            if i <= a or i == 1:
+                between = trans[np.ix_(before, now)]
+            elif i == a + 1:
+                between = trans[np.ix_(now, now)]
+            total = score[:, None] + between
+            steps[i] = (before, total.argmin(axis=0))
+            score = total.min(axis=0) + emit[i, now]
+            before = now
+    path = np.empty(n, int)
+    k = int(score.argmin())
+    path[-1] = before[k]
+    for i in range(n - 1, 0, -1):
+        before, back = steps[i]
+        k = back[k]
+        path[i - 1] = before[k]
+    return path
+
+
 def match_route(
     lat,
     lon,
@@ -104,29 +140,20 @@ def match_route(
         cost[rows, j] = 0.5 * (gap[ok] / sigma_m) ** 2 + (np.degrees(aligned[ok]) / 15.0) ** 2
 
     connected = np.eye(m, dtype=bool)
-    ends = [set(f.nodes) for f in features]
-    for a in range(m):
-        for b in range(a + 1, m):
-            if ends[a] & ends[b]:
-                connected[a, b] = connected[b, a] = True
-    transition = np.where(np.eye(m, dtype=bool), 0.0, np.where(connected, switch_cost, jump_cost))
+    sharing = {}
+    for j, f in enumerate(features):
+        for node in set(f.nodes):
+            sharing.setdefault(node, []).append(j)
+    for group in sharing.values():
+        connected[np.ix_(group, group)] = True
 
     # Viterbi with an extra "unmatched" state at index m.
     unmatched = 8.0
     emit = np.c_[cost, np.full(n, unmatched)]
     trans = np.full((m + 1, m + 1), switch_cost)
-    trans[:m, :m] = transition
-    trans[m, m] = 0.0
-    score = emit[0].copy()
-    back = np.zeros((n, m + 1), int)
-    for i in range(1, n):
-        total = score[:, None] + trans
-        back[i] = total.argmin(axis=0)
-        score = total.min(axis=0) + emit[i]
-    path = np.empty(n, int)
-    path[-1] = int(score.argmin())
-    for i in range(n - 1, 0, -1):
-        path[i - 1] = back[i, path[i]]
+    trans[:m, :m] = np.where(connected, switch_cost, jump_cost)
+    np.fill_diagonal(trans, 0.0)
+    path = _best_path(emit, trans)
     path[path == m] = -1
 
     rows = np.arange(n)

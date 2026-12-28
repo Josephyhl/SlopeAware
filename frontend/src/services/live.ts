@@ -6,6 +6,7 @@ import { type ApiCandidate, type ApiEstimate, type ApiResult, type ApiRoute, typ
 // Services backed by the FastAPI backend; nothing falls back to demo data.
 
 const HOUR = 3600_000;
+/** The longest wait between two status reads. */
 const POLL_MS = 800;
 
 export function createLiveServices(base = ""): Services {
@@ -56,7 +57,7 @@ export function createLiveServices(base = ""): Services {
       const status = await follow(base, job, {
         statusPath: `/api/analysis/${job.id}/status`,
         cancelPath: `/api/analysis/${job.id}`,
-        everyMs: POLL_MS,
+        maxWaitMs: POLL_MS,
         pending: (s) => s.status === "queued" || s.status === "running",
         onProgress: (s) => onProgress({ status: s.status, stage: s.stage, progress: s.progress }),
         signal,
@@ -118,7 +119,7 @@ export function createLiveServices(base = ""): Services {
       const status = await follow(base, job, {
         statusPath: `/api/simulation/${job.id}`,
         cancelPath: `/api/simulation/${job.id}`,
-        everyMs: POLL_MS / 2,
+        maxWaitMs: POLL_MS / 2,
         // A cached simulation may already be complete; its result comes with the next read.
         pending: (s) => s.status === "queued" || s.status === "running" || (s.status === "completed" && !s.result),
         onProgress: (s) => onProgress({ status: s.status, stage: s.stage, progress: s.progress, windows: s.windows }),

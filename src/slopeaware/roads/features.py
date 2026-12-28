@@ -6,6 +6,7 @@ Conditional statistics without eligible observations are NaN. History is exclude
 
 import numpy as np
 
+from ..memo import direct
 from ..terrain.curvature import (
     aligned_intervals,
     geometry_route_features,
@@ -218,8 +219,12 @@ def surface_route_features(
     steep_threshold_pct: float = 8,
     sharp_radius_m: float = 50,
     forward_window_m: float = 10,
+    once=direct,
 ) -> dict:
-    """Count changes in material or policy/action flags, including transitions to unknown."""
+    """Count changes in material or policy/action flags, including transitions to unknown.
+
+    `once` may be a Memo shared by calls on the same terrain and geometry.
+    """
     bounds = [0, surface.road_length_m]
     row = next(
         _extract(
@@ -246,7 +251,7 @@ def surface_route_features(
         status(a) != status(b) for a, b in zip(parts, parts[1:])
     )
     return (
-        route_features(profile, steep_threshold_pct)
-        | geometry_route_features(geometry, profile, sharp_radius_m, steep_threshold_pct)
+        once(route_features, profile, steep_threshold_pct)
+        | once(geometry_route_features, geometry, profile, sharp_radius_m, steep_threshold_pct)
         | row
     )

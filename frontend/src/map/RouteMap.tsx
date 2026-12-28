@@ -2,8 +2,9 @@ import { AttributionControl, type GeoJSONSource, Map as MlMap, type MapLayerMous
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Crosshair, Layers, Minus, Palette, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bounds, nearestDistance, pointAt, sliceLine } from "../lib/geo";
+import type { Hover } from "../lib/hover";
 import { CATEGORY, type Category, categoryShare, OVERLAYS, type Overlay } from "../lib/road";
 import { SURFACE_CATEGORY, type SurfaceOverlay } from "../lib/surface";
 import type { RoadData } from "../services/types";
@@ -26,11 +27,10 @@ interface Props {
   /** Where the legend sits, clear of the side panel. */
   legend: { top?: number; bottom?: number; left: number };
   selectedSegment: number | null;
-  hoverDistance: number | null;
+  hover: Hover;
   focus: { coordinates: LonLat[]; nonce: number } | null;
   padding: { top: number; right: number; bottom: number; left: number };
   attributionBottom: number;
-  onHoverDistance: (d: number | null) => void;
   onSelectSegment: (id: number | null) => void;
   /** False in live analyses, where no demand estimate exists. */
   demand?: boolean;
@@ -73,7 +73,7 @@ function markerElement(kind: "start" | "end") {
 }
 
 export default function RouteMap(props: Props) {
-  const { route, segments, road, selectedSegment, hoverDistance, focus } = props;
+  const { route, segments, road, selectedSegment, hover: pointed, focus } = props;
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const markers = useRef<Marker[]>([]);
@@ -232,12 +232,12 @@ export default function RouteMap(props: Props) {
       if (!r) return;
       m.getCanvas().style.cursor = latest.current.segments ? "pointer" : "";
       const d = nearestDistance(r.coordinates, r.distanceAlongM, [e.lngLat.lng, e.lngLat.lat]);
-      latest.current.onHoverDistance(d);
+      latest.current.hover.set(d);
       setHover(latest.current.profile ? { x: e.point.x, y: e.point.y, d } : null);
     };
     const onLeave = () => {
       m.getCanvas().style.cursor = "";
-      latest.current.onHoverDistance(null);
+      latest.current.hover.set(null);
       setHover(null);
     };
     m.on("dragstart", () => setHover(null));
@@ -347,12 +347,17 @@ export default function RouteMap(props: Props) {
     if (!m || !ready) return;
     const source = m.getSource("cursor") as GeoJSONSource | undefined;
     if (!source) return;
-    source.setData(
-      route && hoverDistance !== null
-        ? { type: "Feature", geometry: { type: "Point", coordinates: pointAt(route.coordinates, route.distanceAlongM, hoverDistance) }, properties: {} }
-        : empty,
-    );
-  }, [hoverDistance, route, ready]);
+    const draw = () => {
+      const d = pointed.get();
+      source.setData(
+        route && d !== null
+          ? { type: "Feature", geometry: { type: "Point", coordinates: pointAt(route.coordinates, route.distanceAlongM, d) }, properties: {} }
+          : empty,
+      );
+    };
+    draw();
+    return pointed.subscribe(draw);
+  }, [pointed, route, ready]);
 
   const info = useMemo(
     () => (hover && props.profile ? hoverInfo(hover.d, props.profile, segments, props.road, demand) : null),
@@ -435,7 +440,7 @@ export default function RouteMap(props: Props) {
 
 const DEMAND: Category[] = (["low", "moderate", "high"] as const).map((k) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), color: SEVERITY_COLORS[k], unknown: false }));
 
-function Legend({ overlay, road, profile, gaps, hotspots, style }: { overlay: Overlay; road: RoadData | null; profile: ProfileSample[] | null; gaps: string | null; hotspots: boolean; style: Props["legend"] }) {
+const Legend = memo(function Legend({ overlay, road, profile, gaps, hotspots, style }: { overlay: Overlay; road: RoadData | null; profile: ProfileSample[] | null; gaps: string | null; hotspots: boolean; style: Props["legend"] }) {
   const items =
     overlay === "demand"
       ? DEMAND
@@ -486,7 +491,7 @@ function Legend({ overlay, road, profile, gaps, hotspots, style }: { overlay: Ov
       </ul>
     </div>
   );
-}
+});
 
 function MapButton(props: { label: string; onClick: () => void; disabled?: boolean; active?: boolean; children: React.ReactNode }) {
   return (

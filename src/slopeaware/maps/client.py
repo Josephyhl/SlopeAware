@@ -13,7 +13,7 @@ import math
 import re
 import threading
 import time
-from collections import Counter
+from collections import Counter, deque
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -22,6 +22,8 @@ from urllib.parse import urlsplit
 
 import requests
 from pyproj import Geod
+
+from ..files import write_atomic
 
 GEOD = Geod(ellps="WGS84")
 DEFAULT_USER_AGENT = "SlopeAware/0.1 (winter road accessibility research prototype)"
@@ -110,11 +112,14 @@ class GeoClient:
     ambiguity_m: float = 1000.0
     allowed_hosts: frozenset | None = None
     host_min_interval_s: dict = field(default_factory=dict)
+    host_overlap: dict = field(default_factory=dict)
+    """How many requests to a host may be open at once; one unless listed. The interval then
+    separates the starts of requests rather than the end of one and the start of the next."""
     session: requests.Session = field(default_factory=requests.Session)
     clock: object = time.monotonic
     sleep: object = time.sleep
     stats: Counter = field(default_factory=Counter)
-    log: list = field(default_factory=list)
+    log: deque = field(default_factory=lambda: deque(maxlen=10_000))
 
     def __post_init__(self):
         if self.min_interval_s < 1 and any(
@@ -178,14 +183,22 @@ class GeoClient:
         if path is not None and path.exists():
             age = time.time() - path.stat().st_mtime
             if limit is None or age <= limit:
-                self.stats["cache_hits"] += 1
-                self.log.append(("cache", url))
-                return json.loads(path.read_text())["body"]
+                try:
+                    body = json.loads(path.read_text())["body"]
+                except (OSError, ValueError, KeyError, TypeError):
+                    # A damaged entry counts as missing; the new response replaces it.
+                    self.stats["cache_corrupt"] += 1
+                else:
+                    self.stats["cache_hits"] += 1
+                    self.log.append(("cache", url))
+                    return body
 
         host = urlsplit(url).netloc
         with self._guard:
-            host_lock = self._host_locks.setdefault(host, threading.Lock())
-        with host_lock:
+            open_requests = self._host_locks.setdefault(
+                host, threading.Semaphore(max(1, self.host_overlap.get(host, 1)))
+            )
+        with open_requests:
             response = self._send(url, params, host)
         try:
             body = response.json()
@@ -197,17 +210,24 @@ class GeoClient:
         if body is None:
             raise GeoServiceError(f"{host} returned a response that is not JSON")
         if path is not None and response.status_code == 200:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"url": url, "params": params, "body": body}))
+            write_atomic(path, json.dumps({"url": url, "params": params, "body": body}))
         return body
+
+    def _wait_for_turn(self, host):
+        """Sleep until the host may be asked again, and take that turn."""
+        interval = self.host_min_interval_s.get(host, self.min_interval_s)
+        with self._guard:
+            now = self.clock()
+            start = max(now, self._last.get(host, -math.inf) + interval)
+            if self.host_overlap.get(host, 1) > 1:
+                self._last[host] = start
+        if start > now:
+            self.sleep(start - now)
 
     def _send(self, url, params, host):
         response = None
         for attempt in range(self.retries + 1):
-            interval = self.host_min_interval_s.get(host, self.min_interval_s)
-            wait = self._last.get(host, -math.inf) + interval - self.clock()
-            if wait > 0:
-                self.sleep(wait)
+            self._wait_for_turn(host)
             self.stats["requests"] += 1
             self.log.append(("network", url))
             try:
@@ -222,7 +242,8 @@ class GeoClient:
                     raise GeoServiceError(f"Request to {host} failed: {error}") from error
                 response = None
             finally:
-                self._last[host] = self.clock()
+                if self.host_overlap.get(host, 1) <= 1:
+                    self._last[host] = self.clock()
             if response is not None and response.status_code not in (429, 500, 502, 503, 504):
                 break
             if attempt < self.retries:

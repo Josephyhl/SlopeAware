@@ -55,8 +55,15 @@ class Settings:
     request_timeout_s: float = field(default_factory=lambda: float(_env("REQUEST_TIMEOUT_S", 30)))
     max_jobs: int = field(default_factory=lambda: int(_env("MAX_JOBS", 2)))
     workers: int = field(default_factory=lambda: int(_env("WORKERS", 4)))
+    # Start the workers and load the model with the server instead of with the first request.
+    warm_start: bool = field(default_factory=lambda: _env("WARM_START", "1") == "1")
     keep_jobs: int = field(default_factory=lambda: int(_env("KEEP_JOBS", 200)))
+    # Newest analyses whose result and model inputs stay in memory.
     keep_inputs: int = field(default_factory=lambda: int(_env("KEEP_INPUTS", 20)))
+    # Disk limits of the two download caches; 0 keeps everything. The default folders also hold
+    # what the research scripts downloaded, so nothing is deleted there unless a limit is set.
+    cache_max_mb: float = field(default_factory=lambda: float(_env("CACHE_MAX_MB", 0)))
+    dem_cache_max_mb: float = field(default_factory=lambda: float(_env("DEM_CACHE_MAX_MB", 0)))
     keep_results: int = field(default_factory=lambda: int(_env("KEEP_RESULTS", 500)))
     keep_results_days: float = field(default_factory=lambda: float(_env("KEEP_RESULTS_DAYS", 30)))
     sim_workers: int = field(default_factory=lambda: int(_env("SIM_WORKERS", 4)))

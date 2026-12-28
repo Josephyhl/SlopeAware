@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createHover } from "../lib/hover";
 import Profile from "./Profile";
 import type { ProfileSample } from "../types";
 
@@ -25,9 +26,8 @@ const base = {
   segments: null,
   selectedSegment: null,
   metric: "speed" as const,
-  hoverDistance: null,
+  hover: createHover(),
   onMetric: () => undefined,
-  onHoverDistance: () => undefined,
   cruiseKmh: 30,
 };
 

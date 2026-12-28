@@ -1,7 +1,7 @@
 import { Calculator } from "lucide-react";
 import { useMemo } from "react";
 import { label, pct } from "../../lib/format";
-import { DEMO_RATE, demoBreakdown } from "../../services/demo";
+import { DEMO_RATE, demoBreakdown } from "../../services/demoFormula";
 import type { Vehicle } from "../../types";
 import { VEHICLE_OPTIONS } from "../Planner";
 import { Disclosure, SEVERITY_CLASS, SimBadge } from "../ui";

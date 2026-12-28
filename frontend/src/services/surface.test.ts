@@ -1,8 +1,8 @@
 import { analyzeRoute } from "./analysis";
 import { createDemoServices, demoRoute, STOWE_BUNDLE } from "./demo";
-import { DEFAULT_ASSUMPTIONS, estimateAt as at, SCENARIOS, surfaceSnapshot } from "./surface";
+import { DEFAULT_DEPARTURE, departureRange, NOW_INDEX, SCENARIOS, surfaceSnapshot } from "./stowe";
+import { DEFAULT_ASSUMPTIONS, estimateAt as at } from "./surface";
 import type { MaintenanceAssumptions } from "./types";
-import { DEFAULT_DEPARTURE, departureRange, NOW_INDEX } from "./weather";
 import type { Vehicle } from "../types";
 
 const A = "stowe-visitor-center";

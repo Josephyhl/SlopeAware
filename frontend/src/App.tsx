@@ -17,20 +17,18 @@ import { useRoutePlanning } from "./hooks/useRoutePlanning";
 import { useRouteSelection } from "./hooks/useRouteSelection";
 import { coverageGaps, modelCoverage } from "./lib/coverage";
 import { blockedReason } from "./lib/planning";
-import { utcToZonedInput, zonedToUtc } from "./lib/time";
+import { STOWE_TZ, utcToZonedInput, zonedToUtc } from "./lib/time";
 import RouteMap from "./map/RouteMap";
 import type { CustomEventInput, ModeChoice, Services, SimVehicleResult, SpeedMode } from "./services/types";
-import { DEFAULT_DEPARTURE, STOWE_TZ } from "./services/weather";
 import type { LonLat } from "./types";
 
-const HOUR = 3600_000;
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export default function App({ services, onMode }: { services: Services; onMode?: (m: Services["mode"]) => void }) {
   const live = services.mode === "live";
   const desktop = useMediaQuery("(min-width: 768px)");
   const [tab, setTab] = useState<Tab>("plan");
-  const [departureUtc, setDepartureUtc] = useState(() => (live ? Math.ceil(Date.now() / HOUR) * HOUR : zonedToUtc(DEFAULT_DEPARTURE, STOWE_TZ)));
+  const [departureUtc, setDepartureUtc] = useState(() => services.data.window(null).minUtc);
   const [events, setEvents] = useState<CustomEventInput[]>([]);
   const [mode, setMode] = useState<ModeChoice>({ mode: "full", lastMileKm: 5 });
   const [engine, setEngine] = useState<Engine>("ml");
@@ -52,7 +50,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
   const analysisId = analysis?.bundle.analysisId ?? null;
   const { model, retryModel } = useModelEstimate(services.model, analysisId, vehicle, provider);
   const speed = useSpeedProfile(services.model, analysisId, vehicle.speedKmh, speedMode);
-  const { hoverDistance, setHoverDistance, selectedSegment, setSelectedSegment, focus, selectFromList, focusRange } = useRouteSelection(route, analysis, () => {
+  const { hover, selectedSegment, setSelectedSegment, focus, selectFromList, focusRange } = useRouteSelection(route, analysis, () => {
     if (!desktop) setSheetOpen(false);
   });
   const analyze = () => {
@@ -81,9 +79,8 @@ export default function App({ services, onMode }: { services: Services; onMode?:
     structures: analysis?.terrain.structures,
     selectedSegment,
     metric,
-    hoverDistance,
+    hover,
     onMetric: setMetric,
-    onHoverDistance: setHoverDistance,
     cruiseKmh: vehicle.speedKmh,
     speed: services.model?.speedProfile ? speed : undefined,
     speedMode,
@@ -170,11 +167,10 @@ export default function App({ services, onMode }: { services: Services; onMode?:
         profile={segments && analysis ? analysis.profile : null}
         legend={desktop ? { bottom: profileOpen ? 260 : 74, left: 428 } : { top: 96, left: 12 }}
         selectedSegment={selectedSegment}
-        hoverDistance={hoverDistance}
+        hover={hover}
         focus={focus}
         padding={padding}
         attributionBottom={desktop ? (profileOpen ? 248 : 62) : 0}
-        onHoverDistance={setHoverDistance}
         onSelectSegment={setSelectedSegment}
         demand={!!services.estimates}
         gaps={physicsOn ? physicsGaps : mlGaps}

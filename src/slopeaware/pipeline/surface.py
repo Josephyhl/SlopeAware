@@ -27,6 +27,9 @@ def _unit_runs(om, nws, valid, hours, events, departure):
         runs = rc.scenarios(f, start, end)
         if events is not None and len(events):
             runs["custom"] = rc.custom(f, start, end, events)
+        for frame in runs.values():
+            # pandas copies the attributes with every column read, and the states are in them
+            frame.attrs = {}
         rc.mask_spin_up(runs.values(), start)
         out[provider] = {k: rc.run_json(fr) for k, fr in runs.items()}
     # Without an NWS forecast both choices show the Open-Meteo runs; the fixture says so.

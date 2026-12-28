@@ -42,7 +42,6 @@ import numpy as np
 from ..dataset.sampling import seed
 from ..risk.constraints import CATEGORIES, State
 from ..risk.monte_carlo import applying
-from ..vehicle.sensitivity import scaled_state
 from ..vehicle.snow_resistance import SnowModel
 
 # Undeflected radius (m) of a typical tyre size per class (calc from the size designation).
@@ -143,57 +142,70 @@ def _lerp(pair, u):
 def multiplier(sinkage_cm, radius_cm, density):
     """NRMM wheeled deep-snow multiplier (CRREL 95-1), without its +1.5 clearance step."""
     if density < 150:
-        return 1.5 if sinkage_cm >= radius_cm else 1.0
-    if sinkage_cm >= radius_cm:
-        return 2.5
-    return 1.5 if sinkage_cm >= 2 * radius_cm / 3 else 1.0
+        return np.where(sinkage_cm >= radius_cm, 1.5, 1.0)
+    shallow = np.where(sinkage_cm >= 2 * radius_cm / 3, 1.5, 1.0)
+    return np.where(sinkage_cm >= radius_cm, 2.5, shallow)
 
 
 def drag(m, loose_cm, packed_cm, density, clearance_mm, radius_m, u=(0.0, 0.0, 0.0, 0.0)):
-    """Snow drag per unit normal force. u = (kf, kp, p, ku) uniforms in [-1, 1]."""
+    """Snow drag per unit normal force. u = (kf, kp, p, ku) uniforms in [-1, 1].
+
+    Depths and uniforms may be arrays of trials; every field of the result then is one.
+    """
     kf, kp, p, ku = u
     rho_f = _lerp(m.final_density, p)
     k = m.k_loose * (1 + m.k_spread * kf) * density / m.density_ref
     share = _lerp(m.underbody, ku)
-    packed = _lerp(m.packed, kp) if packed_cm > 0 else 0.0
+    packed = np.where(np.greater(packed_cm, 0), _lerp(m.packed, kp), 0.0)
     gap = np.nan if clearance_mm is None else clearance_mm / 10
     r = 100 * radius_m
+    settling = np.maximum(1 - density / rho_f, 0.0)
 
     def loose(h):
-        z = h * max(1 - density / rho_f, 0.0)
+        z = h * settling
         mult = multiplier(z, r, density)
         base = k * h / 10 * mult
-        under = base * share if z > gap else 0.0
+        under = np.where(z > gap, base * share, 0.0)
         return base + under, z, mult, under
 
     total, z, mult, under = loose(loose_cm)
     remaining = 10 * (gap - z)
-    if density > m.max_density and loose_cm > 0:
-        return Drag(np.nan, packed, False, z, remaining, mult, under, packed)
     edge = m.max_depth_cm
-    if np.isfinite(gap) and density < rho_f:
-        edge = min(edge, (gap + m.max_excess_cm) / (1 - density / rho_f))
-    if loose_cm <= edge:
-        return Drag(total + packed, total + packed, True, z, remaining, mult, under, packed)
-    low = loose(edge)[0]
-    return Drag(np.nan, low + packed, False, z, remaining, mult, under, packed)
+    if np.isfinite(gap):
+        # Snow at its final density has no sinkage and so no clearance edge.
+        room = np.full(np.shape(settling), np.inf)
+        np.divide(gap + m.max_excess_cm, settling, out=room, where=density < rho_f)
+        edge = np.minimum(edge, room)
+    dense = np.logical_and(density > m.max_density, np.greater(loose_cm, 0))
+    supported = np.less_equal(loose_cm, edge) & ~dense
+    lower = np.where(supported, total + packed, loose(edge)[0] + packed)
+    lower = np.where(dense, packed, lower)
+    value = np.where(supported, total + packed, np.nan)
+    out = Drag(value, lower, supported, z, remaining, mult, under, packed)
+    return out if np.ndim(value) else Drag(*(np.asarray(x).item() for x in out))
 
 
 def uniforms(drawn, base=BASE):
     """Recover the v2 uniforms (kf, kp, p, ku) from a perturbed SnowModel."""
+    return tuple(float(x[0]) for x in trial_uniforms([drawn], base))
 
-    def ratio(a, b, spread):
-        return 0.0 if not b else (a / b - 1) / spread
+
+def trial_uniforms(drawn, base=BASE):
+    """`uniforms` of one SnowModel per trial, as four arrays."""
+
+    def ratio(name, spread):
+        a, b = np.array([getattr(d, name) for d in drawn], float), getattr(base, name)
+        return np.zeros(len(a)) if not b else (a / b - 1) / spread
 
     u = (
-        ratio(drawn.k_fresh, base.k_fresh, 0.25),
-        ratio(drawn.k_packed, base.k_packed, 0.25),
-        ratio(drawn.p_fresh, base.p_fresh, 0.2),
-        ratio(drawn.k_underbody, base.k_underbody, 0.3),
+        ratio("k_fresh", 0.25),
+        ratio("k_packed", 0.25),
+        ratio("p_fresh", 0.2),
+        ratio("k_underbody", 0.3),
     )
-    if any(abs(x) > 1 + 1e-9 for x in u):
+    if any((abs(x) > 1 + 1e-9).any() for x in u):
         raise ValueError("Snow draw is not a v2 perturbation of the base model")
-    return tuple(float(np.clip(x, -1, 1)) for x in u)
+    return tuple(np.clip(x, -1, 1) for x in u)
 
 
 def snow_draws(m, vehicle_type, base=BASE, density=None):
@@ -206,30 +218,25 @@ def snow_draws(m, vehicle_type, base=BASE, density=None):
     radius = RADIUS_M[vehicle_type]
 
     def draws_fn(draws, intervals, gap):
+        if any(drawn.mode != "synthetic_depth" for drawn, _, _ in draws):
+            raise ValueError("snow-exp1 replaces synthetic_depth drag only")
+        u = trial_uniforms([drawn for drawn, _, _ in draws], base)
+        depth = np.array([d for _, _, d in draws], float)
         values = np.empty((len(draws), len(intervals), 3))
         mask = np.zeros(values.shape, bool)
-        for j, (drawn, _, depth) in enumerate(draws):
-            if drawn.mode != "synthetic_depth":
-                raise ValueError("snow-exp1 replaces synthetic_depth drag only")
-            u = uniforms(drawn, base)
-            for i, interval in enumerate(intervals):
-                state = scaled_state(interval.state, depth) if depth != 1 else interval.state
-                rho = state.parameters.fresh_density_kg_m3
-                loose = state.fresh_snow_depth_cm or 0.0
-                if density is not None:
-                    loose, rho = loose * rho / density, density
-                d = drag(
-                    m,
-                    loose,
-                    state.packed_snow_depth_cm or 0.0,
-                    rho,
-                    gap,
-                    radius,
-                    u,
-                )
-                coeff = d.lower if m.bound else d.value
-                values[j, i] = coeff, coeff, d.remaining_mm
-                mask[j, i, :2] = m.bound and not d.supported
+        for i, interval in enumerate(intervals):
+            state = interval.state
+            rho = state.parameters.fresh_density_kg_m3
+            # as SurfaceState.fresh_snow_depth_cm and packed_snow_depth_cm of the scaled state
+            loose = 100 * ((state.fresh_snow_swe_mm or 0.0) * depth) / rho
+            packed = 100 * ((state.packed_snow_swe_mm or 0.0) * depth)
+            packed = packed / state.parameters.packed_density_kg_m3
+            if density is not None:
+                loose, rho = loose * rho / density, density
+            d = drag(m, loose, packed, rho, gap, radius, u)
+            values[:, i, 0] = values[:, i, 1] = d.lower if m.bound else d.value
+            values[:, i, 2] = d.remaining_mm
+            mask[:, i, :2] = (m.bound & ~d.supported)[:, None]
         return np.ma.MaskedArray(values, mask) if mask.any() else values
 
     return draws_fn

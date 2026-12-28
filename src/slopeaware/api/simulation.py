@@ -153,6 +153,9 @@ class SimulationStore:
                 job.touch(status="cancelled", stage="cancelled", message="Cancelled")
                 return
             job.touch(stage="summarizing", progress=0.99)
+            # Windows finish in any order; equal rates name the first window along the route.
+            order = {id(where): n for n, (where, _) in enumerate(items)}
+            done.sort(key=lambda x: order[id(x[0])])
             result = rs.combine(done, job.request, total, basic)
             job.touch(
                 status="completed", stage="done", progress=1.0, result=result,

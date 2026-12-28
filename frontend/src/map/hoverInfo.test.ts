@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { analyzeRoute } from "../services/analysis";
 import { createDemoServices, demoRoute, STOWE_BUNDLE } from "../services/demo";
 import { DEFAULT_ASSUMPTIONS } from "../services/surface";
-import { DEFAULT_DEPARTURE } from "../services/weather";
+import { DEFAULT_DEPARTURE } from "../services/stowe";
 import type { ProfileSample, Vehicle } from "../types";
 import { hoverInfo } from "./hoverInfo";
 
