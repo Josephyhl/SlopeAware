@@ -961,3 +961,5 @@ ruff format --check .
 
 The research scripts are indexed in [scripts/README.md](scripts/README.md); the layout and
 conventions of the code are in [docs/codebase_organization_11e.md](docs/codebase_organization_11e.md).
+What an analysis costs, and why, is in
+[docs/performance_optimization_12.md](docs/performance_optimization_12.md).
