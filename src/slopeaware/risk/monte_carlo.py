@@ -8,20 +8,19 @@ from time import perf_counter
 import numpy as np
 import pandas as pd
 
-from slopeaware.friction import mixed_surface
-from slopeaware.friction.evidence import registry
-from slopeaware.friction.model import simulate_friction
-from slopeaware.friction.parameters import DIRECTIONS, REGISTRY
-from slopeaware.friction.uncertainty import sample_bands
-from slopeaware.vehicle.configuration import Assumptions
-from slopeaware.vehicle.dynamics import operating_balance
-from slopeaware.vehicle.features import route_dynamics
-from slopeaware.vehicle.forces import calculate_normal_force
-from slopeaware.vehicle.resistance import clearance
-from slopeaware.vehicle.sensitivity import parameter_draws, scaled_state
-from slopeaware.vehicle.snow_resistance import SnowModel, estimate_snow
-from slopeaware.vehicle.speed_profile import speed_profile
-
+from ..friction import mixed_surface
+from ..friction.evidence import registry
+from ..friction.model import simulate_friction
+from ..friction.parameters import DIRECTIONS, REGISTRY
+from ..friction.uncertainty import sample_bands
+from ..vehicle.configuration import Assumptions
+from ..vehicle.dynamics import operating_balance
+from ..vehicle.features import route_dynamics
+from ..vehicle.forces import calculate_normal_force
+from ..vehicle.resistance import clearance
+from ..vehicle.sensitivity import parameter_draws, scaled_state
+from ..vehicle.snow_resistance import SnowModel, estimate_snow
+from ..vehicle.speed_profile import speed_profile
 from .aggregation import aggregate
 from .constraints import ROAD, classify, interval_states
 from .targets import spatial_targets, targets

@@ -6,11 +6,11 @@ windows and turn reliability describe geometry. None of them reads friction.
 
 import numpy as np
 
-from slopeaware.surface.classification import classify
-from slopeaware.terrain.curvature import aligned_intervals, interval_curvature
-from slopeaware.terrain.features import segment_boundaries
-from slopeaware.vehicle.forces import G
-from slopeaware.vehicle.speed_profile import speed_profile
+from ..surface.classification import classify
+from ..terrain.curvature import aligned_intervals, interval_curvature
+from ..terrain.features import segment_boundaries
+from ..vehicle.forces import G
+from ..vehicle.speed_profile import speed_profile
 
 GRADE_WINDOWS_M = (20.0, 30.0)
 # Below a passenger car's minimum turning radius a centreline turn is not driveable.

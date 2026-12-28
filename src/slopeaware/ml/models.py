@@ -8,8 +8,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from xgboost import XGBRegressor
 
-from slopeaware.dataset.schema import CATEGORIES
-
+from ..dataset.schema import CATEGORIES
 from .dataset import COLUMNS, SPATIAL
 
 TYPES = dict(

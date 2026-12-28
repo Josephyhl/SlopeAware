@@ -4,9 +4,8 @@ from time import perf_counter
 import numpy as np
 import pandas as pd
 
-from slopeaware.dataset.checkpoint import atomic, now, read
-from slopeaware.dataset.configuration import digest
-
+from ..dataset.checkpoint import atomic, now, read
+from ..dataset.configuration import digest
 from .artifacts import save_model, snapshot, trusted_path
 from .cross_validation import BASE, sample
 from .evaluation import grouped_bootstrap, metrics, road_metrics

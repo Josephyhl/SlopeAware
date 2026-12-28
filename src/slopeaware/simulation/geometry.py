@@ -1,7 +1,7 @@
 import numpy as np
 
-from slopeaware.simulation.roads import generate_road
-from slopeaware.terrain.geometry import RoadGeometry
+from ..terrain.geometry import RoadGeometry
+from .roads import generate_road
 
 ARCS = {
     "gentle_curve": (150, 60),

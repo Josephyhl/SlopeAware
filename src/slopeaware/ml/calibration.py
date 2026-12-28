@@ -5,8 +5,7 @@ import numpy as np
 import pandas as pd
 from sklearn.neighbors import NearestNeighbors
 
-from slopeaware.dataset.checkpoint import atomic, now, read
-
+from ..dataset.checkpoint import atomic, now, read
 from .artifacts import trusted_path
 from .cross_validation import BASE, sample
 from .dataset import GROUPS

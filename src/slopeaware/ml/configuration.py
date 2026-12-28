@@ -1,7 +1,7 @@
 import argparse
 from pathlib import Path
 
-from slopeaware.dataset.checkpoint import read
+from ..dataset.checkpoint import read
 
 
 def options(*, training=False):

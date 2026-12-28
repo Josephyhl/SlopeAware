@@ -7,11 +7,10 @@ import pandas as pd
 from sklearn.exceptions import ConvergenceWarning
 from threadpoolctl import threadpool_limits
 
-from slopeaware.dataset.checkpoint import atomic, now, read
-from slopeaware.dataset.features import SCHEMA
-from slopeaware.dataset.pipeline import git
-from slopeaware.dataset.validation import PRIMARY
-
+from ..dataset.checkpoint import atomic, now, read
+from ..dataset.features import SCHEMA
+from ..dataset.pipeline import git
+from ..dataset.validation import PRIMARY
 from .artifacts import save_model, snapshot, trusted_path
 from .dataset import COLUMNS, GROUPS, load
 from .evaluation import metrics

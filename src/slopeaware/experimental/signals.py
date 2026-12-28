@@ -14,8 +14,8 @@ from functools import partial
 
 import numpy as np
 
-from slopeaware.dataset.features import extract_7d, interior
-from slopeaware.dataset.sampling import seed
+from ..dataset.features import extract_7d, interior
+from ..dataset.sampling import seed
 
 MODELS = {"v2": None, "sig-exp1": 0.5}
 

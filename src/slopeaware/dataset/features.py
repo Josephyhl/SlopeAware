@@ -2,12 +2,11 @@ from dataclasses import replace
 
 import numpy as np
 
-from slopeaware.risk.diagnostics import DEFAULT_FEATURES, deployment_features
-from slopeaware.roads.features import _stops, surface_route_features
-from slopeaware.roads.maintenance import MaintenanceObservation
-from slopeaware.surface.features import surface_state_features
-from slopeaware.weather.features import maintenance_features, weather_features
-
+from ..risk.diagnostics import DEFAULT_FEATURES, deployment_features
+from ..roads.features import _stops, surface_route_features
+from ..roads.maintenance import MaintenanceObservation
+from ..surface.features import surface_state_features
+from ..weather.features import maintenance_features, weather_features
 from .schema import CATEGORIES, SPATIAL_SURFACE, feature_schema
 
 SCHEMA = feature_schema()

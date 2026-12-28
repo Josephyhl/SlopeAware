@@ -8,10 +8,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from slopeaware.dataset.checkpoint import atomic, now, read
-from slopeaware.dataset.features import FULL_SCHEMA
-from slopeaware.dataset.splitting import check_isolation
-
+from ..dataset.checkpoint import atomic, now, read
+from ..dataset.features import FULL_SCHEMA
+from ..dataset.splitting import check_isolation
 from .artifacts import checksum, save_model, trusted_path
 from .benchmarking import benchmark
 from .evaluation import grouped_bootstrap, metrics, regions, road_metrics

@@ -9,10 +9,9 @@ from catboost import CatBoostRegressor
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.pipeline import Pipeline
 
-from slopeaware.dataset.checkpoint import atomic, read
-from slopeaware.dataset.configuration import digest
-from slopeaware.dataset.schema import CATEGORIES
-
+from ..dataset.checkpoint import atomic, read
+from ..dataset.configuration import digest
+from ..dataset.schema import CATEGORIES
 from .cross_validation import BASE, folds, sample
 from .models import build, selection
 

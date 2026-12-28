@@ -16,10 +16,9 @@ from time import perf_counter
 
 import numpy as np
 
-from slopeaware.risk.constraints import CATEGORIES, ROAD
-from slopeaware.risk.targets import precision
-from slopeaware.surface.state import SurfaceParameters, SurfaceState
-
+from ..risk.constraints import CATEGORIES, ROAD
+from ..risk.targets import precision
+from ..surface.state import SurfaceParameters, SurfaceState
 from . import integrated, snow_resistance
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -109,9 +108,9 @@ def tasks(parts, total, request):
 
     A payload of None marks a window that cannot run, with its reason in `where`.
     """
-    from slopeaware.pipeline import model as mi
-    from slopeaware.pipeline.section_estimates import section_windows
-    from slopeaware.pipeline.sections import at
+    from ..pipeline import model as mi
+    from ..pipeline.section_estimates import section_windows
+    from ..pipeline.sections import at
 
     surface, trials = request["surface"], request["trials"]
     cfg = config(trials)

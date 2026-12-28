@@ -13,9 +13,8 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-from slopeaware.terrain.curvature import aligned_intervals
-from slopeaware.terrain.features import segment_boundaries
-
+from ..terrain.curvature import aligned_intervals
+from ..terrain.features import segment_boundaries
 from .forces import G
 
 

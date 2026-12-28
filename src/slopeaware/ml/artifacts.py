@@ -5,7 +5,7 @@ from pathlib import Path
 
 import joblib
 
-from slopeaware.dataset.checkpoint import atomic, read
+from ..dataset.checkpoint import atomic, read
 
 
 def checksum(path):

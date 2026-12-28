@@ -4,12 +4,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from slopeaware.dataset.checkpoint import read
-from slopeaware.dataset.features import SCHEMA, SPATIAL, pilot_inputs
-from slopeaware.dataset.schema import CATEGORIES, INDICATORS
-from slopeaware.dataset.splitting import check_isolation
-from slopeaware.dataset.validation import PRIMARY
-from slopeaware.risk.diagnostics import DEFAULT_FEATURES
+from ..dataset.checkpoint import read
+from ..dataset.features import SCHEMA, SPATIAL, pilot_inputs
+from ..dataset.schema import CATEGORIES, INDICATORS
+from ..dataset.splitting import check_isolation
+from ..dataset.validation import PRIMARY
+from ..risk.diagnostics import DEFAULT_FEATURES
 
 GROUPS = (
     {k: v["group"] for k, v in SCHEMA.items()}
@@ -131,8 +131,8 @@ def load(folder):
 
 def prepare(folder):
     """Audit fingerprints without using reserved responses. Review training inputs only."""
-    from slopeaware.dataset.checkpoint import atomic
-    from slopeaware.dataset.review import feature_review
+    from ..dataset.checkpoint import atomic
+    from ..dataset.review import feature_review
 
     folder = Path(folder)
     if folder.name.startswith("pilot_"):

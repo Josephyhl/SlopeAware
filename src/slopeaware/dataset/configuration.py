@@ -4,13 +4,13 @@ from pathlib import Path
 
 import numpy as np
 
-from slopeaware.friction.mixed_surface import validate_policy
-from slopeaware.friction.tires import DEVICES, TIRES
-from slopeaware.roads.surface import SurfaceMaterial
-from slopeaware.simulation.geometry import GEOMETRY_TYPES
-from slopeaware.simulation.roads import ROAD_TYPES
-from slopeaware.simulation.weather import SCENARIOS
-from slopeaware.vehicle.parameters import SYNTHETIC_PRESETS, SYNTHETIC_UTILIZATION
+from ..friction.mixed_surface import validate_policy
+from ..friction.tires import DEVICES, TIRES
+from ..roads.surface import SurfaceMaterial
+from ..simulation.geometry import GEOMETRY_TYPES
+from ..simulation.roads import ROAD_TYPES
+from ..simulation.weather import SCENARIOS
+from ..vehicle.parameters import SYNTHETIC_PRESETS, SYNTHETIC_UTILIZATION
 
 FEATURE_VERSION = "7A.1"
 TARGET_VERSION = "6C.1"

@@ -21,11 +21,10 @@ chains or socks, loose sand, paving stones.
 
 from dataclasses import replace
 
-from slopeaware.friction.evidence import DRY, LATERAL_RATIO
-from slopeaware.friction.parameters import Band, Parameter
-from slopeaware.risk.monte_carlo import applying
-from slopeaware.roads.surface import SurfaceMaterial
-
+from ..friction.evidence import DRY, LATERAL_RATIO
+from ..friction.parameters import Band, Parameter
+from ..risk.monte_carlo import applying
+from ..roads.surface import SurfaceMaterial
 from . import derived
 
 COVER = ("fresh_snow", "packed_snow", "ice", "slush")

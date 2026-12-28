@@ -2,7 +2,7 @@ from dataclasses import dataclass, fields
 from datetime import datetime
 from math import isfinite
 
-from slopeaware.weather.profile import utc
+from ..weather.profile import utc
 
 LATENT_HEAT_J_KG = 334_000.0
 

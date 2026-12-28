@@ -2,7 +2,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from slopeaware.terrain.profile import RoadProfile
+from ..terrain.profile import RoadProfile
 
 ROAD_TYPES = (
     "flat",

@@ -4,10 +4,9 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import GroupKFold
 
-from slopeaware.dataset.checkpoint import read
-from slopeaware.dataset.features import pilot_inputs
-from slopeaware.dataset.splitting import check_isolation
-
+from ..dataset.checkpoint import read
+from ..dataset.features import pilot_inputs
+from ..dataset.splitting import check_isolation
 from .dataset import COLUMNS, SPATIAL, Sample, eligible, validate_inputs
 
 BASE = read(Path("configs/ml_baseline.json"))

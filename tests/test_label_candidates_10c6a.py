@@ -1,5 +1,6 @@
 """Phase 10C.6A: experimental label candidates leave the frozen label path untouched."""
 
+import ast
 from pathlib import Path
 
 import numpy as np
@@ -190,15 +191,32 @@ def test_route_labels_frozen_under_default_and_shift_under_wet_ice():
     assert np.isfinite(ice["route_exceedance_rate"])
 
 
-def test_production_does_not_import_experimental():
-    src = ROOT / "src/slopeaware"
-    hits = [
-        f
-        for f in src.rglob("*.py")
-        if "experimental" not in f.relative_to(src).parts
-        and "slopeaware.experimental" in f.read_text()
-    ]
-    assert hits == []
+def _imports(path, package):
+    """Absolute names of the slopeaware modules and names a file imports, relative ones resolved."""
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            yield from (a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = package[: len(package) - node.level + 1] if node.level else ()
+            module = ".".join([*base, *([node.module] if node.module else [])])
+            yield from (f"{module}.{a.name}" for a in node.names)
+
+
+def test_only_the_opt_in_paths_import_experimental():
+    """The optional physics mode, the integrated dataset and the research helpers; nothing else."""
+    src = ROOT / "src"
+    hits = set()
+    for f in src.rglob("*.py"):
+        parts = f.relative_to(src).parts
+        if "experimental" not in parts and any(
+            name.startswith("slopeaware.experimental") for name in _imports(f, parts[:-1])
+        ):
+            hits.add("/".join(parts[1:]))
+    assert hits == {
+        "api/simulation.py",
+        "dataset/integrated_generation.py",
+        "research/vehicle_scenarios.py",
+    }
 
 
 def script():

@@ -4,9 +4,8 @@ from datetime import datetime, timedelta
 
 import numpy as np
 
-from slopeaware.roads.maintenance import MaintenanceObservation
-from slopeaware.terrain.features import longest_run
-
+from ..roads.maintenance import MaintenanceObservation
+from ..terrain.features import longest_run
 from .events import event_statistics, transitions
 from .profile import RATES, History, WeatherProfile, utc
 

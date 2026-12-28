@@ -9,8 +9,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import pandas as pd
 
-from slopeaware.weather.profile import VARIABLES, WeatherProfile
-
+from ..weather.profile import VARIABLES, WeatherProfile
 from .classification import classify
 from .maintenance import MaintenanceEvent
 from .simulation import simulate

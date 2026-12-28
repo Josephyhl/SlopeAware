@@ -6,12 +6,11 @@ from time import perf_counter
 import numpy as np
 import pandas as pd
 
-from slopeaware.dataset.checkpoint import atomic, now, read
-from slopeaware.dataset.configuration import digest
-from slopeaware.dataset.features import pilot_inputs
-from slopeaware.dataset.splitting import check_isolation
-from slopeaware.dataset.validation import PRIMARY, distribution
-
+from ..dataset.checkpoint import atomic, now, read
+from ..dataset.configuration import digest
+from ..dataset.features import pilot_inputs
+from ..dataset.splitting import check_isolation
+from ..dataset.validation import PRIMARY, distribution
 from .artifacts import snapshot
 from .benchmarking import benchmark
 from .dataset import SPATIAL, Sample, validate_inputs
