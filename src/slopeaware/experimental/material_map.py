@@ -26,6 +26,8 @@ from slopeaware.friction.parameters import Band, Parameter
 from slopeaware.risk.monte_carlo import applying
 from slopeaware.roads.surface import SurfaceMaterial
 
+from . import derived
+
 COVER = ("fresh_snow", "packed_snow", "ice", "slush")
 UNPAVED = ("gravel", "compacted", "fine_gravel", "dirt", "ground")
 EQUIVALENT = {"ground": "dirt"}
@@ -108,16 +110,8 @@ def table(base):
     return tuple(base) + tuple(added.values())
 
 
-_CACHE = {}
-
-
 def registry_for(base, name):
-    if MODELS[name] is None:
-        return base
-    key = id(base)
-    if key not in _CACHE:
-        _CACHE[key] = (base, table(base))
-    return _CACHE[key][1]
+    return base if MODELS[name] is None else derived(base, "map", table)
 
 
 def check(name):

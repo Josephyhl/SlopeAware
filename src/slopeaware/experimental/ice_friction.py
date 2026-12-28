@@ -21,20 +21,13 @@ Assumption: near-freezing ratios transfer to the cold level.
 Evidence and its limits: docs/ice_friction_10c6b2.md, docs/dataset_readiness_10c6d.md.
 """
 
-import json
 from dataclasses import dataclass, replace
-from pathlib import Path
 from statistics import median
 
-from slopeaware.dataset import generation
 from slopeaware.friction.parameters import Band
 from slopeaware.risk.monte_carlo import applying
 
-from .label_candidates import applied as applied_rules
-from .label_rules import rule
-from .vehicle_dynamics import MODELS as DYNAMICS
-from .vehicle_dynamics import _Vehicle
-from .vehicle_dynamics import applied as applied_dynamics
+from . import derived
 
 
 @dataclass(frozen=True)
@@ -156,7 +149,6 @@ def _exp1(name="ice-exp1", ratios=False):
 
 
 MODELS = {"v2": None, "ice-exp1": _exp1(), "ice-exp1.1": _exp1("ice-exp1.1", ratios=True)}
-CONFIG_KEYS = {"base", "label_rules", "vehicle_dynamics", "ice_friction", "description", "status"}
 
 
 def model(name):
@@ -221,14 +213,8 @@ def table(base, m):
     return tuple(rows)
 
 
-_CACHE = {}
-
-
 def registry_for(base, name):
-    key = (id(base), name)
-    if key not in _CACHE:
-        _CACHE[key] = (base, table(base, model(name)))
-    return _CACHE[key][1]
+    return derived(base, ("ice", name), lambda b: table(b, model(name)))
 
 
 def extend(physics, name):
@@ -246,33 +232,13 @@ def applied(name):
 
 def load_config(path, root=None):
     """Base dataset config plus label-rules, vehicle-dynamics and ice versions, nothing else."""
-    path = Path(path)
-    root = Path(root) if root else path.resolve().parents[2]
-    spec = json.loads(path.read_text())
-    if set(spec) - CONFIG_KEYS or "base" not in spec or "ice_friction" not in spec:
-        raise ValueError(f"Experimental config needs base and ice_friction, got {sorted(spec)}")
-    model(spec["ice_friction"])
-    rule(spec.get("label_rules", "v2"))
-    if spec.get("vehicle_dynamics", "v2") not in DYNAMICS:
-        raise ValueError("Unknown vehicle dynamics")
-    cfg = json.loads((root / spec["base"]).read_text())
-    if {"label_rules", "vehicle_dynamics", "ice_friction"} & set(cfg):
-        raise ValueError("Base config already names experimental versions")
-    return cfg | {
-        "label_rules": spec.get("label_rules", "v2"),
-        "vehicle_dynamics": spec.get("vehicle_dynamics", "v2"),
-        "ice_friction": spec["ice_friction"],
-    }
+    from .integrated import load_versions
+
+    return load_versions(path, root, "ice_friction")
 
 
 def run_one(cfg, row, road):
     """`generation.run_one` under the config's label rules, vehicle dynamics and ice model."""
-    names = {k: cfg.get(k, "v2") for k in ("label_rules", "vehicle_dynamics", "ice_friction")}
-    with (
-        applied_rules(rule(names["label_rules"])),
-        applied_dynamics(names["vehicle_dynamics"], _Vehicle(row)),
-        applied(names["ice_friction"]),
-    ):
-        out = generation.run_one(cfg, row, road)
-    out["metadata"] |= names
-    return out
+    from .integrated import run_versions
+
+    return run_versions(cfg, row, road, "ice_friction")

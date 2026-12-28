@@ -20,6 +20,7 @@ CONFIG = ROOT / "configs/experimental/label_v3_exp1.json"
 BASE = ROOT / "configs/dataset_v2_dynamic_50k.json"
 PLAN = ROOT / "data/experiments/label_sensitivity_10c6a/plan.pkl"
 DATA = ROOT / "data/datasets/v2_dynamic_50k"
+ROW = dict(vehicle_type="sedan", drivetrain="fwd", simulation_seed=1)
 
 
 def test_rule_versions():
@@ -79,10 +80,10 @@ def test_run_one_patches_only_inside_and_tags(monkeypatch):
         return dict(metadata={})
 
     monkeypatch.setattr(generation, "run_one", fake)
-    out = label_rules.run_one({"label_rules": "v3-exp1"}, None, None)
+    out = label_rules.run_one({"label_rules": "v3-exp1"}, ROW, None)
     assert seen["patched"] and out["metadata"]["label_rules"] == "v3-exp1"
     assert mixed_surface.candidates is FROZEN_CANDIDATES
-    assert label_rules.run_one({}, None, None)["metadata"]["label_rules"] == "v2"
+    assert label_rules.run_one({}, ROW, None)["metadata"]["label_rules"] == "v2"
 
 
 def test_coefficients_unchanged_under_v3(monkeypatch):
@@ -95,7 +96,7 @@ def test_coefficients_unchanged_under_v3(monkeypatch):
         return dict(metadata={})
 
     monkeypatch.setattr(generation, "run_one", fake)
-    label_rules.run_one({"label_rules": "v3-exp1"}, None, None)
+    label_rules.run_one({"label_rules": "v3-exp1"}, ROW, None)
 
 
 @pytest.mark.skipif(not PLAN.exists(), reason="plan cache from label_sensitivity_10c6a.py")

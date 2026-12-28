@@ -33,28 +33,17 @@ No settling or metamorphism is modelled. Density is not an ML feature: live infe
 observe it, so labels are marginal over this prior.
 """
 
-import json
 import threading
 from dataclasses import dataclass, replace
-from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
 
-from slopeaware.dataset import generation
 from slopeaware.dataset.sampling import seed
 from slopeaware.risk.constraints import CATEGORIES, State
 from slopeaware.risk.monte_carlo import applying
 from slopeaware.vehicle.sensitivity import scaled_state
 from slopeaware.vehicle.snow_resistance import SnowModel
-
-from .ice_friction import MODELS as ICE
-from .ice_friction import applied as applied_ice
-from .label_candidates import applied as applied_rules
-from .label_rules import rule
-from .vehicle_dynamics import MODELS as DYNAMICS
-from .vehicle_dynamics import _Vehicle
-from .vehicle_dynamics import applied as applied_dynamics
 
 # Undeflected radius (m) of a typical tyre size per class (calc from the size designation).
 RADIUS_M = {
@@ -127,15 +116,6 @@ MODELS = {
     "snow-exp1-unbounded": SnowExp("snow-exp1-unbounded", bound=False),
     "snow-exp1-trials": SnowExp("snow-exp1-trials", resistance="v2", bound=False),
     "snow-exp2": SnowExp("snow-exp2", density_classes=DENSITY_CLASSES),
-}
-CONFIG_KEYS = {
-    "base",
-    "label_rules",
-    "vehicle_dynamics",
-    "ice_friction",
-    "snow_resistance",
-    "description",
-    "status",
 }
 
 
@@ -354,38 +334,13 @@ def applied(name, vehicle, base=BASE, density=None):
 
 def load_config(path, root=None):
     """Base dataset config plus label-rules, dynamics, ice and snow versions, nothing else."""
-    path = Path(path)
-    root = Path(root) if root else path.resolve().parents[2]
-    spec = json.loads(path.read_text())
-    if set(spec) - CONFIG_KEYS or "base" not in spec or "snow_resistance" not in spec:
-        raise ValueError(f"Experimental config needs base and snow_resistance, got {sorted(spec)}")
-    model(spec["snow_resistance"])
-    rule(spec.get("label_rules", "v2"))
-    if spec.get("vehicle_dynamics", "v2") not in DYNAMICS:
-        raise ValueError("Unknown vehicle dynamics")
-    if spec.get("ice_friction", "v2") not in ICE:
-        raise ValueError("Unknown ice friction model")
-    cfg = json.loads((root / spec["base"]).read_text())
-    names = {"label_rules", "vehicle_dynamics", "ice_friction", "snow_resistance"}
-    if names & set(cfg):
-        raise ValueError("Base config already names experimental versions")
-    if cfg.get("resistance") != "synthetic_depth":
-        raise ValueError("snow-exp1 replaces synthetic_depth drag only")
-    return cfg | {k: spec.get(k, "v2") for k in names}
+    from .integrated import load_versions
+
+    return load_versions(path, root, "snow_resistance")
 
 
 def run_one(cfg, row, road):
     """`generation.run_one` under the config's label rules, dynamics, ice and snow models."""
-    keys = ("label_rules", "vehicle_dynamics", "ice_friction", "snow_resistance")
-    names = {k: cfg.get(k, "v2") for k in keys}
-    vehicle = _Vehicle(row)
-    draw = density_draw(model(names["snow_resistance"]), row["simulation_seed"])
-    with (
-        applied_rules(rule(names["label_rules"])),
-        applied_dynamics(names["vehicle_dynamics"], vehicle),
-        applied_ice(names["ice_friction"]),
-        applied(names["snow_resistance"], vehicle, density=draw and draw[1]),
-    ):
-        out = generation.run_one(cfg, row, road)
-    out["metadata"] |= names | density_metadata(draw)
-    return out
+    from .integrated import run_versions
+
+    return run_versions(cfg, row, road, "snow_resistance")

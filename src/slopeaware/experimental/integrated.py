@@ -134,24 +134,43 @@ def load_config(path, root=None):
 
 def compose(spec, root):
     """`load_config` for a parsed spec; `root` resolves its base config."""
-    root = Path(root)
     if set(spec) - CONFIG_KEYS or "base" not in spec or "physics" not in spec:
         raise ValueError(f"Integrated config needs base and physics, got {sorted(spec)}")
     names = versions(spec["physics"], spec.get("snow_traction", "v2"))
-    cfg = json.loads((root / spec["base"]).read_text())
-    if (set(NAMES) | {"physics"}) & set(cfg):
-        raise ValueError("Base config already names experimental versions")
-    if names["snow_resistance"] != "v2" and cfg.get("resistance") != "synthetic_depth":
-        raise ValueError("snow-exp1 replaces synthetic_depth drag only")
+    cfg = _base(root, spec["base"], names["snow_resistance"] != "v2")
     return cfg | names | {"physics": spec["physics"]}
 
 
-def _setup(cfg, row, density=None):
-    """Versions, density draw, signal stops, mapped-share record and physics of one row.
+def load_versions(path, root, own):
+    """A single-module experimental config: its base dataset config plus the versions of `own` and
+    the modules before it in NAMES (label_rules ... snow_traction), each "v2" when not named."""
+    path = Path(path)
+    spec = json.loads(path.read_text())
+    keys = NAMES[: NAMES.index(own) + 1]
+    if set(spec) - {"base", "description", "status", *keys} or {"base", own} - set(spec):
+        raise ValueError(f"Experimental config needs base and {own} only, got {sorted(spec)}")
+    names = {k: spec.get(k, "v2") for k in keys}
+    check(V2 | names)
+    drag = own == "snow_resistance" or names.get("snow_resistance", "v2") != "v2"
+    return _base(root or path.resolve().parents[2], spec["base"], drag) | names
+
+
+def _base(root, base, snow_drag):
+    cfg = json.loads((Path(root) / base).read_text())
+    if (set(NAMES) | {"physics"}) & set(cfg):
+        raise ValueError("Base config already names experimental versions")
+    if snow_drag and cfg.get("resistance") != "synthetic_depth":
+        raise ValueError("snow-exp1 replaces synthetic_depth drag only")
+    return cfg
+
+
+def _setup(cfg, row, keys=NAMES, density=None):
+    """Versions, density draw, signal stops, mapped-share record and physics of one row; modules
+    outside `keys` stay v2.
 
     `density` (class, kg/m3) replaces the snow-exp2 prior draw (live windows).
     """
-    names = check({k: cfg.get(k, "v2") for k in NAMES})
+    names = check(V2 | {k: cfg.get(k, "v2") for k in keys})
     m = snow_resistance.model(names["snow_resistance"])
     if density is None:
         draw = snow_resistance.density_draw(m, row["simulation_seed"])
@@ -183,10 +202,20 @@ def run_one(cfg, row, road):
     return out
 
 
+def run_versions(cfg, row, road, own):
+    """`generation.run_one` under the config's versions of `own` and the modules before it in
+    NAMES; tags them and the snow density draw in the metadata."""
+    keys = NAMES[: NAMES.index(own) + 1]
+    names, draw, _, _, physics = _setup(cfg, row, keys)
+    out = generation.run_one(cfg, row, road, physics)
+    out["metadata"] |= {k: names[k] for k in keys} | snow_resistance.density_metadata(draw)
+    return out
+
+
 def label(cfg, row, road, prepared, density=None):
     """`generation.label` of a prepared live window under the config's module versions:
     (tagged output, simulation result)."""
-    names, draw, stops, record, physics = _setup(cfg, row, density)
+    names, draw, stops, record, physics = _setup(cfg, row, density=density)
     out, result = generation.label(cfg, row, road, prepared, physics)
     out["metadata"] |= _tags(cfg, names, draw, stops, record)
     return out, result

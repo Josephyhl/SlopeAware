@@ -22,21 +22,15 @@ transfer, instead of a fixed penalty. Friction coefficients, snow resistance, br
 are unchanged. Only the labels change: features keep the v2 model.
 """
 
-import json
 from dataclasses import dataclass, replace
 from math import nan
-from pathlib import Path
 
 import numpy as np
 
-from slopeaware.dataset import generation
 from slopeaware.risk.monte_carlo import applying
 from slopeaware.vehicle.dynamics import operating_balance
 from slopeaware.vehicle.forces import G
 from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
-
-from .label_candidates import applied as applied_rules
-from .label_rules import rule
 
 # Layout of the engine and driveline. FWD and AWD presets are transverse front-engine designs whose
 # AWD is a front-biased on-demand coupling; RWD and 4WD presets are longitudinal designs.
@@ -90,7 +84,6 @@ MODELS = {
     "v2": None,
     "dyn-exp1": Model("dyn-exp1", start_accel_mps2=0.3, awd_rear_max=(0.5, 1.0)),
 }
-CONFIG_KEYS = {"base", "label_rules", "vehicle_dynamics", "description", "status"}
 
 
 def model(name):
@@ -212,21 +205,9 @@ def applied(name, vehicle, base_eta=None):
 
 def load_config(path, root=None):
     """Base dataset config plus label-rules and vehicle-dynamics versions, nothing else."""
-    path = Path(path)
-    root = Path(root) if root else path.resolve().parents[2]
-    spec = json.loads(path.read_text())
-    extra = set(spec) - CONFIG_KEYS
-    if extra or "base" not in spec or "vehicle_dynamics" not in spec:
-        raise ValueError(f"Experimental config needs base and vehicle_dynamics, got {sorted(spec)}")
-    model(spec["vehicle_dynamics"])
-    rule(spec.get("label_rules", "v2"))
-    cfg = json.loads((root / spec["base"]).read_text())
-    if {"label_rules", "vehicle_dynamics"} & set(cfg):
-        raise ValueError("Base config already names experimental versions")
-    return cfg | {
-        "label_rules": spec.get("label_rules", "v2"),
-        "vehicle_dynamics": spec["vehicle_dynamics"],
-    }
+    from .integrated import load_versions
+
+    return load_versions(path, root, "vehicle_dynamics")
 
 
 class _Vehicle:
@@ -236,9 +217,6 @@ class _Vehicle:
 
 def run_one(cfg, row, road):
     """`generation.run_one` under the config's label rules and vehicle dynamics."""
-    rules = cfg.get("label_rules", "v2")
-    dyn = cfg.get("vehicle_dynamics", "v2")
-    with applied_rules(rule(rules)), applied(dyn, _Vehicle(row)):
-        out = generation.run_one(cfg, row, road)
-    out["metadata"] |= {"label_rules": rules, "vehicle_dynamics": dyn}
-    return out
+    from .integrated import run_versions
+
+    return run_versions(cfg, row, road, "vehicle_dynamics")
