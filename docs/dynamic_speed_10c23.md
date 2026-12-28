@@ -141,7 +141,7 @@ exactly (maximum difference 0.0).
 
 ## 4. Controlled experiments
 
-`scripts/dynamic_speed_experiments.py`; results in `data/experiments/dynamic_speed/`.
+`scripts/physics/dynamic_speed_experiments.py`; results in `data/experiments/dynamic_speed/`.
 
 **Setup:**
 - six synthetic roads and five real windows (Boston w0–w1, Stowe w7–w9, replayed offline);
@@ -207,7 +207,7 @@ remaining extremes are the climb and the surface, not the turn.**
 - strata: general 20, climb 10, long climb 5, junction 5, gravel 10, driveway 20, urban junction 20,
   mountain access 10.
 
-**Checks:** `scripts/dynamic_pilot_summary.py`; results in `data/experiments/dynamic_pilot/`.
+**Checks:** `scripts/datasets/dynamic_pilot_summary.py`; results in `data/experiments/dynamic_pilot/`.
 
 | Check | Result |
 |---|---|

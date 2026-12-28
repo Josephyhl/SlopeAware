@@ -223,10 +223,10 @@ expansion, not a scale-up of the same mix:
 ## Running
 
 ```bash
-python scripts/generate_dataset.py --config configs/dataset_large_v1.json --resume
-python scripts/generate_dataset.py --config configs/dataset_spatial_stress_v1.json --resume
-python scripts/run_large_experiment.py
-python scripts/plot_large.py
+python scripts/datasets/generate_dataset.py --config configs/dataset_large_v1.json --resume
+python scripts/datasets/generate_dataset.py --config configs/dataset_spatial_stress_v1.json --resume
+python scripts/models/run_large_experiment.py
+python scripts/models/plot_large.py
 ```
 
 Results are in `data/experiments/ml_large_v1`, models in

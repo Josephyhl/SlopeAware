@@ -295,8 +295,8 @@ labels were read once (`test_access.json`). The released model reproduces the
 evaluated predictions exactly.
 
 ```bash
-python scripts/run_final_evaluation.py
-python scripts/plot_final.py
+python scripts/models/run_final_evaluation.py
+python scripts/models/plot_final.py
 ```
 
 The release was built from uncommitted working-tree code on top of commit

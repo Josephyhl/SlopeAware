@@ -142,7 +142,7 @@ The demo pairs draws within related comparisons. Starting from 42 it uses 43 for
   Phase 6B. H and I use background Crr = 0.012, Phase 6B.1 synthetic depth with
   underbody interaction enabled, and combined uncertainty.
 
-Run `python scripts/demo_accessibility.py` and `python scripts/benchmark_accessibility.py`.
+Run `python scripts/demos/demo_accessibility.py` and `python scripts/physics/benchmark_accessibility.py`.
 The first writes route, segment, stop, constraint and convergence CSVs plus eight figures.
 The second benchmarks five vehicle configurations on the 1 km winter route at 30 km/h.
 Convergence reruns nested prefixes of C from 100 to 10,000 trials. The largest sample is

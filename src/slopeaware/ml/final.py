@@ -418,9 +418,10 @@ def build_release(cfg, record, summary, counts):
                 dataset=2029, stress=2030, model=info["spec"]["seed"], bootstrap=cfg["seed"]
             ),
             reproduce=[
-                "python scripts/generate_dataset.py --config configs/dataset_large_v1.json",
-                "python scripts/run_large_experiment.py",
-                "python scripts/run_final_evaluation.py",
+                "python scripts/datasets/generate_dataset.py"
+                " --config configs/dataset_large_v1.json",
+                "python scripts/models/run_large_experiment.py",
+                "python scripts/models/run_final_evaluation.py",
             ],
             test_set=STATUS,
         ),

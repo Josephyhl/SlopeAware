@@ -75,7 +75,7 @@ export interface TerrainProfile {
   provenance: TerrainProvenance;
 }
 
-/** Processed terrain as written by scripts/real_terrain.py or the backend. */
+/** Processed terrain as written by scripts/routes/real_terrain.py or the backend. */
 export interface TerrainFixture {
   distanceM: number[];
   elevationM: number[];
@@ -159,7 +159,7 @@ export interface RoadData {
   matchQuality: Record<"osm" | "vtrans", Record<Confidence, number>>;
 }
 
-/** Road attributes as written by scripts/real_road_attributes.py or the backend. */
+/** Road attributes as written by scripts/routes/real_road_attributes.py or the backend. */
 export interface RoadFixture {
   intervals: (Record<string, unknown> & { winter: Record<string, unknown> })[];
   controls: { osm_node: string; kind: string; at_m: number; direction: string | null; applies_to_travel_direction: boolean | null }[];
@@ -208,7 +208,7 @@ export interface WeatherEvent {
   dailyComparison: Record<string, string | number | null>[];
 }
 
-/** Exported snapshot from scripts/real_weather.py; not live data. */
+/** Exported snapshot from scripts/routes/real_weather.py; not live data. */
 export interface WeatherSnapshot {
   validTimeUtc: string;
   retrievedUtc: string;
@@ -289,7 +289,7 @@ export interface SurfaceForecast {
 
 type RunSeries = { snowCm: (number | null)[]; iceMm: (number | null)[]; waterMm: (number | null)[]; condition: number[] };
 
-/** Exported by scripts/real_surface.py from the same snapshot as the weather. */
+/** Exported by scripts/routes/real_surface.py from the same snapshot as the weather. */
 export interface SurfaceSnapshot {
   validTimeUtc: string;
   hours: string[];

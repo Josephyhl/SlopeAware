@@ -19,7 +19,7 @@ All simulator values below are model outputs from synthetic scenarios, not obser
 **Files:**
 - Model: `src/slopeaware/experimental/vehicle_dynamics.py`
 - Config: `configs/experimental/vehicle_dynamics_exp1.json` (the 50k config plus `vehicle_dynamics: dyn-exp1`)
-- Script: [vehicle_dynamics_10c6b1.py](../scripts/vehicle_dynamics_10c6b1.py), with subcommands `math`, `tables`, `grid`, `sensitivity`, `evidence`, `pilot`, `report` and `plots`
+- Script: [vehicle_dynamics_10c6b1.py](../scripts/physics/vehicle_dynamics_10c6b1.py), with subcommands `math`, `tables`, `grid`, `sensitivity`, `evidence`, `pilot`, `report` and `plots`
 - Tests: [test_vehicle_dynamics_10c6b1.py](../tests/test_vehicle_dynamics_10c6b1.py) (31 tests)
 - Source notes: [vehicle_dynamics_evidence_10c6b1.md](vehicle_dynamics_evidence_10c6b1.md)
 - Outputs: `data/experiments/vehicle_dynamics_10c6b1/`

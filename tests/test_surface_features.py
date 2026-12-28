@@ -158,7 +158,7 @@ def test_stop_windows():
 
 
 def test_csv_round_trip(tmp_path):
-    export = run_path(str(Path(__file__).parents[1] / "scripts/demo_surface.py"))["export"]
+    export = run_path(str(Path(__file__).parents[1] / "scripts/demos/demo_surface.py"))["export"]
     p, g, cases = controlled_roads()
     export(p, g, cases, tmp_path)
     with (tmp_path / "data/raw/synthetic_surface_profiles.csv").open() as file:

@@ -3,7 +3,7 @@ import type { Route } from "../types";
 import type { RoadAttributes, RoadControl, RoadData, RoadFixture } from "./types";
 
 // OpenStreetMap (and, in Vermont, VTrans) attributes matched to a route by
-// scripts/real_road_attributes.py or the backend. Null means the source had no value.
+// scripts/routes/real_road_attributes.py or the backend. Null means the source had no value.
 
 type Raw = RoadFixture["intervals"][number];
 export const stoweRoadFixture = data as unknown as RoadFixture;

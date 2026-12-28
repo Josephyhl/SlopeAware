@@ -68,7 +68,7 @@ The demo (offline) mode has no backend, so the selector does not appear there.
 
 ## 3. Verification on real routes
 
-Script: `scripts/physics_demo_10c6e.py` against a local API (departure 2026-12-28 15:00 UTC, seed 61050, 30 km/h unless stated). Raw output: `data/experiments/physics_demo_10c6e/runs.json`. The driveway's address is left out.
+Script: `scripts/physics/physics_demo_10c6e.py` against a local API (departure 2026-12-28 15:00 UTC, seed 61050, 30 km/h unless stated). Raw output: `data/experiments/physics_demo_10c6e/runs.json`. The driveway's address is left out.
 
 | Route | Length | Analysed | Simulated (from weather) | Not simulated |
 |---|---|---|---|---|

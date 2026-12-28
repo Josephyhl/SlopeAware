@@ -8,7 +8,7 @@ retrained, no frozen artifact was changed, and only `labels_train.csv` was read.
 compares the model with the simulator, not with real driving.
 
 ```sh
-python scripts/model_diagnostics.py      # about 3 min after a one-off 45 s replay; tables in
+python scripts/models/model_diagnostics.py      # about 3 min after a one-off 45 s replay; tables in
                                          # data/processed/diagnostics/, figures in docs/figures/diagnostics/
 ```
 

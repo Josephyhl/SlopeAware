@@ -19,15 +19,15 @@ source .venv/bin/activate
 python -m pip install -e '.[dev]'
 export VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=4
 export MPLBACKEND=Agg
-python scripts/generate_dataset.py --config configs/dataset_medium_v2.json --workers 4 --resume
-python scripts/validate_dataset.py --dataset data/datasets/medium_v2
-python scripts/prepare_ml_dataset.py
-python scripts/train_models.py --resume
-python scripts/evaluate_models.py
-python scripts/analyze_models.py
-python scripts/benchmark_models.py
-python scripts/plot_models.py
-python scripts/predict_example.py
+python scripts/datasets/generate_dataset.py --config configs/dataset_medium_v2.json --workers 4 --resume
+python scripts/datasets/validate_dataset.py --dataset data/datasets/medium_v2
+python scripts/datasets/prepare_ml_dataset.py
+python scripts/models/train_models.py --resume
+python scripts/models/evaluate_models.py
+python scripts/models/analyze_models.py
+python scripts/models/benchmark_models.py
+python scripts/models/plot_models.py
+python scripts/models/predict_example.py
 ```
 
 Omit the training resume flag to refit all models. The ML commands default to

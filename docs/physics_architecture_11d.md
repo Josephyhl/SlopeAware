@@ -74,5 +74,5 @@ SLOPEAWARE_WRITE_BASELINE=1 pytest tests/test_physics_regression_11d.py
 
 ## Remaining runtime swaps (outside the label-path physics)
 
-- `scripts/verify_physics_10c4a.py`: its sensitivity probes reassign `sample_bands`, `SYNTHETIC_UTILIZATION`, `SnowModel` and `route_dynamics`, and it spies on `generation.simulate`. These scripts are single-threaded.
+- `scripts/physics/verify_physics_10c4a.py`: its sensitivity probes reassign `sample_bands`, `SYNTHETIC_UTILIZATION`, `SnowModel` and `route_dynamics`, and it spies on `generation.simulate`. These scripts are single-threaded.
 - Three validation scripts swap the 10C.6B script's own `TABLE`.

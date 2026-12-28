@@ -296,14 +296,14 @@ Phase 10C.6B.3 concluded: "Main remaining error: traction". It said registry sno
 ## 13. Reproduce
 
 ```bash
-python scripts/snow_traction_10c6b4.py evidence
-python scripts/snow_traction_10c6b4.py scenarios
-python scripts/snow_traction_10c6b4.py independent
-python scripts/snow_traction_10c6b4.py density
-python scripts/snow_traction_10c6b4.py grid --workers 7
-python scripts/snow_traction_10c6b4.py pilot --workers 7
-python scripts/snow_traction_10c6b4.py report
-python scripts/snow_traction_10c6b4.py plots
+python scripts/physics/snow_traction_10c6b4.py evidence
+python scripts/physics/snow_traction_10c6b4.py scenarios
+python scripts/physics/snow_traction_10c6b4.py independent
+python scripts/physics/snow_traction_10c6b4.py density
+python scripts/physics/snow_traction_10c6b4.py grid --workers 7
+python scripts/physics/snow_traction_10c6b4.py pilot --workers 7
+python scripts/physics/snow_traction_10c6b4.py report
+python scripts/physics/snow_traction_10c6b4.py plots
 ```
 
 - Outputs go to `data/experiments/snow_traction_10c6b4/` (git-ignored) and figures to `docs/figures/snow_traction_10c6b4/`.

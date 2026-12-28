@@ -378,14 +378,14 @@ The pilot mix over-weights unpaved and priority strata, so the per-row time may 
 ## 12. Reproduce
 
 ```bash
-python scripts/dataset_readiness_10c6d.py tyres --workers 7
-python scripts/dataset_readiness_10c6d.py materials
-python scripts/dataset_readiness_10c6d.py density
-python scripts/dataset_readiness_10c6d.py signals
-python scripts/dataset_readiness_10c6d.py pilot --workers 7
-python scripts/dataset_readiness_10c6d.py compare --workers 7
-python scripts/dataset_readiness_10c6d.py report
-python scripts/dataset_readiness_10c6d.py plots
+python scripts/physics/dataset_readiness_10c6d.py tyres --workers 7
+python scripts/physics/dataset_readiness_10c6d.py materials
+python scripts/physics/dataset_readiness_10c6d.py density
+python scripts/physics/dataset_readiness_10c6d.py signals
+python scripts/physics/dataset_readiness_10c6d.py pilot --workers 7
+python scripts/physics/dataset_readiness_10c6d.py compare --workers 7
+python scripts/physics/dataset_readiness_10c6d.py report
+python scripts/physics/dataset_readiness_10c6d.py plots
 ```
 
 Outputs: `data/experiments/dataset_readiness_10c6d/` (ignored), with the pilot dataset in `pilot/`.

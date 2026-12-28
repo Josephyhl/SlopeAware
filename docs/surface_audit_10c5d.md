@@ -8,7 +8,7 @@ Scope is kept small. SlopeAware asks whether a vehicle can use a winter road, so
 - labels: only the training and validation metadata of `v2_dynamic_50k` were read, never labels or diagnostics.
 
 **Code and outputs.**
-- Script: [surface_audit_10c5d.py](../scripts/surface_audit_10c5d.py) (`classify`, `reach`, `vehicle`, `dataset`, `plots`).
+- Script: [surface_audit_10c5d.py](../scripts/surface/surface_audit_10c5d.py) (`classify`, `reach`, `vehicle`, `dataset`, `plots`).
 - Tests: [test_surface_audit_10c5d.py](../tests/test_surface_audit_10c5d.py).
 - Outputs: `data/experiments/surface_audit_10c5d/`.
 - Figures: `docs/figures/surface_audit_10c5d/`.
@@ -36,7 +36,7 @@ All states below are explicit synthetic scenarios, and all coefficients are the 
 
 ## 1. Precipitation evaluation fix (10C.4C)
 
-[external_validation_10c4c.py](../scripts/external_validation_10c4c.py):
+[external_validation_10c4c.py](../scripts/surface/external_validation_10c4c.py):
 - `asos_type` tokenizes present weather. Freezing fog and mist are not precipitation.
 - `one_site_per_airport` keeps the first RWIS site per airport for the occurrence, phase and daily-total tables.
 - `match`, `analyse` and `plots` were rerun.

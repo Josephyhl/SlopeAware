@@ -17,7 +17,7 @@ against the Vermont surface sensors.
 |---|---|
 | Water model | `src/slopeaware/surface/surface_water.py` (`surface-water-v1-experimental`) |
 | Coupling | optional `moisture` argument of `pavement_v2.simulate` (now `pavement-v2.2-experimental`) |
-| Script | `scripts/surface_water_10c5b.py`: ablate, calibrate, evaluate, verify, plots |
+| Script | `scripts/surface/surface_water_10c5b.py`: ablate, calibrate, evaluate, verify, plots |
 | Protocol | `docs/surface_water_protocol_10c5b.md`, frozen before any scoring |
 | Tests | `tests/test_surface_water.py` (12 tests) |
 | Tables | `data/experiments/surface_water_10c5b/` (gitignored) |
@@ -402,23 +402,23 @@ models with no new fitted parameter.
 The steps need the 10C.5A and 10C.5A.1 outputs.
 
 ```bash
-python scripts/surface_water_10c5b.py ablate
+python scripts/surface/surface_water_10c5b.py ablate
 ```
 
 ```bash
-python scripts/surface_water_10c5b.py calibrate
+python scripts/surface/surface_water_10c5b.py calibrate
 ```
 
 ```bash
-python scripts/surface_water_10c5b.py evaluate
+python scripts/surface/surface_water_10c5b.py evaluate
 ```
 
 ```bash
-python scripts/surface_water_10c5b.py verify
+python scripts/surface/surface_water_10c5b.py verify
 ```
 
 ```bash
-python scripts/surface_water_10c5b.py plots
+python scripts/surface/surface_water_10c5b.py plots
 ```
 
 `ablate` takes about 1 minute; `calibrate` about 19 minutes on 7 processes.

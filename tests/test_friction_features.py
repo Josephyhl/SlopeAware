@@ -111,7 +111,7 @@ def test_missing_states_and_inconsistent_profiles():
 
 
 def test_csv_roundtrip(tmp_path):
-    demo = run_path(str(Path(__file__).parents[1] / "scripts/demo_friction.py"))
+    demo = run_path(str(Path(__file__).parents[1] / "scripts/demos/demo_friction.py"))
     demo["export"](tmp_path)
     folder = tmp_path / "data/processed"
     table = pd.read_csv(folder / "friction_tire_comparison.csv")

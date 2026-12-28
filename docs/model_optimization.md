@@ -21,14 +21,14 @@ python -m pip install -e '.[dev]'
 export DYLD_LIBRARY_PATH="$PWD/.venv/lib/python3.12/site-packages/sklearn/.dylibs"
 export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=4
 export MPLBACKEND=Agg
-python scripts/optimize_models.py
-python scripts/compare_objectives.py
-python scripts/run_ablation.py
-python scripts/run_spatial_pairs.py
-python scripts/run_learning_curves.py
-python scripts/benchmark_optimization.py
-python scripts/analyze_optimization.py
-python scripts/plot_optimization.py
+python scripts/models/optimize_models.py
+python scripts/models/compare_objectives.py
+python scripts/models/run_ablation.py
+python scripts/models/run_spatial_pairs.py
+python scripts/models/run_learning_curves.py
+python scripts/models/benchmark_optimization.py
+python scripts/models/analyze_optimization.py
+python scripts/models/plot_optimization.py
 python -m pytest
 ruff check .
 ruff format --check .

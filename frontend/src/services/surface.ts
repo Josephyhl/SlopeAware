@@ -15,7 +15,7 @@ import type {
 } from "./types";
 import { MAINTENANCE } from "./types";
 
-// Road surface reconstructed with the single-layer model, offline by scripts/real_surface.py
+// Road surface reconstructed with the single-layer model, offline by scripts/routes/real_surface.py
 // for the demo or by the backend for a live route. Estimates, not observations.
 export const surfaceSnapshot = data as unknown as SurfaceSnapshot;
 

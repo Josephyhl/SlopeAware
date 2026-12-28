@@ -162,7 +162,7 @@ can spread a bend into adjacent intervals. Resolution affects extrema and length
 
 ## Reproduction and uncertainty
 
-Run `python scripts/demo_vehicle.py` in the installed environment. Outputs are the vehicle
+Run `python scripts/demos/demo_vehicle.py` in the installed environment. Outputs are the vehicle
 PNGs in outputs and CSVs in data/processed. Join profiles and summaries by scenario_id
 and road_id. Blank numeric cells indicate missing or undefined values, inf indicates
 unbounded values, and is_plowed uses 1, 0 or blank. Hill-start speed is always zero,

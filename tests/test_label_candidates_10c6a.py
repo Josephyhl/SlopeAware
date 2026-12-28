@@ -205,7 +205,7 @@ def script():
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        "ls10c6a", ROOT / "scripts/label_sensitivity_10c6a.py"
+        "ls10c6a", ROOT / "scripts/physics/label_sensitivity_10c6a.py"
     )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

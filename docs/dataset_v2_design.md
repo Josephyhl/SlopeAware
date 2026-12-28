@@ -98,7 +98,7 @@ and polite rate limits: about 1–2 h at the current request pacing.
 1. Audit coverage: for each joint condition in `audit_joint.csv`, the training share is at least
    the real development share, and no real development window lies outside the training range
    except for documented applicability limits.
-2. Feature parity re-run with `scripts/model_diagnostics.py`: the same results as 10C.1.
+2. Feature parity re-run with `scripts/models/model_diagnostics.py`: the same results as 10C.1.
 3. Validation is reported separately for synthetic roads, real windows and real routes. Route
    intervals are calibrated on validation regions and checked on development routes before any
    interval is shown in the app.

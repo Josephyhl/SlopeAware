@@ -9,7 +9,7 @@ Audit only:
 reports at the airport, 7–36 km from the roads.
 
 **Code and outputs.**
-- Script: [precipitation_type_audit.py](../scripts/precipitation_type_audit.py) (`fetch`, `fetch-explicit`, `audit`, `explicit`, `surface`, `plots`).
+- Script: [precipitation_type_audit.py](../scripts/surface/precipitation_type_audit.py) (`fetch`, `fetch-explicit`, `audit`, `explicit`, `surface`, `plots`).
 - Outputs: `data/experiments/precipitation_type_audit/`.
 - Figures: `docs/figures/precipitation_type_audit/`.
 
@@ -312,10 +312,10 @@ What the explicit types call the 96 freezing-rain hours:
 
 ```bash
 source .venv/bin/activate
-python scripts/precipitation_type_audit.py fetch
-python scripts/precipitation_type_audit.py fetch-explicit
-python scripts/precipitation_type_audit.py audit
-python scripts/precipitation_type_audit.py explicit
-python scripts/precipitation_type_audit.py surface
-python scripts/precipitation_type_audit.py plots
+python scripts/surface/precipitation_type_audit.py fetch
+python scripts/surface/precipitation_type_audit.py fetch-explicit
+python scripts/surface/precipitation_type_audit.py audit
+python scripts/surface/precipitation_type_audit.py explicit
+python scripts/surface/precipitation_type_audit.py surface
+python scripts/surface/precipitation_type_audit.py plots
 ```

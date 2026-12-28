@@ -14,7 +14,7 @@ All simulator values below are model outputs from synthetic scenarios, not obser
 **Files:**
 - Model: `src/slopeaware/experimental/ice_friction.py`
 - Config: `configs/experimental/ice_friction_exp1.json` (the 50k config plus `ice_friction: ice-exp1`)
-- Script: [ice_friction_10c6b2.py](../scripts/ice_friction_10c6b2.py), with subcommands `tables`, `evidence`, `sensitivity`, `grid`, `pilot`, `report` and `plots`
+- Script: [ice_friction_10c6b2.py](../scripts/physics/ice_friction_10c6b2.py), with subcommands `tables`, `evidence`, `sensitivity`, `grid`, `pilot`, `report` and `plots`
 - Tests: [test_ice_friction_10c6b2.py](../tests/test_ice_friction_10c6b2.py) (11 tests)
 - Source notes: [ice_friction_evidence_10c6b2.md](ice_friction_evidence_10c6b2.md)
 - Outputs: `data/experiments/ice_friction_10c6b2/`
@@ -403,13 +403,13 @@ Weighted mean change for ice-exp1 vs v2:
 ## 9. Reproduce
 
 ```bash
-python scripts/ice_friction_10c6b2.py tables
-python scripts/ice_friction_10c6b2.py evidence
-python scripts/ice_friction_10c6b2.py sensitivity
-python scripts/ice_friction_10c6b2.py grid --workers 8
-python scripts/ice_friction_10c6b2.py pilot --workers 7
-python scripts/ice_friction_10c6b2.py report
-python scripts/ice_friction_10c6b2.py plots
+python scripts/physics/ice_friction_10c6b2.py tables
+python scripts/physics/ice_friction_10c6b2.py evidence
+python scripts/physics/ice_friction_10c6b2.py sensitivity
+python scripts/physics/ice_friction_10c6b2.py grid --workers 8
+python scripts/physics/ice_friction_10c6b2.py pilot --workers 7
+python scripts/physics/ice_friction_10c6b2.py report
+python scripts/physics/ice_friction_10c6b2.py plots
 ```
 
 The pilot reads only the 50k train/validation plan, metadata, local features and stored train/validation labels. No reserved or test labels are read.

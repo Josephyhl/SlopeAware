@@ -38,7 +38,7 @@ CONTEXTUAL = {
     "above 8 m",
     "maintenance_observation_coverage_ratio": "it records data availability, not road physics",
 }
-# Phase 10B check against the simulator on five real routes (scripts/model_validation.py).
+# Phase 10B check against the simulator on five real routes (scripts/models/model_validation.py).
 # Until route-level bounds are validated they are diagnostics, not intervals.
 SIMULATOR_CHECK = {
     "route_bounds_validated": False,

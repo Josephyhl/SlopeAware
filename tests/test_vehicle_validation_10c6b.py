@@ -18,7 +18,7 @@ from slopeaware.vehicle.configuration import Assumptions
 from slopeaware.vehicle.dynamics import dynamics
 from slopeaware.vehicle.forces import G
 
-SCRIPT = run_path(str(Path(__file__).parents[1] / "scripts/vehicle_validation_10c6b.py"))
+SCRIPT = run_path(str(Path(__file__).parents[1] / "scripts/physics/vehicle_validation_10c6b.py"))
 DRIVETRAINS, reference_grade = SCRIPT["DRIVETRAINS"], SCRIPT["reference_grade"]
 
 

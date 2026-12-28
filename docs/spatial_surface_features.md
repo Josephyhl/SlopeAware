@@ -27,7 +27,7 @@ grade of at least 8% and sharp a radius of at most 50 m, as in Phase 5B.
 
 ## Reconstruction
 
-`scripts/reconstruct_surface_features.py` rebuilds every medium_v2 scenario from
+`scripts/datasets/reconstruct_surface_features.py` rebuilds every medium_v2 scenario from
 `config.json` and the scenario manifest, without running the Monte Carlo stage or
 reading targets. It checks the plan hash, manifest and schema first, writes to
 `data/datasets/medium_v2_surface_v1`, and compares the 88 original features with
@@ -37,12 +37,12 @@ loader refuses the new table unless its reconstruction report matched.
 
 ## Experiment
 
-`scripts/run_surface_experiment.py` refits the three Phase 7B.2 models with their
+`scripts/models/run_surface_experiment.py` refits the three Phase 7B.2 models with their
 existing settings (no new search) on four input sets: A existing features, B plus
 spatial surface features, C without the weather group, D spatial features without
 the weather group. Training and validation rows are identical across runs, and
 configuration A reproduces the Phase 7B.2 validation predictions to 1e-6.
-`scripts/plot_surface.py` writes figures to `outputs/ml_surface_v1`; results are in
+`scripts/models/plot_surface.py` writes figures to `outputs/ml_surface_v1`; results are in
 `data/experiments/ml_surface_v1` and models in `artifacts/models/surface_v1`.
 
 The controlled pairs rerun the five Phase 7B.2 factors as regression checks and

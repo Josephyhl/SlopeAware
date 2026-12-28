@@ -33,7 +33,7 @@ def window(departure, now):
     if start < now - pd.Timedelta(days=MAX_PAST_DAYS):
         raise WeatherWindowError(
             f"The forecast archive used here reaches {MAX_PAST_DAYS} days back; "
-            "older departures need reanalysis data (see scripts/real_surface.py)."
+            "older departures need reanalysis data (see scripts/routes/real_surface.py)."
         )
     return pd.date_range(start, departure.floor("h") + pd.Timedelta(hours=AFTER_H), freq="h")
 

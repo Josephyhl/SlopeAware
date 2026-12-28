@@ -122,7 +122,7 @@ These combinations have no evidence, and supporting them would need a further tr
 
 ## 5. Matched experiments
 
-`scripts/unpaved_friction_experiments.py` works as follows:
+`scripts/physics/unpaved_friction_experiments.py` works as follows:
 
 1. Rebuilds the refined pilot plan from the cached screening. The run aborts unless every
    simulation seed equals the saved manifest.

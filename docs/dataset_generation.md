@@ -10,10 +10,10 @@ From the repository root, activate the editable installation with `source .venv/
 The following commands use the pilot settings.
 
 ```sh
-python scripts/generate_dataset.py --config configs/dataset_pilot.json --benchmark
-python scripts/generate_dataset.py --config configs/dataset_pilot.json --resume
-python scripts/validate_dataset.py --dataset data/datasets/pilot_v1
-python scripts/analyze_dataset.py --dataset data/datasets/pilot_v1
+python scripts/datasets/generate_dataset.py --config configs/dataset_pilot.json --benchmark
+python scripts/datasets/generate_dataset.py --config configs/dataset_pilot.json --resume
+python scripts/datasets/validate_dataset.py --dataset data/datasets/pilot_v1
+python scripts/datasets/analyze_dataset.py --dataset data/datasets/pilot_v1
 ```
 
 On a fresh output directory, omit `--benchmark` to use the preset's two workers, or supply
@@ -155,10 +155,10 @@ below is for a fresh destination. Append `--resume` for the existing pilot.
 
 ```sh
 source .venv/bin/activate
-python scripts/generate_dataset.py --config configs/dataset_pilot_v2.json --workers 4
-python scripts/validate_dataset.py --dataset data/datasets/pilot_v2
-python scripts/analyze_dataset.py --dataset data/datasets/pilot_v2
-python scripts/pilot_v2_ablation.py
+python scripts/datasets/generate_dataset.py --config configs/dataset_pilot_v2.json --workers 4
+python scripts/datasets/validate_dataset.py --dataset data/datasets/pilot_v2
+python scripts/datasets/analyze_dataset.py --dataset data/datasets/pilot_v2
+python scripts/datasets/pilot_v2_ablation.py
 ```
 
 The [preset](../configs/dataset_pilot_v2.json) fixes seed 2027, 400 roads,

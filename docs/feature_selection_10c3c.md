@@ -22,7 +22,7 @@ Outputs are in `data/experiments/feature_selection`:
 - `weather_inputs.json`;
 - `coverage_runs.jsonl`, `coverage_routes.csv`, `coverage_reasons.csv`.
 
-Scripts: `scripts/feature_ablation.py` and `scripts/route_coverage_10c3c.py`.
+Scripts: `scripts/models/feature_ablation.py` and `scripts/routes/route_coverage_10c3c.py`.
 
 ## Summary
 
@@ -239,7 +239,7 @@ The technical message stays in the expandable diagnostics.
 
 ## 6. Route coverage
 
-`scripts/route_coverage_10c3c.py` runs each cached development route in each mode in a fresh
+`scripts/routes/route_coverage_10c3c.py` runs each cached development route in each mode in a fresh
 process.
 - **Model:** the frozen v1.0 model, for an SUV with AWD, all-season tires, automatic, 30 km/h.
 - **Departure:** 2026-12-27 09:00 UTC.

@@ -15,7 +15,7 @@ production code:
 - the datasets and the reserved test labels;
 - no training data was generated.
 
-**Script:** `scripts/external_validation_10c4c.py`, with subcommands fetch, match, surface,
+**Script:** `scripts/surface/external_validation_10c4c.py`, with subcommands fetch, match, surface,
 analyse and plots.
 
 **Where things are:**
@@ -449,11 +449,11 @@ simulator's assumptions**. They do not predict accident probability or passabili
 ## Reproduction
 
 ```bash
-python scripts/external_validation_10c4c.py fetch     # ~200 public requests, cached in data/raw/external_10c4c
-python scripts/external_validation_10c4c.py match
-python scripts/external_validation_10c4c.py surface   # ~10 min on 7 workers
-python scripts/external_validation_10c4c.py analyse
-python scripts/external_validation_10c4c.py plots
+python scripts/surface/external_validation_10c4c.py fetch     # ~200 public requests, cached in data/raw/external_10c4c
+python scripts/surface/external_validation_10c4c.py match
+python scripts/surface/external_validation_10c4c.py surface   # ~10 min on 7 workers
+python scripts/surface/external_validation_10c4c.py analyse
+python scripts/surface/external_validation_10c4c.py plots
 ```
 
 Downloads use the User-Agent "SlopeAware/0.1 (winter road accessibility research prototype)".
