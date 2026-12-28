@@ -57,7 +57,7 @@ The context managers `applied(...)` of each module are kept for scripts written 
 - live windows;
 - the 10C.6B validation scenarios.
 
-On the recording platform, whole outputs and trial-table hashes must match bit for bit. Elsewhere, route targets and rates must match to 1e-9.
+On the recording platform, whole outputs and trial-table hashes must match bit for bit. Elsewhere, every trial's discrete outcomes (its flags and counts) must match exactly, and route targets and rates to 1e-9.
 
 Regenerate the baseline only for an intended physics change:
 

@@ -2,6 +2,9 @@
  "cases": {
   "generation/v2_dynamic-st00000-c0": {
    "digest": "4267fd84e4b8ef6fb441f4c4e7f337c9c08848a50dc75484205b603660791232",
+   "outcomes": [
+    "bf90fcf553a3aed7a4ed8d98ca9cb8f0af3369bd4fe556a31debcd7ecda9b274"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -26,6 +29,9 @@
   },
   "generation/v2_dynamic-st00001-c0": {
    "digest": "30d5f90f6340a4fdbee21d6cb2dfa210dfccd3471458310072e4fe730902fea5",
+   "outcomes": [
+    "9e37d41896e3ed0c20d46185b23926128c3ea864ef557e37f78458967b78870c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -50,6 +56,9 @@
   },
   "generation/v2_dynamic-sv00000-c2": {
    "digest": "5648433e8007ce38ef59849f225dbd3dd67494dd62beba4404dcdadf5081d581",
+   "outcomes": [
+    "32bb676418db1536dc1f94d4c227fb4de95b03aca1028588d49a33e82de63982"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -74,6 +83,9 @@
   },
   "generation/v2_dynamic-sv00003-c1": {
    "digest": "e68c0549478b718833854ec4eba5d460882b2a0a9d41acccba6af7ca86122889",
+   "outcomes": [
+    "feb86118743ace8dc4403dd668501e9f947e4ba681f0f9295bbabc2a83d93fa6"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -98,6 +110,9 @@
   },
   "generation/v2_dynamic-sv00003-c3": {
    "digest": "9eab80c04f84169fd8918ae1834a3d70f9de00439a2eeb50458465c113d1b400",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -122,6 +137,9 @@
   },
   "generation/v2_dynamic-sv00005-c0": {
    "digest": "bf55d5b85e184649539ed05da773a3877bbc2c438fb3b0442520d5bf924f1c45",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -146,6 +164,9 @@
   },
   "generation/v2_dynamic-sv00005-c1": {
    "digest": "7366f74689b9b3c496b0dfee2fd0436bcbd3b8c4884156463619f58e3976d9fb",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -170,6 +191,9 @@
   },
   "ice_friction/ice-exp1.1/v2_dynamic-st00000-c0": {
    "digest": "dd942f2d5bb2f9f828086117d6637c51aa681113fb435a6caa793948a60472ad",
+   "outcomes": [
+    "bf90fcf553a3aed7a4ed8d98ca9cb8f0af3369bd4fe556a31debcd7ecda9b274"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -194,6 +218,9 @@
   },
   "ice_friction/ice-exp1.1/v2_dynamic-st00001-c0": {
    "digest": "3b945339c2db2bd6d5b70a1ef968d416240d9f8edc3de8ac94feaf6a2bca0bf0",
+   "outcomes": [
+    "9e37d41896e3ed0c20d46185b23926128c3ea864ef557e37f78458967b78870c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -218,6 +245,9 @@
   },
   "ice_friction/ice-exp1.1/v2_dynamic-sv00000-c2": {
    "digest": "1ec952d3e4912a2cfc99ae7b64ae89967b2dfbf24c462c5a90877e01ec071922",
+   "outcomes": [
+    "32bb676418db1536dc1f94d4c227fb4de95b03aca1028588d49a33e82de63982"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -242,6 +272,9 @@
   },
   "ice_friction/ice-exp1.1/v2_dynamic-sv00003-c1": {
    "digest": "736f4d4bccba5cdc0ad76bf4f33cefe35f4ea2b9c32952a394c27d9883033988",
+   "outcomes": [
+    "e6e217e54e2a1aa66832a47ce76919bfeb340c9e0a28e2973ade074911a9f8ed"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -266,6 +299,9 @@
   },
   "ice_friction/ice-exp1.1/v2_dynamic-sv00003-c3": {
    "digest": "2060966c055ccbb553f0993b37eb13bfd8bb26aa4869fa924ed8a16547a7316e",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -290,6 +326,9 @@
   },
   "ice_friction/ice-exp1.1/v2_dynamic-sv00005-c0": {
    "digest": "3fb6c691a0a5231ca55c4f6880cecc558403b62cdc7de635d861284afc9e4449",
+   "outcomes": [
+    "f6b5f6ba00b930b6bfa4934c175e8156fbd15a6a06def0dfcf5e576169452dad"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.09333333333333334,
@@ -314,6 +353,9 @@
   },
   "ice_friction/ice-exp1.1/v2_dynamic-sv00005-c1": {
    "digest": "e44e27cedc071087293b4df03028aaeaf7eda994b60246b1a3803f7b621e8810",
+   "outcomes": [
+    "c90e59d844c71eedc74df4bb7dfccc8935ce54d8bc4c70488cbe4213d5d0fc5d"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.53,
@@ -338,6 +380,9 @@
   },
   "ice_friction/ice-exp1/v2_dynamic-st00000-c0": {
    "digest": "8ba035ef70576832c77cd3dc540e320db3abf0259627e3408040cf00c88a22b9",
+   "outcomes": [
+    "bf90fcf553a3aed7a4ed8d98ca9cb8f0af3369bd4fe556a31debcd7ecda9b274"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -362,6 +407,9 @@
   },
   "ice_friction/ice-exp1/v2_dynamic-st00001-c0": {
    "digest": "dea6ec8e5a674d02b3ae02bb403c0a3f8fb79c5cf8f5c206d48070b08d607f56",
+   "outcomes": [
+    "9e37d41896e3ed0c20d46185b23926128c3ea864ef557e37f78458967b78870c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -386,6 +434,9 @@
   },
   "ice_friction/ice-exp1/v2_dynamic-sv00000-c2": {
    "digest": "efa4a5488835815829d6e2aa71343ee57e0b84f0b104d02b2bdf31efd1a584af",
+   "outcomes": [
+    "32bb676418db1536dc1f94d4c227fb4de95b03aca1028588d49a33e82de63982"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -410,6 +461,9 @@
   },
   "ice_friction/ice-exp1/v2_dynamic-sv00003-c1": {
    "digest": "2293e294bbf14fd190dde0b0a2f03eab31265ebc0bcf350fe058825f17b3c60d",
+   "outcomes": [
+    "e6e217e54e2a1aa66832a47ce76919bfeb340c9e0a28e2973ade074911a9f8ed"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -434,6 +488,9 @@
   },
   "ice_friction/ice-exp1/v2_dynamic-sv00003-c3": {
    "digest": "04006a40e43da397718a8b3a4d1d5dd2af9e0abf14fd020ab7f8a40bec7377ab",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -458,6 +515,9 @@
   },
   "ice_friction/ice-exp1/v2_dynamic-sv00005-c0": {
    "digest": "60dc5fdbe320b9032efffeeef79f02a59d82d55741b33783256e66bf5cfefa5d",
+   "outcomes": [
+    "f6b5f6ba00b930b6bfa4934c175e8156fbd15a6a06def0dfcf5e576169452dad"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.09333333333333334,
@@ -482,6 +542,9 @@
   },
   "ice_friction/ice-exp1/v2_dynamic-sv00005-c1": {
    "digest": "d71272a8c87176df4ee8232ea1aceac1626ab153af738d09a02819f30d8e9f37",
+   "outcomes": [
+    "c90e59d844c71eedc74df4bb7dfccc8935ce54d8bc4c70488cbe4213d5d0fc5d"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.53,
@@ -506,6 +569,9 @@
   },
   "integrated/map-exp1/v2_dynamic-st00000-c0": {
    "digest": "03ea64af1034cc41287b4abf0a52a5b2f4326ae6fad423f46fe0253e2b78449c",
+   "outcomes": [
+    "bf90fcf553a3aed7a4ed8d98ca9cb8f0af3369bd4fe556a31debcd7ecda9b274"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -530,6 +596,9 @@
   },
   "integrated/map-exp1/v2_dynamic-st00001-c0": {
    "digest": "57d4050a4668d73cc51a9c476c143ca6547acf16e803364ebd4692c5dbe8ab35",
+   "outcomes": [
+    "9e37d41896e3ed0c20d46185b23926128c3ea864ef557e37f78458967b78870c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -554,6 +623,9 @@
   },
   "integrated/map-exp1/v2_dynamic-sv00000-c2": {
    "digest": "9e7bf778e56053a7313bce04efbd763755fd40618cf846432e05dba28629bbfc",
+   "outcomes": [
+    "32bb676418db1536dc1f94d4c227fb4de95b03aca1028588d49a33e82de63982"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -578,6 +650,9 @@
   },
   "integrated/map-exp1/v2_dynamic-sv00003-c1": {
    "digest": "02eddff65ac1a2f4b65750bbefc1f38ebb9de49dcc9ac21f47d4c2cda6fb7d5b",
+   "outcomes": [
+    "feb86118743ace8dc4403dd668501e9f947e4ba681f0f9295bbabc2a83d93fa6"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -602,6 +677,9 @@
   },
   "integrated/map-exp1/v2_dynamic-sv00003-c3": {
    "digest": "8f67b0e109f41d5d914583cb3266a09c2797abeee01a8f4718c317dbc054b42c",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -626,6 +704,9 @@
   },
   "integrated/map-exp1/v2_dynamic-sv00005-c0": {
    "digest": "4cc6fdf6d4545d43649b108f500868949986243bfd88ef414b5f44f87c2d00c9",
+   "outcomes": [
+    "7f2d02b5ea24ddd07cc5f5902e43dab191f039e9cd200e3d6372d0f8c702a514"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -650,6 +731,9 @@
   },
   "integrated/map-exp1/v2_dynamic-sv00005-c1": {
    "digest": "3ca46b31a68b6f63045dd135672fe053152e8d09cc53aa6b32cd2ba5f5f71e59",
+   "outcomes": [
+    "34651e80165581637fc5d992f51d22b1803f8af127167a53f4e02a56cecc4066"
+   ],
    "quality": "partial",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -674,6 +758,9 @@
   },
   "integrated/phys-exp1+trac-sens-socks/v2_dynamic-st00000-c0": {
    "digest": "fd789ac1be707a77a1ac6b6e14b68e2ee4a9e573c6406a0341e510c5e990b545",
+   "outcomes": [
+    "73cfdd86fd8f53c581a4710c294dba9c103f011a3875fce6ee4558cfaeaa6b83"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -698,6 +785,9 @@
   },
   "integrated/phys-exp1+trac-sens-socks/v2_dynamic-st00001-c0": {
    "digest": "ba937b8b44b767af314a2a1a52550a2c6f5522ed7ca596b50ec861a752f4436e",
+   "outcomes": [
+    "3b8eb1da5b1328b01df277d51a14d5cebf1db0eb098a732b54059442af88932c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.13333333333333333,
@@ -722,6 +812,9 @@
   },
   "integrated/phys-exp1+trac-sens-socks/v2_dynamic-sv00000-c2": {
    "digest": "95e81c5a6ff3497eac5575517f0267b68a15bc11fd3ec68c7cdb4f652fd49c7c",
+   "outcomes": [
+    "c71a6dabf9632dbc65a7e5d13725ae17d18acec3d5e9f7922681f2023b7ba509"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -746,6 +839,9 @@
   },
   "integrated/phys-exp1+trac-sens-socks/v2_dynamic-sv00003-c1": {
    "digest": "382d9e2cda7906b8b1e7a89f4afa95f07fc8d714b5abe47369df5bab617afd7c",
+   "outcomes": [
+    "06204d16d5ad1e53768e3127999851ed2efa6b83009f042bc8da24e7183208fb"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -770,6 +866,9 @@
   },
   "integrated/phys-exp1+trac-sens-socks/v2_dynamic-sv00003-c3": {
    "digest": "ac9621b89f4f9c5bc58aab06b20c8ca5af0df03ab7e17fe55fdc10b77ed6e531",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -794,6 +893,9 @@
   },
   "integrated/phys-exp1+trac-sens-socks/v2_dynamic-sv00005-c0": {
    "digest": "0d9fb5cbacc1d8ce8f8630e86036f741dbf1f74fc220610466966325e6b3e949",
+   "outcomes": [
+    "d86323369a24fa55b68d9fa073459649d5aa5e7bbf2899cd3a64ce1ad490274d"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.17666666666666667,
@@ -818,6 +920,9 @@
   },
   "integrated/phys-exp1+trac-sens-socks/v2_dynamic-sv00005-c1": {
    "digest": "c24d53fe7ca9f35be5ad3be40d398d1bcb28781f741fe13df55626b025f2e9b8",
+   "outcomes": [
+    "d2588603c06465b00457e6ff334246bd629ed7095a1c648d023d5b8120626640"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 1.0,
@@ -842,6 +947,9 @@
   },
   "integrated/phys-exp1/v2_dynamic-st00000-c0": {
    "digest": "598ca775927913cfaa7d04a7ee19d7fba5a86c92f8d47bafdbfa1dc849f659bf",
+   "outcomes": [
+    "73cfdd86fd8f53c581a4710c294dba9c103f011a3875fce6ee4558cfaeaa6b83"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -866,6 +974,9 @@
   },
   "integrated/phys-exp1/v2_dynamic-st00001-c0": {
    "digest": "4b82ed3affeaf004259399d6169bb341284e2c32e7c4a65a0bde452f3fd5ec83",
+   "outcomes": [
+    "3b8eb1da5b1328b01df277d51a14d5cebf1db0eb098a732b54059442af88932c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.13333333333333333,
@@ -890,6 +1001,9 @@
   },
   "integrated/phys-exp1/v2_dynamic-sv00000-c2": {
    "digest": "ecac893b300a00c06513f55e443c6d012d3312e5f1790d904ef3df21d3fa8a66",
+   "outcomes": [
+    "c71a6dabf9632dbc65a7e5d13725ae17d18acec3d5e9f7922681f2023b7ba509"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -914,6 +1028,9 @@
   },
   "integrated/phys-exp1/v2_dynamic-sv00003-c1": {
    "digest": "78a925e6e9fcfebb47bb7d830c20595f0c9e7539532de6e410fa57673c44b128",
+   "outcomes": [
+    "06204d16d5ad1e53768e3127999851ed2efa6b83009f042bc8da24e7183208fb"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -938,6 +1055,9 @@
   },
   "integrated/phys-exp1/v2_dynamic-sv00003-c3": {
    "digest": "e5d7028622ae6dded45d8c0e1b5ca5ac1eb70dfe0c0d14401ea3cfd002cbf242",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -962,6 +1082,9 @@
   },
   "integrated/phys-exp1/v2_dynamic-sv00005-c0": {
    "digest": "e8b4abc87807aceb7993080975b4e803d2b117f45fd8c904a35a15211b0478ac",
+   "outcomes": [
+    "d86323369a24fa55b68d9fa073459649d5aa5e7bbf2899cd3a64ce1ad490274d"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.17666666666666667,
@@ -986,6 +1109,9 @@
   },
   "integrated/phys-exp1/v2_dynamic-sv00005-c1": {
    "digest": "7117c5a92b74f3f2628cf073c9747261ac7b6ce41aaa5f1a943b98c2b9f11eb8",
+   "outcomes": [
+    "d2588603c06465b00457e6ff334246bd629ed7095a1c648d023d5b8120626640"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 1.0,
@@ -1010,6 +1136,9 @@
   },
   "integrated/phys-exp2/7D/v2_dynamic-st00000-c0": {
    "digest": "7ef26da3f56a903d57fa69bf4b98c5a876a56079add6cc58fe87a2b34d04cdc7",
+   "outcomes": [
+    "73cfdd86fd8f53c581a4710c294dba9c103f011a3875fce6ee4558cfaeaa6b83"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -1034,6 +1163,9 @@
   },
   "integrated/phys-exp2/7D/v2_dynamic-st00001-c0": {
    "digest": "058d8e2dae8a634002880f15a58302dd6a4cb6036a00a99cdac7cb6af07cf02c",
+   "outcomes": [
+    "3b8eb1da5b1328b01df277d51a14d5cebf1db0eb098a732b54059442af88932c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.13333333333333333,
@@ -1058,6 +1190,9 @@
   },
   "integrated/phys-exp2/7D/v2_dynamic-sv00000-c2": {
    "digest": "c83461d54861c33ef363a6b0cacc7fd6c86607adb6806389446945c0073d9d64",
+   "outcomes": [
+    "c71a6dabf9632dbc65a7e5d13725ae17d18acec3d5e9f7922681f2023b7ba509"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -1082,6 +1217,9 @@
   },
   "integrated/phys-exp2/7D/v2_dynamic-sv00003-c1": {
    "digest": "df550c533afed45cf44d56ac921e08a42656cf1baef232ce053c6850b5b71406",
+   "outcomes": [
+    "06204d16d5ad1e53768e3127999851ed2efa6b83009f042bc8da24e7183208fb"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1106,6 +1244,9 @@
   },
   "integrated/phys-exp2/7D/v2_dynamic-sv00003-c3": {
    "digest": "3f60e410e8b15bd1a3e5654376f53cf802626a2b670123d872c38c674fb37924",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1130,6 +1271,9 @@
   },
   "integrated/phys-exp2/7D/v2_dynamic-sv00005-c0": {
    "digest": "b3cdca4e70bfadb8df319f040d3c1e6087b04f55bba68526e047ac78ed9fee39",
+   "outcomes": [
+    "147002fc457eb21eaa40c527ebad1197b5e69f971ce6785b0fc927f9a5e83456"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.17666666666666667,
@@ -1154,6 +1298,9 @@
   },
   "integrated/phys-exp2/7D/v2_dynamic-sv00005-c1": {
    "digest": "f269554d27bae416d1335d58d491310ab0f32abe8253ce4809e4de4227ed8c14",
+   "outcomes": [
+    "84e00ebd3d0987addcc40ebe5e316bc4fe5b692c4b7c073bff1cf27bcc1dd490"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 1.0,
@@ -1178,6 +1325,9 @@
   },
   "integrated/phys-exp2/v2_dynamic-st00000-c0": {
    "digest": "0de4c6a7a9c5b2baac1d6e31d25a5e7e233fac426950bd32c3023ebc86d2419b",
+   "outcomes": [
+    "73cfdd86fd8f53c581a4710c294dba9c103f011a3875fce6ee4558cfaeaa6b83"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -1202,6 +1352,9 @@
   },
   "integrated/phys-exp2/v2_dynamic-st00001-c0": {
    "digest": "95594d927e91c5872a9f3fc6d8fb6a4526f04bcdd0a4b5ca25f3a21a3ec5fd49",
+   "outcomes": [
+    "3b8eb1da5b1328b01df277d51a14d5cebf1db0eb098a732b54059442af88932c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.13333333333333333,
@@ -1226,6 +1379,9 @@
   },
   "integrated/phys-exp2/v2_dynamic-sv00000-c2": {
    "digest": "1ee0edfba1bc6cb405052001f1d5243518082646dc18bb3031a22672a33dd5b3",
+   "outcomes": [
+    "c71a6dabf9632dbc65a7e5d13725ae17d18acec3d5e9f7922681f2023b7ba509"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -1250,6 +1406,9 @@
   },
   "integrated/phys-exp2/v2_dynamic-sv00003-c1": {
    "digest": "a9c1dab8e583d17671a238a74481f00f080976279c75f411aec7590062a0a1d8",
+   "outcomes": [
+    "06204d16d5ad1e53768e3127999851ed2efa6b83009f042bc8da24e7183208fb"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1274,6 +1433,9 @@
   },
   "integrated/phys-exp2/v2_dynamic-sv00003-c3": {
    "digest": "cb48fb58b5ef9de247bd9a1b8a9fe26f40373e1ffc61173ff1aaadbe6f82a9fd",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1298,6 +1460,9 @@
   },
   "integrated/phys-exp2/v2_dynamic-sv00005-c0": {
    "digest": "abeff0c84868c25dee2b07695afa47baf806cf0d862a6f58e8a9399fd35134a2",
+   "outcomes": [
+    "147002fc457eb21eaa40c527ebad1197b5e69f971ce6785b0fc927f9a5e83456"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.17666666666666667,
@@ -1322,6 +1487,9 @@
   },
   "integrated/phys-exp2/v2_dynamic-sv00005-c1": {
    "digest": "ae638178c0f6e22e7ecc051f1a80fb073a30419b079b8fc6cd6a283261f0445c",
+   "outcomes": [
+    "84e00ebd3d0987addcc40ebe5e316bc4fe5b692c4b7c073bff1cf27bcc1dd490"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 1.0,
@@ -1346,6 +1514,9 @@
   },
   "integrated/sig-exp1/7D/v2_dynamic-st00000-c0": {
    "digest": "257f6964134550eabc13700b6f53ba77e3facbe9c5b0d4ac88e2ad77e12d7abe",
+   "outcomes": [
+    "bf90fcf553a3aed7a4ed8d98ca9cb8f0af3369bd4fe556a31debcd7ecda9b274"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -1370,6 +1541,9 @@
   },
   "integrated/sig-exp1/7D/v2_dynamic-st00001-c0": {
    "digest": "80a04a468ad8abb33133ff5ca5a8dace3ed7715e43a51e5eec42669bf81a95dd",
+   "outcomes": [
+    "9e37d41896e3ed0c20d46185b23926128c3ea864ef557e37f78458967b78870c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -1394,6 +1568,9 @@
   },
   "integrated/sig-exp1/7D/v2_dynamic-sv00000-c2": {
    "digest": "e7b955b0ea419bd615085e5db1e242bd5bd78216a68877b85c76fb4529223bb3",
+   "outcomes": [
+    "32bb676418db1536dc1f94d4c227fb4de95b03aca1028588d49a33e82de63982"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -1418,6 +1595,9 @@
   },
   "integrated/sig-exp1/7D/v2_dynamic-sv00003-c1": {
    "digest": "2077405465591bce10f47e4db45462a3cfd4e6681e248b7bc6a8da2ef05c0095",
+   "outcomes": [
+    "feb86118743ace8dc4403dd668501e9f947e4ba681f0f9295bbabc2a83d93fa6"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1442,6 +1622,9 @@
   },
   "integrated/sig-exp1/7D/v2_dynamic-sv00003-c3": {
    "digest": "e41f3563a44deaeb6b951a074e4c65fb8f004fa60cb8b5dde1263757a2269ec0",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1466,6 +1649,9 @@
   },
   "integrated/sig-exp1/7D/v2_dynamic-sv00005-c0": {
    "digest": "80aa74b416241e670cd4377b6f3fdd08a7f441d06c7cf631a6f4a38ab96b0839",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -1490,6 +1676,9 @@
   },
   "integrated/sig-exp1/7D/v2_dynamic-sv00005-c1": {
    "digest": "c1c715f6b3185555c0c5eafb8f133469ca2f4287ad32f2bb4017e3b043ae2792",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -1514,6 +1703,9 @@
   },
   "integrated/v2/v2_dynamic-st00000-c0": {
    "digest": "824ab11eb911d4edddc5a27f067767e22f7091db4ff74c42d7721cdcf6cf559c",
+   "outcomes": [
+    "bf90fcf553a3aed7a4ed8d98ca9cb8f0af3369bd4fe556a31debcd7ecda9b274"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -1538,6 +1730,9 @@
   },
   "integrated/v2/v2_dynamic-st00001-c0": {
    "digest": "3863ddf84b5902d19e68f2298a123822dc68557940c2dcb6288f07c8eaf990d3",
+   "outcomes": [
+    "9e37d41896e3ed0c20d46185b23926128c3ea864ef557e37f78458967b78870c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -1562,6 +1757,9 @@
   },
   "integrated/v2/v2_dynamic-sv00000-c2": {
    "digest": "6b8452a6770e95001ae69f130375538abddfae4659570c214e9acb61d8d706d0",
+   "outcomes": [
+    "32bb676418db1536dc1f94d4c227fb4de95b03aca1028588d49a33e82de63982"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -1586,6 +1784,9 @@
   },
   "integrated/v2/v2_dynamic-sv00003-c1": {
    "digest": "c0f6e66222430eec077ee8c4b230f8f6829a71cbff2b3de9fef67c203606774b",
+   "outcomes": [
+    "feb86118743ace8dc4403dd668501e9f947e4ba681f0f9295bbabc2a83d93fa6"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1610,6 +1811,9 @@
   },
   "integrated/v2/v2_dynamic-sv00003-c3": {
    "digest": "4a589ebfd9f0213830bc070d8f43ad0d61f88aa9ee64d0712f93a88f37db8595",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1634,6 +1838,9 @@
   },
   "integrated/v2/v2_dynamic-sv00005-c0": {
    "digest": "a92b2e20b5ecdb3f783269929334d0b9f811736c460fed04ddea909b3e45cece",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -1658,6 +1865,9 @@
   },
   "integrated/v2/v2_dynamic-sv00005-c1": {
    "digest": "0744d9ee5418a9a1dd7b57cca2581d33a454a6ea144bf874352548a78fd66e6c",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -1682,6 +1892,9 @@
   },
   "label_candidates/compaction/v2_dynamic-st00000-c0": {
    "digest": "6a42bf28c8b3fdef9f43b93ab404ffd924f12b660478541b2ca52b4cb57807c5",
+   "outcomes": [
+    "c2f0db93ad6545687ee4067bdd048195b0df112985c79ca18c08c4f3b538495b"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 1.0,
@@ -1706,6 +1919,9 @@
   },
   "label_candidates/compaction/v2_dynamic-st00001-c0": {
    "digest": "7bf50b4b322c0339e18a4ee3a8e3ae0c169408753f7be1ee80cb13df2b2ba0e9",
+   "outcomes": [
+    "f6a3fac9ea04a751cdcb57deb43af2ad3f23b7bfa5cdc6b3a9ac1c34f5dadd14"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1730,6 +1946,9 @@
   },
   "label_candidates/compaction/v2_dynamic-sv00000-c2": {
    "digest": "92398c8eecd208b9c8bea79fcbdd1a7c7da9c23444befcfe6a6b12751128bfde",
+   "outcomes": [
+    "19f31b60bdbff81940d0c0f785e054ea55cee69d8201e532ad8a783daa0587d3"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1754,6 +1973,9 @@
   },
   "label_candidates/compaction/v2_dynamic-sv00003-c1": {
    "digest": "22b8a98484b567170d4a399b74a45612bd1d24806d7968d25b130bf408914601",
+   "outcomes": [
+    "8cdd45a9b82eb5524f03e027ed20588a0a45e41e22f2cd7a559c467f05b28617"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1778,6 +2000,9 @@
   },
   "label_candidates/compaction/v2_dynamic-sv00003-c3": {
    "digest": "d855024e925bcf61657c5fe329f175a9f0547292a4cf46ad7a13a67d72ca8c88",
+   "outcomes": [
+    "6b7343341475d91df171d9ca89a6c69c539b3276aed9bbb47e6309d9aec602ee"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1802,6 +2027,9 @@
   },
   "label_candidates/compaction/v2_dynamic-sv00005-c0": {
    "digest": "8119d735142b326698811fbf9046cb8affa011b66bef4353ee88a668f2e0d587",
+   "outcomes": [
+    "6672b5b2fa712376902dca42b3d38a751e84c34d1c4121aab58ede8de99596b2"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.8233333333333334,
@@ -1826,6 +2054,9 @@
   },
   "label_candidates/compaction/v2_dynamic-sv00005-c1": {
    "digest": "5bda7cde82fbd5500ddd7c470712f295baff4ff0ecd0ff631c7efbb885b3fb87",
+   "outcomes": [
+    "ba3352e6fccf1b309466a49a1074328fe82573a5913d2ab2c1902602721a429d"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 1.0,
@@ -1850,6 +2081,9 @@
   },
   "label_rules/v3-exp1/v2_dynamic-st00000-c0": {
    "digest": "5a982dee4306300765ebb88a18de06476fcb6d6a2fe9ad1dc966f1ea16350474",
+   "outcomes": [
+    "bf90fcf553a3aed7a4ed8d98ca9cb8f0af3369bd4fe556a31debcd7ecda9b274"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -1874,6 +2108,9 @@
   },
   "label_rules/v3-exp1/v2_dynamic-st00001-c0": {
    "digest": "017ec7aa336dee8bedccaa3b7d9dd58d5f4f1130317333054fa38cba7b6ee123",
+   "outcomes": [
+    "9e37d41896e3ed0c20d46185b23926128c3ea864ef557e37f78458967b78870c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -1898,6 +2135,9 @@
   },
   "label_rules/v3-exp1/v2_dynamic-sv00000-c2": {
    "digest": "993c56383e8afa650c20b0283744a3155f379c45df9d11fe0f35806608239e99",
+   "outcomes": [
+    "32bb676418db1536dc1f94d4c227fb4de95b03aca1028588d49a33e82de63982"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -1922,6 +2162,9 @@
   },
   "label_rules/v3-exp1/v2_dynamic-sv00003-c1": {
    "digest": "98f395c2113bd1cbe987044e69156e1b42c9b945f675310c930dbb35f36b1762",
+   "outcomes": [
+    "feb86118743ace8dc4403dd668501e9f947e4ba681f0f9295bbabc2a83d93fa6"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1946,6 +2189,9 @@
   },
   "label_rules/v3-exp1/v2_dynamic-sv00003-c3": {
    "digest": "76ceb43014c10aaa45e98ef31971f9cdb1fd2f00eed549eebb6b681108942ef3",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -1970,6 +2216,9 @@
   },
   "label_rules/v3-exp1/v2_dynamic-sv00005-c0": {
    "digest": "b94c5dd6909d01673c84a9101db2ff72cb123537feab60981ded1fbdc778a38d",
+   "outcomes": [
+    "1e0de31bf84c1b3ad5d1a2804862f5d909c2e90cc2a96a3283b32d97aa19faa3"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -1994,6 +2243,9 @@
   },
   "label_rules/v3-exp1/v2_dynamic-sv00005-c1": {
    "digest": "b63a0678ba56058fa738a00098dd87870b73432a2bf9f86f40c5812fdd3f80f6",
+   "outcomes": [
+    "d12ec9e8acd56ec1b83d420eb23478a645bd95ccc2bb9d8d01b4d4cfc5a7906f"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.06,
@@ -2018,6 +2270,9 @@
   },
   "snow_resistance/snow-exp1-drag/v2_dynamic-st00000-c0": {
    "digest": "707aee91d75e64833b8b673d3883d1ec1d11fe945806c6c82948ce85aef83067",
+   "outcomes": [
+    "7cd2a24762e67f63547c38402dcda7daf07badd2177a9dbbf5a70f077399d162"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -2042,6 +2297,9 @@
   },
   "snow_resistance/snow-exp1-drag/v2_dynamic-st00001-c0": {
    "digest": "e3caa3c0a7a6b2c9f7908d9e3242f04f6e0a2fed94935c19ad3753281414676d",
+   "outcomes": [
+    "e78d75e03c31c238048b472aec63d79ebc9648d2dbd0619480ed68aa792e00f9"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.13333333333333333,
@@ -2066,6 +2324,9 @@
   },
   "snow_resistance/snow-exp1-drag/v2_dynamic-sv00000-c2": {
    "digest": "84e7da2aa58c6cac1d6588133ba5077e0fc5f761507c1d695903c4ca405bf543",
+   "outcomes": [
+    "c853ff2f0bd484d25e6cb83036cc6e647391546df5cf6642ec7cb99219bf6b09"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2090,6 +2351,9 @@
   },
   "snow_resistance/snow-exp1-drag/v2_dynamic-sv00003-c1": {
    "digest": "78175c8d22f46e082c0e13bfdd190101fe896c8148385540842efc5739ad5510",
+   "outcomes": [
+    "b5c01e8114e5b666418201659d99259ade8cb945a182ea18939195d1e5c1c1da"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2114,6 +2378,9 @@
   },
   "snow_resistance/snow-exp1-drag/v2_dynamic-sv00003-c3": {
    "digest": "61cba1557db2e6e92732449d2263083e6a656f3374991285522425e43bcbd925",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2138,6 +2405,9 @@
   },
   "snow_resistance/snow-exp1-drag/v2_dynamic-sv00005-c0": {
    "digest": "cf2d27ae7ee1c66f1b0137bb747d2dd2b78438c4b86207af5e10b7036eb14c17",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2162,6 +2432,9 @@
   },
   "snow_resistance/snow-exp1-drag/v2_dynamic-sv00005-c1": {
    "digest": "7f085edf1fbf3a9c63e28a20888363d67c70c8afc67bf37deb752f79ea10bab4",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -2186,6 +2459,9 @@
   },
   "snow_resistance/snow-exp1-trials/v2_dynamic-st00000-c0": {
    "digest": "a64597e91c0d48da9e96b08f673ea37dcf227a350afea9b38e1160bf337a9dc9",
+   "outcomes": [
+    "bf90fcf553a3aed7a4ed8d98ca9cb8f0af3369bd4fe556a31debcd7ecda9b274"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -2210,6 +2486,9 @@
   },
   "snow_resistance/snow-exp1-trials/v2_dynamic-st00001-c0": {
    "digest": "ababa02dcd546137cf46b96cc1db151d1c09ff2ad6a281d90c265224e68cb933",
+   "outcomes": [
+    "9e37d41896e3ed0c20d46185b23926128c3ea864ef557e37f78458967b78870c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -2234,6 +2513,9 @@
   },
   "snow_resistance/snow-exp1-trials/v2_dynamic-sv00000-c2": {
    "digest": "185f1614ade67e8ed60995332cf50bee8dbc4e053465aee4588415ce720a1c42",
+   "outcomes": [
+    "32bb676418db1536dc1f94d4c227fb4de95b03aca1028588d49a33e82de63982"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2258,6 +2540,9 @@
   },
   "snow_resistance/snow-exp1-trials/v2_dynamic-sv00003-c1": {
    "digest": "253c09499aebf331b825c20106401ab9afe7d35e0e266f1bba3f51a63ebaa420",
+   "outcomes": [
+    "feb86118743ace8dc4403dd668501e9f947e4ba681f0f9295bbabc2a83d93fa6"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2282,6 +2567,9 @@
   },
   "snow_resistance/snow-exp1-trials/v2_dynamic-sv00003-c3": {
    "digest": "8c548eab201c20bca6af5df0968a1a02df07aaa304e0936b95f385850c4cb737",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2306,6 +2594,9 @@
   },
   "snow_resistance/snow-exp1-trials/v2_dynamic-sv00005-c0": {
    "digest": "d49ef36a070716f662f48bfe23f77ab4e22992a2746ca1e0f16baaa47dbcf7b1",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "partial",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2330,6 +2621,9 @@
   },
   "snow_resistance/snow-exp1-trials/v2_dynamic-sv00005-c1": {
    "digest": "01e0a7bc307c66e42f16eb8ab03416336ba1a2600470f5ed7b2a9b64a0b0fef3",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "partial",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -2354,6 +2648,9 @@
   },
   "snow_resistance/snow-exp1-unbounded/v2_dynamic-st00000-c0": {
    "digest": "f840809d1d50d4839458978ab65ef45f023e6d33a1cba59d54b7e411bc848202",
+   "outcomes": [
+    "7cd2a24762e67f63547c38402dcda7daf07badd2177a9dbbf5a70f077399d162"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -2378,6 +2675,9 @@
   },
   "snow_resistance/snow-exp1-unbounded/v2_dynamic-st00001-c0": {
    "digest": "a09cfe59d052bc543bdb01588063c22a9f1ff583c6ac14b4b90052ad8d09c3e0",
+   "outcomes": [
+    "e78d75e03c31c238048b472aec63d79ebc9648d2dbd0619480ed68aa792e00f9"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.13333333333333333,
@@ -2402,6 +2702,9 @@
   },
   "snow_resistance/snow-exp1-unbounded/v2_dynamic-sv00000-c2": {
    "digest": "b52020e5afd281816705fc9920990f3201c8f61d4604d80d4fb0235bfa11918a",
+   "outcomes": [
+    "c853ff2f0bd484d25e6cb83036cc6e647391546df5cf6642ec7cb99219bf6b09"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2426,6 +2729,9 @@
   },
   "snow_resistance/snow-exp1-unbounded/v2_dynamic-sv00003-c1": {
    "digest": "baca2386ea11fe8f246a5758e8607daedf98394e34c36801189b78f705ff6339",
+   "outcomes": [
+    "b5c01e8114e5b666418201659d99259ade8cb945a182ea18939195d1e5c1c1da"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2450,6 +2756,9 @@
   },
   "snow_resistance/snow-exp1-unbounded/v2_dynamic-sv00003-c3": {
    "digest": "3ab5e30755db346ffdb95ab6db976aeede2b3826d446957b629ba9f9b579491c",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2474,6 +2783,9 @@
   },
   "snow_resistance/snow-exp1-unbounded/v2_dynamic-sv00005-c0": {
    "digest": "6091eb1b9f8d6b61bed58e9d44bbc206dab05e904d6bab70b63b5df7e681290a",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "partial",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2498,6 +2810,9 @@
   },
   "snow_resistance/snow-exp1-unbounded/v2_dynamic-sv00005-c1": {
    "digest": "2104d86831e7345dc37edc0e242ffcef118c9965147bce0c44ba23df4a9612dd",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "partial",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -2522,6 +2837,9 @@
   },
   "snow_resistance/snow-exp1/v2_dynamic-st00000-c0": {
    "digest": "098d4f6fec2f053acd9380ab1ac6c092d74374a78f240ab67a82445ea5af0bb4",
+   "outcomes": [
+    "7cd2a24762e67f63547c38402dcda7daf07badd2177a9dbbf5a70f077399d162"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -2546,6 +2864,9 @@
   },
   "snow_resistance/snow-exp1/v2_dynamic-st00001-c0": {
    "digest": "b34ff8103cda43b580cbd0c3dc8cf98eb9082899cbc8ba1f432f3278395b5eb4",
+   "outcomes": [
+    "e78d75e03c31c238048b472aec63d79ebc9648d2dbd0619480ed68aa792e00f9"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.13333333333333333,
@@ -2570,6 +2891,9 @@
   },
   "snow_resistance/snow-exp1/v2_dynamic-sv00000-c2": {
    "digest": "0fddafe5a0c8054c78dd42212ff112222c59adbb4788fc14775dca4a1465f8b4",
+   "outcomes": [
+    "c853ff2f0bd484d25e6cb83036cc6e647391546df5cf6642ec7cb99219bf6b09"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2594,6 +2918,9 @@
   },
   "snow_resistance/snow-exp1/v2_dynamic-sv00003-c1": {
    "digest": "f269a49123c87e56687315b77f99281c6b63d341febd2cc54e6c0aaa3222c9c0",
+   "outcomes": [
+    "b5c01e8114e5b666418201659d99259ade8cb945a182ea18939195d1e5c1c1da"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2618,6 +2945,9 @@
   },
   "snow_resistance/snow-exp1/v2_dynamic-sv00003-c3": {
    "digest": "4b5e8de5dba3964bf0e3f4f193d9e36dfbc11fafdc01cf35df9b53535925b4f6",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2642,6 +2972,9 @@
   },
   "snow_resistance/snow-exp1/v2_dynamic-sv00005-c0": {
    "digest": "d17e73fb78880aeb7163ac4e7c4549c68356beb00a2a1b5fada8a23e4797b209",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "partial",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2666,6 +2999,9 @@
   },
   "snow_resistance/snow-exp1/v2_dynamic-sv00005-c1": {
    "digest": "4fc24779b53a689337a5b562288827ccf24b2596042c6f4fcfbcbc84cdc644fa",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "partial",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -2690,6 +3026,9 @@
   },
   "snow_resistance/snow-exp2/v2_dynamic-st00000-c0": {
    "digest": "c79f9d81eab0a8ac770db30e926c5d4fb7a49a7868f01efc246afbae3cfe9c7e",
+   "outcomes": [
+    "7cd2a24762e67f63547c38402dcda7daf07badd2177a9dbbf5a70f077399d162"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -2714,6 +3053,9 @@
   },
   "snow_resistance/snow-exp2/v2_dynamic-st00001-c0": {
    "digest": "b5bda1aab9ea1ddd1aaa017b69f74ecbca446aaa9201bad2a361c42f57c8986a",
+   "outcomes": [
+    "e78d75e03c31c238048b472aec63d79ebc9648d2dbd0619480ed68aa792e00f9"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.13333333333333333,
@@ -2738,6 +3080,9 @@
   },
   "snow_resistance/snow-exp2/v2_dynamic-sv00000-c2": {
    "digest": "1dea1d6d864f39832efee3037e08b2382e6012513c397f4c35228b14c40d9873",
+   "outcomes": [
+    "c853ff2f0bd484d25e6cb83036cc6e647391546df5cf6642ec7cb99219bf6b09"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2762,6 +3107,9 @@
   },
   "snow_resistance/snow-exp2/v2_dynamic-sv00003-c1": {
    "digest": "e83a05d04c8e5a6ea2fbe7036fbce490d7815f9e90bc7b2afec0dfd09fa5aef2",
+   "outcomes": [
+    "b5c01e8114e5b666418201659d99259ade8cb945a182ea18939195d1e5c1c1da"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2786,6 +3134,9 @@
   },
   "snow_resistance/snow-exp2/v2_dynamic-sv00003-c3": {
    "digest": "8f45404b0e7c508ef5d2aa8b2ece3dd9c9337ffa31a63453bb6b17a892eed9e1",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2810,6 +3161,9 @@
   },
   "snow_resistance/snow-exp2/v2_dynamic-sv00005-c0": {
    "digest": "72a6cbafdb058828d1ab68100ed9b1e19628ae0a417a79d53f76fc91e96f8dc2",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "partial",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2834,6 +3188,9 @@
   },
   "snow_resistance/snow-exp2/v2_dynamic-sv00005-c1": {
    "digest": "dc67a089f1becafb0c0c373283c5f4c85113b0ebc4574e85dcbf2f1c3ef0bf9e",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "partial",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -2858,6 +3215,9 @@
   },
   "snow_traction/trac-sens-high/v2_dynamic-st00000-c0": {
    "digest": "be6a528067385150149fce247875123fa9e7a7ca943a0524640beef774919ed3",
+   "outcomes": [
+    "d8d1c4b02976a7544b456a16f2a78045ee9cad754cdcb7b31b3af91251fedb12"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -2882,6 +3242,9 @@
   },
   "snow_traction/trac-sens-high/v2_dynamic-st00001-c0": {
    "digest": "ab863ab930b3efa2720bc7c6e985ec43e4227b7142ef23613defed3a7c7306f8",
+   "outcomes": [
+    "21aee97b3ff27741be878e74e92f8acc2f9ad4f08606e42dec4ea35740d2730a"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -2906,6 +3269,9 @@
   },
   "snow_traction/trac-sens-high/v2_dynamic-sv00000-c2": {
    "digest": "de6c31a3d2cd06761ddbdc8f7f0d43a33e791554411db57e2006accc7a686136",
+   "outcomes": [
+    "29499937c03e5edc07684102e8a4282d92af15439dab666ef35d65ade870b439"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -2930,6 +3296,9 @@
   },
   "snow_traction/trac-sens-high/v2_dynamic-sv00003-c1": {
    "digest": "be82366de1cfb53de557472e26f9743d7653c6e773da833d706b6555ae93da7a",
+   "outcomes": [
+    "c26637ff137b11fdda9430e1876feb484eaa11526aac57420d62c12fb3f7d722"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2954,6 +3323,9 @@
   },
   "snow_traction/trac-sens-high/v2_dynamic-sv00003-c3": {
    "digest": "adef51c5af2c48b53fb027c5dc18fabec2290b7aca74f7447921f675fb10b72d",
+   "outcomes": [
+    "340287db8f315090fae1688c007cf2d60f30701657714713d9ca372f5b8cbfcd"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -2978,6 +3350,9 @@
   },
   "snow_traction/trac-sens-high/v2_dynamic-sv00005-c0": {
    "digest": "b0260fb367dffc976aa713d3336670eb2af9a64bf1dc31379c161a1eb301c341",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -3002,6 +3377,9 @@
   },
   "snow_traction/trac-sens-high/v2_dynamic-sv00005-c1": {
    "digest": "e0219682b0c3fda34819c18425f046f27cf05c3cb702ce8cc4319a5b276b0e63",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -3026,6 +3404,9 @@
   },
   "snow_traction/trac-sens-low/v2_dynamic-st00000-c0": {
    "digest": "cd4ff54b7bc69ee482597710926dbd29739635c3c1d4f35bf9ff32eb40d0cdd9",
+   "outcomes": [
+    "cf91631d7f1472a2ee641682152d65894791664f3da668dd601b548c41bf4aac"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -3050,6 +3431,9 @@
   },
   "snow_traction/trac-sens-low/v2_dynamic-st00001-c0": {
    "digest": "c3c27e490433f01fe3cec95e465fc2be22dc028dcecd1d3d36c60255281c83fd",
+   "outcomes": [
+    "9e37d41896e3ed0c20d46185b23926128c3ea864ef557e37f78458967b78870c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -3074,6 +3458,9 @@
   },
   "snow_traction/trac-sens-low/v2_dynamic-sv00000-c2": {
    "digest": "26448ae66326668565bfe3a6e5a724b9fe756818d77a31f33195d3004d95658d",
+   "outcomes": [
+    "1734e2b5137cc277443bc41e2b8d4d1264325099615f25496fd0cae0e0a5d5d2"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -3098,6 +3485,9 @@
   },
   "snow_traction/trac-sens-low/v2_dynamic-sv00003-c1": {
    "digest": "6248ff2dd7e3eac045d333fe5943274363e134ef2e857ba5358dd4c41d534acd",
+   "outcomes": [
+    "eff81cb3a3341b196710ae2a8e69e78be84572d643a514c48f92831372b32acb"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -3122,6 +3512,9 @@
   },
   "snow_traction/trac-sens-low/v2_dynamic-sv00003-c3": {
    "digest": "516340e0879e415c600d695ff490fb14e03226b7fc8c1ae3ce1a1213e7d9b253",
+   "outcomes": [
+    "c69a9a5313105317b52033800f80af242e8c564bce706a3bdbcd2df1a90d20be"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -3146,6 +3539,9 @@
   },
   "snow_traction/trac-sens-low/v2_dynamic-sv00005-c0": {
    "digest": "ba53035bbb74c0dec3b6a556ee760d4282cb68a99ab378c0be366c46b5668e7c",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -3170,6 +3566,9 @@
   },
   "snow_traction/trac-sens-low/v2_dynamic-sv00005-c1": {
    "digest": "689ba2fce82e0722baad675bd34007cb5f9a5e0ced58ff7c0049302f93bbc9a2",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -3194,6 +3593,9 @@
   },
   "snow_traction/trac-sens-socks/v2_dynamic-st00000-c0": {
    "digest": "66f197780280a1565a0f92da2e520c98ca9beab652c5f73c843470297a33d5fb",
+   "outcomes": [
+    "bf90fcf553a3aed7a4ed8d98ca9cb8f0af3369bd4fe556a31debcd7ecda9b274"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -3218,6 +3620,9 @@
   },
   "snow_traction/trac-sens-socks/v2_dynamic-st00001-c0": {
    "digest": "c68052512cc46baf604387aabbf5e24c42a4ac0474aaf81ac2e31520cf1978f9",
+   "outcomes": [
+    "9e37d41896e3ed0c20d46185b23926128c3ea864ef557e37f78458967b78870c"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -3242,6 +3647,9 @@
   },
   "snow_traction/trac-sens-socks/v2_dynamic-sv00000-c2": {
    "digest": "3de4ead623f55a7e958c593022238cf9c412c66809acc513b1d4ae7443803713",
+   "outcomes": [
+    "32bb676418db1536dc1f94d4c227fb4de95b03aca1028588d49a33e82de63982"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -3266,6 +3674,9 @@
   },
   "snow_traction/trac-sens-socks/v2_dynamic-sv00003-c1": {
    "digest": "7637bcc205c7aa90e133eb873a1b46c817d0acf3a7872d8ae86ed3291782be69",
+   "outcomes": [
+    "feb86118743ace8dc4403dd668501e9f947e4ba681f0f9295bbabc2a83d93fa6"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -3290,6 +3701,9 @@
   },
   "snow_traction/trac-sens-socks/v2_dynamic-sv00003-c3": {
    "digest": "d2563f879ec3bbf5f07bb52e0c8e9a507b093cf4fa1982575aee84d58af4ff02",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -3314,6 +3728,9 @@
   },
   "snow_traction/trac-sens-socks/v2_dynamic-sv00005-c0": {
    "digest": "1ccfc36b5bb4db494a2d36926b680a38e6c405d31a2d840127261d6889a1ba00",
+   "outcomes": [
+    "7233ed2df3d46ab800b3da1220c828b61d508753965d0fa142128a7d6bf5de6c"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -3338,6 +3755,9 @@
   },
   "snow_traction/trac-sens-socks/v2_dynamic-sv00005-c1": {
    "digest": "8b28ddb450663c94f5e03b213ef16640d11c4cc326a9d4ce7d93811442a5a5e5",
+   "outcomes": [
+    "b5dcde67cacde3cdb8730dc603777b032c200407099471f1218680c76d468aea"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -3440,6 +3860,9 @@
   },
   "vehicle_dynamics/dyn-exp1/v2_dynamic-st00000-c0": {
    "digest": "310955c5398ce2e2b585fca0582760e9a7de507b20d1f7d2e1739ab0bf000a01",
+   "outcomes": [
+    "73cfdd86fd8f53c581a4710c294dba9c103f011a3875fce6ee4558cfaeaa6b83"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.8766666666666667,
@@ -3464,6 +3887,9 @@
   },
   "vehicle_dynamics/dyn-exp1/v2_dynamic-st00001-c0": {
    "digest": "6ca5c380fa2d4ce4d1b101e154eede900286a15627c02f7a5acaeb3adf0164e4",
+   "outcomes": [
+    "a38d2ac30a316d50e65346aa6858a74a80cf9c8fa572bca91eded5c16a23495f"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.1,
@@ -3488,6 +3914,9 @@
   },
   "vehicle_dynamics/dyn-exp1/v2_dynamic-sv00000-c2": {
    "digest": "d77f5c9fff79d444dc2858bc6fa6c823b3e59a95f891e7b36109ee56be9b12d9",
+   "outcomes": [
+    "bf02c56012e98501b74c55f656f4b803c86883b118a1f3c31f71974b7a413bfc"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -3512,6 +3941,9 @@
   },
   "vehicle_dynamics/dyn-exp1/v2_dynamic-sv00003-c1": {
    "digest": "7c1649b0b738fa2af2131a23bec7e4a069189a64feda2a3898b2cc14f3cf0d21",
+   "outcomes": [
+    "fb712735815c7c88a8ab2f423fb97afcd8e121fb65206f0164e3b9496bb6f1dc"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -3536,6 +3968,9 @@
   },
   "vehicle_dynamics/dyn-exp1/v2_dynamic-sv00003-c3": {
    "digest": "3d32a62dda08b25e75f9588a802cf1d6e60fbf79a7ac1571a5bd738e8a36667e",
+   "outcomes": [
+    "d1eeafb7bcdff107776c47b4119ce49e469bad192756a77f2808cc5e9efab1ab"
+   ],
    "quality": "eligible",
    "targets": {
     "braking_exceedance_rate": "nan",
@@ -3560,6 +3995,9 @@
   },
   "vehicle_dynamics/dyn-exp1/v2_dynamic-sv00005-c0": {
    "digest": "27411287262e58b2ae252eee71dbbea7b47c2bd7391fa4633bb6d09e470b5d55",
+   "outcomes": [
+    "081f0dcdaa6a0d1128934814d8e4825f6d3e84eaf6dace496bc64d51272b29d7"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.0,
@@ -3584,6 +4022,9 @@
   },
   "vehicle_dynamics/dyn-exp1/v2_dynamic-sv00005-c1": {
    "digest": "03cbe9a8c28b29461a9680dd81a5c63a21639a2f849f06d888555826645ff3c2",
+   "outcomes": [
+    "8e8b457d3afc94107f88d31a86034583b365aceb799bb254ec7e308fb11cebfa"
+   ],
    "quality": "unresolved",
    "targets": {
     "braking_exceedance_rate": 0.03,
@@ -3608,6 +4049,7 @@
   },
   "windows/fresh_snow/0/0": {
    "digest": "1f63faaf430d704e9b5265fa96df27763da462fd578670a8bd45cf2755aa5d93",
+   "outcomes": "525d8f9e3413e197085617362cba814b74875eb7cd364d709998d159d6c3ea38",
    "quality": "eligible",
    "rates": {
     "braking": null,
@@ -3622,6 +4064,7 @@
   },
   "windows/fresh_snow/0/1": {
    "digest": "1f5148118fbefbba291598c0cf513bb38a659e29690313b8a8022b928416f8ca",
+   "outcomes": "8c9b18e5fd7380843be7e6a6a118b9f9fef530a9748f75682efde1b6c4df8003",
    "quality": "eligible",
    "rates": {
     "braking": null,
@@ -3636,6 +4079,7 @@
   },
   "windows/fresh_snow/1/0": {
    "digest": "e13b2c299aef8e73356844bfdf3eb86ed918708ad1b026f682df3612e01c3092",
+   "outcomes": "0d40ef187876af325d4d9293c3d8066fed74afc693680826825e88887fdb747b",
    "quality": "partial",
    "rates": {
     "braking": null,
@@ -3650,6 +4094,7 @@
   },
   "windows/fresh_snow/1/1": {
    "digest": "4a48714ca9db676b6f494a47d3a818c10e3c8024a28c899c94d91fa0a9d5e44d",
+   "outcomes": "0c4e67a68bce8064117c6775150b91ad4c8849785ced87e922d535004e8ef7c0",
    "quality": "unresolved",
    "rates": {
     "braking": null,
@@ -3664,6 +4109,7 @@
   },
   "windows/ice/0/0": {
    "digest": "db536119362b823f45daa84604f65d0ae4ad5fe69ef272bad6c39a6406cab561",
+   "outcomes": "c938dd2b6940bc3c6772f17fe5cdcb3def832c5b254eea8d7c4567e46b816414",
    "quality": "eligible",
    "rates": {
     "braking": null,
@@ -3678,6 +4124,7 @@
   },
   "windows/ice/0/1": {
    "digest": "1f5148118fbefbba291598c0cf513bb38a659e29690313b8a8022b928416f8ca",
+   "outcomes": "8c9b18e5fd7380843be7e6a6a118b9f9fef530a9748f75682efde1b6c4df8003",
    "quality": "eligible",
    "rates": {
     "braking": null,
@@ -3692,6 +4139,7 @@
   },
   "windows/ice/1/0": {
    "digest": "5a475655e08952fc18d0d6bca3071c8dba32e049e6e5158f6d757f9019369e14",
+   "outcomes": "0e3c83d74b8a5fdb1e5fe185b360955f4e3e23473af531cbbe2367e54c1f69a6",
    "quality": "partial",
    "rates": {
     "braking": null,
@@ -3706,6 +4154,7 @@
   },
   "windows/ice/1/1": {
    "digest": "4a48714ca9db676b6f494a47d3a818c10e3c8024a28c899c94d91fa0a9d5e44d",
+   "outcomes": "0c4e67a68bce8064117c6775150b91ad4c8849785ced87e922d535004e8ef7c0",
    "quality": "unresolved",
    "rates": {
     "braking": null,
@@ -3720,6 +4169,7 @@
   },
   "windows/reconstructed/0/0": {
    "digest": "ff69f6ed0b0e9f22be01f2c4ca788c8ad493a1c8774838703f4881c457ed9fb5",
+   "outcomes": "a5874d96f82996c28d37f517c0dbceba608e228b0387f4004853b8e9faad5182",
    "quality": "eligible",
    "rates": {
     "braking": null,
@@ -3734,6 +4184,7 @@
   },
   "windows/reconstructed/0/1": {
    "digest": "1f5148118fbefbba291598c0cf513bb38a659e29690313b8a8022b928416f8ca",
+   "outcomes": "8c9b18e5fd7380843be7e6a6a118b9f9fef530a9748f75682efde1b6c4df8003",
    "quality": "eligible",
    "rates": {
     "braking": null,
@@ -3748,6 +4199,7 @@
   },
   "windows/reconstructed/1/0": {
    "digest": "147c3c702fbcf8f6d66131c4e48e0345dd7c5fd9989153506857f1949cf90878",
+   "outcomes": "efa48c888277d69ff3a3eb144d52fca5ddd6a6dea1241a1308ff8b6cf6f5a276",
    "quality": "partial",
    "rates": {
     "braking": null,
@@ -3762,6 +4214,7 @@
   },
   "windows/reconstructed/1/1": {
    "digest": "e510840c9b98e1b2d424dbe01b9e6325876cd3ea3d9be6ce5852750718dcaf29",
+   "outcomes": "0c4e67a68bce8064117c6775150b91ad4c8849785ced87e922d535004e8ef7c0",
    "quality": "unresolved",
    "rates": {
     "braking": null,

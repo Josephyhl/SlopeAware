@@ -2,7 +2,8 @@
 
 Every physics version runs on fixed synthetic plan rows, live route windows and the 10C.6B
 validation scenarios with fixed seeds. On the platform that wrote the baseline the full outputs
-(trial tables included) must match bit for bit; elsewhere the route targets must match to 1e-9.
+(trial tables included) must match bit for bit; elsewhere every trial's discrete outcome must
+match exactly and the route targets to 1e-9.
 
 Regenerate only when a change of physics is intended:
     SLOPEAWARE_WRITE_BASELINE=1 pytest tests/test_physics_regression_11d.py
@@ -131,17 +132,23 @@ def _frame(df):
     return h.hexdigest()
 
 
+def _outcomes(df):
+    """Hash of the discrete trial outcomes (flags and counts), exact on every platform."""
+    return _frame(df[[c for c in df.columns if df[c].dtype.kind in "biu"]])
+
+
 def _digest(obj):
     return hashlib.sha256(json.dumps(_plain(obj), sort_keys=True).encode()).hexdigest()
 
 
 def _label(fn, overrides, row):
-    trials = []
+    trials, outcomes = [], []
     original = generation.simulate
 
     def capture(*a, **kw):
         result = original(*a, **kw)
         trials.append(_frame(result.trials))
+        outcomes.append(_outcomes(result.trials))
         return result
 
     with mock.patch.object(generation, "simulate", capture):
@@ -151,6 +158,7 @@ def _label(fn, overrides, row):
         quality=out["metadata"]["quality"],
         digest=_digest(out),
         trials=trials,
+        outcomes=outcomes,
     )
 
 
@@ -178,6 +186,9 @@ def _windows(inputs):
             out[key] = dict(
                 rates=_plain(res["rates"]),
                 quality=res["quality"],
+                outcomes=hashlib.sha256(
+                    b"".join(res["bits"][k].tobytes() for k in sorted(res["bits"]))
+                ).hexdigest(),
                 digest=_digest(
                     res | {"bits": {k: v.tobytes().hex() for k, v in res["bits"].items()}}
                 ),
@@ -246,6 +257,7 @@ def test_physics_matches_the_baseline(straight):  # noqa: F811
                 if isinstance(v, float) and isinstance(g[field][k], float) and v:
                     worst = max(worst, abs(g[field][k] - v) / abs(v))
         assert g.get("quality") == w.get("quality"), key
+        assert g.get("outcomes") == w.get("outcomes"), key  # no trial changes its outcome
     if not exact:  # evidence for the CI log: how close another platform comes to bit identity
         same = sum(got[k] == w for k, w in want.items())
         warnings.warn(
