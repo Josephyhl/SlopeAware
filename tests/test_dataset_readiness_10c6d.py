@@ -8,7 +8,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from slopeaware.dataset import generation
 from slopeaware.dataset import integrated_generation as ig
 from slopeaware.dataset.features import FULL_SCHEMA, SCHEMA, SCHEMA_7D, extract_7d, interior, schema
 from slopeaware.dataset.real_roads import describe
@@ -20,6 +19,7 @@ from slopeaware.experimental import snow_resistance as sr
 from slopeaware.friction.evidence import DRY, registry
 from slopeaware.pipeline import model as mi
 from slopeaware.risk.diagnostics import DEFAULT_FEATURES
+from slopeaware.risk.monte_carlo import Physics, current
 from slopeaware.roads import access
 from tests.test_model_integration import ROOT, VEHICLE, straight  # noqa: F401
 from tests.test_pipeline import dem  # noqa: F401
@@ -98,8 +98,13 @@ def test_material_map_values():
 
 def test_material_map_patch_and_share():
     with mm.applied("map-exp1"):
-        assert len(generation.registry("unpaved-v2-evidence")) > len(BASE)
-    assert generation.registry("unpaved-v2-evidence") is BASE
+        assert len(current().registry("unpaved-v2-evidence")) > len(BASE)
+    assert current().registry("unpaved-v2-evidence") is BASE
+    record = {}
+    p = mm.extend(Physics(), "map-exp1", record)
+    p.on_sections([])
+    assert record == {"mapped_distance_ratio": 0.0, "mapped_kinds": ""}
+    assert mm.extend(Physics(), "v2", record) == Physics()
     with pytest.raises(ValueError):
         mm.check("map-exp9")
 

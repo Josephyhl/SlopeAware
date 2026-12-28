@@ -1246,13 +1246,13 @@ def capture(cfg, row, road):
         seen.update(args=args, kw=kw, result=simulate(*args, **kw))
         return seen["result"]
 
-    mc.operating_balance, gen.simulate = record, keep
+    gen.simulate = keep
     try:
         start = time.perf_counter()
-        out = gen.run_one(cfg, row, road)
+        out = gen.run_one(cfg, row, road, mc.Physics(balance=record))
         seconds = time.perf_counter() - start
     finally:
-        mc.operating_balance, gen.simulate = balance, simulate
+        gen.simulate = simulate
     return out, calls, seen, seconds
 
 

@@ -6,18 +6,18 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from slopeaware.dataset import generation
 from slopeaware.experimental.label_candidates import (
     FROZEN_CANDIDATES,
     Candidate,
     applied,
     candidate_contacts,
+    extend,
 )
 from slopeaware.friction import mixed_surface
 from slopeaware.friction.evidence import registry
 from slopeaware.friction.model import friction_profile
 from slopeaware.friction.tires import TireConfiguration
-from slopeaware.risk.monte_carlo import Settings, simulate
+from slopeaware.risk.monte_carlo import Physics, Settings, current, simulate
 from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
 from slopeaware.roads.maintenance import MaintenanceObservation, MaintenancePolicy
 from slopeaware.simulation.geometry import generate_geometry
@@ -125,14 +125,17 @@ def test_each_candidate_changes_only_its_sections(c, untouched):
 
 
 def test_applied_restores_the_frozen_functions():
-    before = mixed_surface.candidates, generation.SurfaceParameters
+    before = current()
+    assert before.contacts is mixed_surface.candidates and before.compaction == 0
     with applied(Candidate(wet_ice_factor=1.0, compaction=0.02)):
-        assert mixed_surface.candidates is not before[0]
-        assert generation.SurfaceParameters(timestep_minutes=10).hourly_compaction_fraction == 0.02
-    assert (mixed_surface.candidates, generation.SurfaceParameters) == before
+        assert current().contacts is not before.contacts
+        assert current().compaction == 0.02
+    assert current() is before
     with pytest.raises(RuntimeError), applied(Candidate(slush_row=True)):
         raise RuntimeError
-    assert mixed_surface.candidates is before[0]
+    assert current() is before
+    assert mixed_surface.candidates is FROZEN_CANDIDATES
+    assert extend(Physics(), Candidate()) == Physics()  # the frozen logic changes nothing
 
 
 @pytest.mark.parametrize(

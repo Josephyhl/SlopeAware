@@ -90,7 +90,7 @@ Each tyre's ice row is a fixed triple (traction, braking, lateral) with a ±30 %
 
 ### What ice-exp1 changes
 
-ice-exp1 is applied by `ice_friction.applied("ice-exp1")`. It patches the registry the dataset path loads, so friction profiles, mixture contacts and Monte Carlo draws all see the same rows. Features are not affected (section 7 checks this).
+ice-exp1 is applied by `ice_friction.extend(physics, "ice-exp1")` (with-block form `ice_friction.applied`). It changes the registry the dataset path loads, so friction profiles, mixture contacts and Monte Carlo draws all see the same rows. Features are not affected (section 7 checks this).
 
 **1. Cold-ice braking level.** A tyre category gets a new level only if at least three whole-vehicle ABS stops on ice have a stated temperature of −6 to −1.5 °C.
 - The braking central is their median.

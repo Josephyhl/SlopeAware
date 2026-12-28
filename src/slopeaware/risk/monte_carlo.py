@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from itertools import islice
 from time import perf_counter
@@ -6,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from slopeaware.friction import mixed_surface
+from slopeaware.friction.evidence import registry
 from slopeaware.friction.model import simulate_friction
 from slopeaware.friction.parameters import DIRECTIONS, REGISTRY
 from slopeaware.friction.uncertainty import sample_bands
@@ -53,7 +57,7 @@ class Result:
     trials: pd.DataFrame
 
 
-def summarize(edges, locations, batches, frequency=0.5):
+def summarize(edges, locations, batches, frequency=0.5, targets=targets):
     parts = []
     totals = {}
     for trials, counts in batches:
@@ -117,6 +121,46 @@ def _snow_draws(draws, intervals, gap):
     return values
 
 
+@dataclass(frozen=True)
+class Physics:
+    """The replaceable parts of the label path. `Physics()` is the frozen v2 physics.
+
+    `simulate` uses the contact, snow, balance, interval-state and target functions; dataset
+    generation also uses the friction registry lookup, the surface compaction, the label-only
+    stops and the friction-section hook. Experimental versions derive theirs with `replace`.
+    """
+
+    contacts: Callable = mixed_surface.candidates
+    snow_draws: Callable = _snow_draws
+    balance: Callable = operating_balance
+    interval_states: Callable = interval_states
+    targets: Callable = targets
+    registry: Callable = registry
+    compaction: float = 0.0
+    label_stops: tuple = ()
+    on_sections: Callable | None = None
+
+
+_CURRENT = ContextVar("physics", default=Physics())
+
+
+def current():
+    """The physics of label-path calls that pass none: v2 unless a legacy `applying` block is
+    open in this thread or task."""
+    return _CURRENT.get()
+
+
+@contextmanager
+def applying(extend, *args, **kw):
+    """Block form of an experimental `extend` for code that passes no physics (historical
+    scripts). Context-local: other threads and tasks keep their own physics."""
+    token = _CURRENT.set(extend(current(), *args, **kw))
+    try:
+        yield
+    finally:
+        _CURRENT.reset(token)
+
+
 def simulate(
     vehicle,
     intervals,
@@ -135,14 +179,17 @@ def simulate(
     weights=None,
     registry=REGISTRY,
     driver=None,
+    physics=None,
 ):
     """Evaluate a synchronized Phase 6A route under steady forward travel.
 
     With a driver (speed_profile.Driver), speed_mps is the requested cruising speed and each
     interval uses the profile's local speed and acceleration instead. Friction lookups keep
-    the cruising speed, the profile's upper bound.
+    the cruising speed, the profile's upper bound. `physics` defaults to the v2 physics.
     """
     start = perf_counter()
+    if physics is None:
+        physics = current()
     if config is None:
         config = Settings(uncertainty="none" if mode == "evidence_only" else "combined")
     if mode == "evidence_only" and config.uncertainty != "none":
@@ -152,9 +199,7 @@ def simulate(
         raise ValueError("Mixed scenarios require synthetic mode")
     groups = []
     if mode == "synthetic":
-        groups = [
-            mixed_surface.candidates(s, speed_mps, weighting, weights, registry) for s in intervals
-        ]
+        groups = [physics.contacts(s, speed_mps, weighting, weights, registry) for s in intervals]
     mixture = mixed_surface_policy == "synthetic_mixture" and any(groups)
     if mixture and config.independent_control:
         raise ValueError("Contact mixtures require shared route draws")
@@ -205,7 +250,7 @@ def simulate(
             draws = list(islice(scenarios, len(mu)))
             eta = np.array([p.traction_utilization for _, p, _ in draws], float)[:, None]
             crr = np.array([p.crr for _, p, _ in draws], float)[:, None]
-            snow = _snow_draws(draws, intervals, vehicle.ground_clearance_mm)
+            snow = physics.snow_draws(draws, intervals, vehicle.ground_clearance_mm)
 
             def balance(indices, grades, normals, roll, acceleration, starting, requested=0.0):
                 added = snow[:, indices, int(starting)]
@@ -216,7 +261,7 @@ def simulate(
                 if not speed_mps and not starting:
                     added = np.zeros_like(added)
                     roll = 0.0
-                return operating_balance(
+                return physics.balance(
                     grades / 100,
                     roll,
                     added,
@@ -234,7 +279,7 @@ def simulate(
             )
             if speeds is not None:
                 margin = available - fx
-            states = interval_states(
+            states = physics.interval_states(
                 fx,
                 margin,
                 decel,
@@ -257,7 +302,7 @@ def simulate(
                 states["stop_locations"] = locations
             yield aggregate(edges, states, events, margin, u)
 
-    result = summarize(edges, locations, batches(), config.frequency)
+    result = summarize(edges, locations, batches(), config.frequency, physics.targets)
     for field in (
         "grade_pct",
         "curvature_per_m",

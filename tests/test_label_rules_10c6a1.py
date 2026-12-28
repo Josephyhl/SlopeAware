@@ -13,13 +13,14 @@ from slopeaware.experimental.label_candidates import FROZEN_CANDIDATES, Candidat
 from slopeaware.friction import mixed_surface
 from slopeaware.friction.evidence import registry
 from slopeaware.friction.parameters import REGISTRY
-from slopeaware.surface.state import SurfaceParameters
+from slopeaware.risk.monte_carlo import current
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "configs/experimental/label_v3_exp1.json"
 BASE = ROOT / "configs/dataset_v2_dynamic_50k.json"
 PLAN = ROOT / "data/experiments/label_sensitivity_10c6a/plan.pkl"
 DATA = ROOT / "data/datasets/v2_dynamic_50k"
+ROW = dict(vehicle_type="sedan", drivetrain="fwd", simulation_seed=1)
 
 
 def test_rule_versions():
@@ -74,27 +75,28 @@ def test_config_rejects_other_overrides(tmp_path, spec):
 def test_run_one_patches_only_inside_and_tags(monkeypatch):
     seen = {}
 
-    def fake(cfg, row, road):
-        seen["patched"] = mixed_surface.candidates is not FROZEN_CANDIDATES
+    def fake(cfg, row, road, physics=None, features=None):
+        seen["patched"] = (physics or current()).contacts is not FROZEN_CANDIDATES
         return dict(metadata={})
 
     monkeypatch.setattr(generation, "run_one", fake)
-    out = label_rules.run_one({"label_rules": "v3-exp1"}, None, None)
+    out = label_rules.run_one({"label_rules": "v3-exp1"}, ROW, None)
     assert seen["patched"] and out["metadata"]["label_rules"] == "v3-exp1"
     assert mixed_surface.candidates is FROZEN_CANDIDATES
-    assert label_rules.run_one({}, None, None)["metadata"]["label_rules"] == "v2"
+    assert label_rules.run_one({}, ROW, None)["metadata"]["label_rules"] == "v2"
 
 
 def test_coefficients_unchanged_under_v3(monkeypatch):
     before = (REGISTRY, registry("unpaved-v2-evidence"))
 
-    def fake(cfg, row, road):
+    def fake(cfg, row, road, physics=None, features=None):
+        physics = physics or current()
         assert (REGISTRY, registry("unpaved-v2-evidence")) == before
-        assert generation.SurfaceParameters is SurfaceParameters  # compaction not patched
+        assert physics.registry is registry and physics.compaction == 0  # compaction stays off
         return dict(metadata={})
 
     monkeypatch.setattr(generation, "run_one", fake)
-    label_rules.run_one({"label_rules": "v3-exp1"}, None, None)
+    label_rules.run_one({"label_rules": "v3-exp1"}, ROW, None)
 
 
 @pytest.mark.skipif(not PLAN.exists(), reason="plan cache from label_sensitivity_10c6a.py")

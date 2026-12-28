@@ -1,21 +1,18 @@
 """Experimental label candidates (Phase 10C.6A). Not used by production, datasets or the app.
 
 Each field of `Candidate` replaces one surface-to-friction definition of the frozen labels.
-`applied` patches the candidate into the unchanged label path for the duration of a
-with-block, so identical scenarios and seeds can be rerun. `Candidate()` is the frozen logic.
+`extend` derives the label physics of a candidate, so identical scenarios and seeds can be
+rerun. `Candidate()` is the frozen logic.
 """
 
-from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
-from unittest import mock
 
-from slopeaware.dataset import generation
 from slopeaware.friction import mixed_surface
 from slopeaware.friction.model import FrictionEstimate, _lookup
 from slopeaware.friction.parameters import DIRECTIONS, Band
+from slopeaware.risk.monte_carlo import applying
 from slopeaware.surface.classification import classify
-from slopeaware.surface.state import SurfaceParameters
 
 FROZEN_CANDIDATES = mixed_surface.candidates
 
@@ -104,23 +101,20 @@ def candidate_contacts(c: Candidate, section, speed_mps, weighting="equal", weig
     return frozen
 
 
-@contextmanager
+def extend(physics, c: Candidate):
+    """`physics` with candidate `c`'s mixture contacts and surface compaction."""
+    changes = {}
+    if c.wet_ice_factor is not None or c.slush_row or c.snow_over_packed is not None:
+        changes["contacts"] = partial(_contacts, c)
+    if c.compaction is not None:
+        changes["compaction"] = c.compaction
+    return replace(physics, **changes)
+
+
+def _contacts(c, s, v, w="equal", ws=None, registry=mixed_surface.REGISTRY):
+    return candidate_contacts(c, s, v, w, ws, registry=registry)
+
+
 def applied(c: Candidate):
-    """Patch candidate `c` into the label path (mixture contacts, surface parameters)."""
-    with mock.patch.object(
-        mixed_surface,
-        "candidates",
-        lambda s, v, w="equal", ws=None, registry=mixed_surface.REGISTRY: candidate_contacts(
-            c, s, v, w, ws, registry=registry
-        ),
-    ):
-        if c.compaction is None:
-            yield
-            return
-        params = partial(_compacting, c.compaction)
-        with mock.patch.object(generation, "SurfaceParameters", params):
-            yield
-
-
-def _compacting(fraction, **kw):
-    return SurfaceParameters(**(kw | {"hourly_compaction_fraction": fraction}))
+    """Candidate `c` for label-path calls that pass no physics, inside a with-block."""
+    return applying(extend, c)

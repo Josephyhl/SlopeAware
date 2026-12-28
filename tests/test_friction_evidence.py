@@ -157,5 +157,5 @@ def test_production_default_is_frozen_v1():
     from slopeaware.dataset import generation
 
     assert registry() is REGISTRY
-    assert 'cfg.get("friction_registry", "v1")' in inspect.getsource(generation.run_one)
+    assert 'cfg.get("friction_registry", "v1")' in inspect.getsource(generation.label)
     assert all(evidence_tier(p) == "synthetic_fixture" for p in REGISTRY)

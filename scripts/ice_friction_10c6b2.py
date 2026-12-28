@@ -44,8 +44,8 @@ from slopeaware.experimental import ice_friction as ice  # noqa: E402
 from slopeaware.experimental import vehicle_dynamics as vd  # noqa: E402
 from slopeaware.experimental.label_candidates import applied as applied_rules  # noqa: E402
 from slopeaware.experimental.label_rules import rule  # noqa: E402
-from slopeaware.friction import mixed_surface  # noqa: E402
 from slopeaware.friction.model import friction_profile  # noqa: E402
+from slopeaware.risk.monte_carlo import current  # noqa: E402
 from slopeaware.surface.state import SurfaceState  # noqa: E402
 from slopeaware.vehicle.forces import G  # noqa: E402
 from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION  # noqa: E402
@@ -87,7 +87,7 @@ def contacts(tire, temp, water=0.0, model="v2", rules="v2"):
         speed_mps=8.0,
     )[0]
     with applied_rules(rule(rules)) if rules != "v2" else nullcontext():
-        cs = mixed_surface.candidates(sec, 8.0, "equal", None, tab)
+        cs = current().contacts(sec, 8.0, "equal", None, tab)
     pairs = [(c.condition, c.estimate, c.weight) for c in cs] or [("ice", sec.estimate, 1.0)]
     return [
         (k, e.traction.central, e.braking.central, e.lateral.central)

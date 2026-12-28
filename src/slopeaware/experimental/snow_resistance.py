@@ -33,29 +33,17 @@ No settling or metamorphism is modelled. Density is not an ML feature: live infe
 observe it, so labels are marginal over this prior.
 """
 
-import json
-from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
-from pathlib import Path
+import threading
+from dataclasses import dataclass, replace
 from typing import NamedTuple
-from unittest import mock
 
 import numpy as np
 
-from slopeaware.dataset import generation
 from slopeaware.dataset.sampling import seed
-from slopeaware.risk import monte_carlo
 from slopeaware.risk.constraints import CATEGORIES, State
+from slopeaware.risk.monte_carlo import applying
 from slopeaware.vehicle.sensitivity import scaled_state
 from slopeaware.vehicle.snow_resistance import SnowModel
-
-from .ice_friction import MODELS as ICE
-from .ice_friction import applied as applied_ice
-from .label_candidates import applied as applied_rules
-from .label_rules import rule
-from .vehicle_dynamics import MODELS as DYNAMICS
-from .vehicle_dynamics import _Vehicle
-from .vehicle_dynamics import applied as applied_dynamics
 
 # Undeflected radius (m) of a typical tyre size per class (calc from the size designation).
 RADIUS_M = {
@@ -128,15 +116,6 @@ MODELS = {
     "snow-exp1-unbounded": SnowExp("snow-exp1-unbounded", bound=False),
     "snow-exp1-trials": SnowExp("snow-exp1-trials", resistance="v2", bound=False),
     "snow-exp2": SnowExp("snow-exp2", density_classes=DENSITY_CLASSES),
-}
-CONFIG_KEYS = {
-    "base",
-    "label_rules",
-    "vehicle_dynamics",
-    "ice_friction",
-    "snow_resistance",
-    "description",
-    "status",
 }
 
 
@@ -218,7 +197,8 @@ def uniforms(drawn, base=BASE):
 
 
 def snow_draws(m, vehicle_type, base=BASE, density=None):
-    """Replacement for monte_carlo._snow_draws: (coeff, start, remaining) per trial and interval.
+    """The label snow draws (in place of monte_carlo._snow_draws): (coeff, start, remaining) per
+    trial and interval.
 
     With m.bound, unsupported entries are masked and hold the lower bound; otherwise they are NaN.
     `density` (kg/m3) replaces the surface model's fresh density at constant SWE.
@@ -312,68 +292,55 @@ def known_exceedance(inner):
     return targets
 
 
-@contextmanager
-def applied(name, vehicle, base=BASE, density=None):
-    """Patch the label Monte Carlo for one simulation of `vehicle`; "v2" changes nothing."""
+class _PerThread(threading.local):
+    """The balance-to-states mask of the simulation running in this thread."""
+
+    def __init__(self):
+        self.values = {}
+
+    def __setitem__(self, key, value):
+        self.values[key] = value
+
+    def pop(self, key, default=None):
+        return self.values.pop(key, default)
+
+
+def extend(physics, name, vehicle, base=BASE, density=None):
+    """`physics` with snow model `name` for `vehicle`; "v2" changes nothing.
+
+    The lower-bound balance wraps `physics.balance`, so dyn-exp1 must be applied first.
+    """
     m = model(name)
     if m is None:
-        yield
-        return
+        return physics
     if bool(m.density_classes) != (density is not None):
         raise ValueError(f"{name} needs a density draw exactly when it has density classes")
-    holder = {}
-    with ExitStack() as stack:
-        patch = stack.enter_context
-        if m.resistance == "exp1":
-            patch(
-                mock.patch.object(
-                    monte_carlo, "_snow_draws", snow_draws(m, vehicle.vehicle_type, base, density)
-                )
-            )
-        if m.bound:
-            balance = bounded(monte_carlo.operating_balance, holder)
-            patch(mock.patch.object(monte_carlo, "operating_balance", balance))
-            states = bounded_states(monte_carlo.interval_states, holder)
-            patch(mock.patch.object(monte_carlo, "interval_states", states))
-        if m.trial_rule == "known_exceedance":
-            patch(mock.patch.object(monte_carlo, "targets", known_exceedance(monte_carlo.targets)))
-        yield
+    holder = _PerThread()
+    changes = {}
+    if m.resistance == "exp1":
+        changes["snow_draws"] = snow_draws(m, vehicle.vehicle_type, base, density)
+    if m.bound:
+        changes["balance"] = bounded(physics.balance, holder)
+        changes["interval_states"] = bounded_states(physics.interval_states, holder)
+    if m.trial_rule == "known_exceedance":
+        changes["targets"] = known_exceedance(physics.targets)
+    return replace(physics, **changes)
+
+
+def applied(name, vehicle, base=BASE, density=None):
+    """`extend` for label-path calls that pass no physics, inside a with-block."""
+    return applying(extend, name, vehicle, base, density)
 
 
 def load_config(path, root=None):
     """Base dataset config plus label-rules, dynamics, ice and snow versions, nothing else."""
-    path = Path(path)
-    root = Path(root) if root else path.resolve().parents[2]
-    spec = json.loads(path.read_text())
-    if set(spec) - CONFIG_KEYS or "base" not in spec or "snow_resistance" not in spec:
-        raise ValueError(f"Experimental config needs base and snow_resistance, got {sorted(spec)}")
-    model(spec["snow_resistance"])
-    rule(spec.get("label_rules", "v2"))
-    if spec.get("vehicle_dynamics", "v2") not in DYNAMICS:
-        raise ValueError("Unknown vehicle dynamics")
-    if spec.get("ice_friction", "v2") not in ICE:
-        raise ValueError("Unknown ice friction model")
-    cfg = json.loads((root / spec["base"]).read_text())
-    names = {"label_rules", "vehicle_dynamics", "ice_friction", "snow_resistance"}
-    if names & set(cfg):
-        raise ValueError("Base config already names experimental versions")
-    if cfg.get("resistance") != "synthetic_depth":
-        raise ValueError("snow-exp1 replaces synthetic_depth drag only")
-    return cfg | {k: spec.get(k, "v2") for k in names}
+    from .integrated import load_versions
+
+    return load_versions(path, root, "snow_resistance")
 
 
 def run_one(cfg, row, road):
     """`generation.run_one` under the config's label rules, dynamics, ice and snow models."""
-    keys = ("label_rules", "vehicle_dynamics", "ice_friction", "snow_resistance")
-    names = {k: cfg.get(k, "v2") for k in keys}
-    vehicle = _Vehicle(row)
-    draw = density_draw(model(names["snow_resistance"]), row["simulation_seed"])
-    with (
-        applied_rules(rule(names["label_rules"])),
-        applied_dynamics(names["vehicle_dynamics"], vehicle),
-        applied_ice(names["ice_friction"]),
-        applied(names["snow_resistance"], vehicle, density=draw and draw[1]),
-    ):
-        out = generation.run_one(cfg, row, road)
-    out["metadata"] |= names | density_metadata(draw)
-    return out
+    from .integrated import run_versions
+
+    return run_versions(cfg, row, road, "snow_resistance")

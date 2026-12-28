@@ -10,6 +10,7 @@ import pytest
 
 from slopeaware.experimental import vehicle_dynamics as vd
 from slopeaware.risk import monte_carlo
+from slopeaware.risk.monte_carlo import Physics, current
 from slopeaware.vehicle.dynamics import operating_balance
 from slopeaware.vehicle.forces import G
 
@@ -129,13 +130,15 @@ class _V:
 
 
 def test_applied_patches_and_restores():
-    assert monte_carlo.operating_balance is operating_balance
+    assert current().balance is operating_balance
     with vd.applied("v2", _V()):
-        assert monte_carlo.operating_balance is operating_balance
+        assert current().balance is operating_balance
     with pytest.raises(RuntimeError), vd.applied("dyn-exp1", _V()):
-        assert monte_carlo.operating_balance is not operating_balance
+        assert current().balance is not operating_balance
         raise RuntimeError
+    assert current().balance is operating_balance
     assert monte_carlo.operating_balance is operating_balance
+    assert vd.extend(Physics(), "v2", _V()) == Physics()
 
 
 def test_patched_balance_segments_and_starts():

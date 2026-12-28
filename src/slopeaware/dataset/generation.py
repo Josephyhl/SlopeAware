@@ -7,11 +7,10 @@ from time import perf_counter
 import numpy as np
 import pandas as pd
 
-from slopeaware.friction.evidence import registry
 from slopeaware.friction.model import friction_profile
 from slopeaware.friction.tires import TireConfiguration
 from slopeaware.risk.constraints import PHYSICAL
-from slopeaware.risk.monte_carlo import Settings, simulate
+from slopeaware.risk.monte_carlo import Settings, current, simulate
 from slopeaware.surface.local import local_features
 from slopeaware.surface.simulation import simulate_route
 from slopeaware.surface.state import SurfaceParameters, SurfaceState
@@ -56,7 +55,9 @@ def peak_mib():
     )
 
 
-def prepare_features(cfg, row, road):
+def prepare_features(cfg, row, road, physics=None, features=None):
+    """Surface simulation and features of one row. `features` replaces the 7C extractor."""
+    physics = current() if physics is None else physics
     end = pd.Timestamp(row["analysis_time"])
     weather, events, weather_hash = weather_history(row, cfg)
     surface, trace = surface_profile(row, road[2], weather, events)
@@ -64,17 +65,17 @@ def prepare_features(cfg, row, road):
         surface,
         weather,
         end,
-        initial_states(row, surface, weather),
+        initial_states(row, surface, weather, physics.compaction),
         local_weather=local_weather(row, surface, weather),
     )
     states = {a: h[-1].state for a, h in histories.items()}
-    features = extract(row, road, surface, weather, end, states)
-    return features, end, surface, states, trace, weather_hash
+    values = (features or extract)(row, road, surface, weather, end, states)
+    return values, end, surface, states, trace, weather_hash
 
 
-def initial_states(row, surface, weather):
+def initial_states(row, surface, weather, compaction=0.0):
     """Patches change section parameters or initial storage, never the simulated end state."""
-    params = SurfaceParameters(hourly_compaction_fraction=0, timestep_minutes=10)
+    params = SurfaceParameters(hourly_compaction_fraction=compaction, timestep_minutes=10)
     t0, air = weather.timestamp[0], weather.air_temperature_c[0]
     initial = {}
     for part in surface.intervals:
@@ -129,9 +130,32 @@ def unsupported_reasons(sections, route):
     return reasons
 
 
-def run_one(cfg, row, road):
+def run_one(cfg, row, road, physics=None, features=None):
+    """Features and Monte Carlo labels of one plan row under `physics` (default v2)."""
+    physics = current() if physics is None else physics
     geometry, profile, _ = road
-    features, end, surface, states, trace, weather_hash = prepare_features(cfg, row, road)
+    prepared = prepare_features(cfg, row, road, physics, features)
+    out, _ = label(cfg, row, road, prepared, physics)
+    _, end, surface, states, _, _ = prepared
+    if cfg.get("local_features"):
+        out["local"] = local_features(surface, profile, geometry, states)
+    if cfg.get("speed_profile"):
+        speed, driver = kmh_to_mps(row["speed_kmh"]), DRIVERS[cfg["speed_profile"]]
+        out["kinematics"] = geometry_features(geometry, profile) | kinematic_features(
+            surface, profile, geometry, states, speed, driver
+        )
+    return out
+
+
+def label(cfg, row, road, prepared, physics=None):
+    """Monte Carlo labels of one prepared row: the output without local features or kinematics,
+    and the simulation result. The physics' label-only stops join the surface here."""
+    physics = current() if physics is None else physics
+    geometry, profile, _ = road
+    features, end, surface, states, trace, weather_hash = prepared
+    if physics.label_stops:
+        stops = set(surface.stop_locations_m or ()) | set(physics.label_stops)
+        surface = replace(surface, stop_locations_m=tuple(sorted(stops)))
     v = VehicleConfiguration(
         row["vehicle_type"],
         row["drivetrain"],
@@ -141,7 +165,7 @@ def run_one(cfg, row, road):
     )
     speed = kmh_to_mps(row["speed_kmh"])
     driver = DRIVERS[cfg["speed_profile"]] if cfg.get("speed_profile") else None
-    table = registry(cfg.get("friction_registry", "v1"))
+    table = physics.registry(cfg.get("friction_registry", "v1"))
     sections = friction_profile(
         row["road_id"],
         surface,
@@ -152,6 +176,8 @@ def run_one(cfg, row, road):
         speed_mps=speed,
         registry=table,
     )
+    if physics.on_sections is not None:
+        physics.on_sections(sections)
     effective = cfg["resistance"] == "effective"
     model = (
         SnowModel("disabled")
@@ -178,6 +204,7 @@ def run_one(cfg, row, road):
         mode="synthetic",
         registry=table,
         driver=driver,
+        physics=physics,
         **cfg.get("contact", {}),
         config=Settings(
             cfg["samples"], row["simulation_seed"], cfg["mc_batch_size"], cfg["uncertainty"]
@@ -248,14 +275,7 @@ def run_one(cfg, row, road):
         preset_clearance_mm=v.ground_clearance_mm,
         quality=status,
     )
-    out = dict(features=features, targets=targets, diagnostics=route, metadata=meta)
-    if cfg.get("local_features"):
-        out["local"] = local_features(surface, profile, geometry, states)
-    if driver is not None:
-        out["kinematics"] = geometry_features(geometry, profile) | kinematic_features(
-            surface, profile, geometry, states, speed, driver
-        )
-    return out
+    return dict(features=features, targets=targets, diagnostics=route, metadata=meta), result
 
 
 def worker(task):

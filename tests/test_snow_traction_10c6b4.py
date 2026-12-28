@@ -8,12 +8,13 @@ from statistics import median
 import numpy as np
 import pytest
 
-from slopeaware.dataset import generation
 from slopeaware.experimental import ice_friction as ice
 from slopeaware.experimental import snow_traction as st
+from slopeaware.friction.evidence import registry
+from slopeaware.risk.monte_carlo import Physics, current
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = generation.registry("unpaved-v2-evidence")
+BASE = registry("unpaved-v2-evidence")
 SENS = ("trac-sens-low", "trac-sens-high", "trac-sens-socks")
 
 
@@ -30,13 +31,16 @@ def test_models_and_identity():
     assert st.table(BASE, None) is BASE
     with pytest.raises(ValueError):
         st.model("trac-exp1")
-    saved = generation.registry
+    saved = current().registry
     with st.applied("v2"):
-        assert generation.registry is saved
+        assert current().registry is saved
     with pytest.raises(RuntimeError), st.applied("trac-sens-low"):
-        assert generation.registry is not saved
+        assert current().registry is not saved
         raise RuntimeError
-    assert generation.registry is saved
+    assert current().registry is saved
+    assert st.extend(Physics(), "trac-sens-low").registry("unpaved-v2-evidence") is (
+        st.registry_for(BASE, "trac-sens-low")
+    )
 
 
 def test_only_snow_traction_rows_change():
@@ -89,7 +93,7 @@ def test_socks_ratio():
 
 def test_composes_with_ice_model():
     with ice.applied("ice-exp1"), st.applied("trac-sens-low"):
-        both = _rows(generation.registry("unpaved-v2-evidence"))
+        both = _rows(current().registry("unpaved-v2-evidence"))
     ice_only = _rows(ice.registry_for(BASE, "ice-exp1"))
     low = _rows(st.registry_for(BASE, "trac-sens-low"))
     old = _rows(BASE)

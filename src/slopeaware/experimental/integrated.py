@@ -18,20 +18,20 @@ the 7D features (dataset.features.extract_7d).
 "v2" names the frozen versions of every module. Pavement reconstruction (Phase 10C.5A) stays
 separate: it is not a label-path module and no config key reaches it.
 
-`applied` enters the patches in one fixed order. Order matters: dyn-exp1 replaces
-`monte_carlo.operating_balance` and calls the frozen balance directly, so snow-exp1's
-lower-bound wrapper must be entered after it to wrap it.
+`extend` composes the label physics in one fixed order. Order matters: dyn-exp1 replaces the
+balance and calls the frozen balance directly, so snow-exp1's lower-bound wrapper must come
+after it to wrap it.
 """
 
 import json
-from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from slopeaware.dataset import generation
-from slopeaware.risk import monte_carlo
+from slopeaware.risk.monte_carlo import applying, current
 
 from . import (
     ice_friction,
+    label_candidates,
     label_rules,
     material_map,
     signals,
@@ -39,7 +39,6 @@ from . import (
     snow_traction,
     vehicle_dynamics,
 )
-from .label_candidates import applied as applied_rules
 from .vehicle_dynamics import _Vehicle
 
 NAMES = (*snow_traction.NAMES, "material_map", "signals")
@@ -91,35 +90,38 @@ def check(names):
     return dict(names)
 
 
-@contextmanager
-def applied(names, vehicle, density=None, record=None):
-    """Enter every module patch for one simulation of `vehicle`, in the required order.
+def extend(physics, names, vehicle, density=None, record=None):
+    """`physics` under module versions `names` for one simulation of `vehicle`, in the required
+    order.
 
     The material map comes last so that its cover rows copy the ice and traction models' asphalt
     rows. `density` is the snow-exp2 fresh-snow density draw (kg/m3); `record` collects the
     material map's mapped share.
     """
     names = check(names)
-    with ExitStack() as stack:
-        stack.enter_context(applied_rules(label_rules.rule(names["label_rules"])))
-        stack.enter_context(vehicle_dynamics.applied(names["vehicle_dynamics"], vehicle))
-        stack.enter_context(ice_friction.applied(names["ice_friction"]))
-        stack.enter_context(
-            snow_resistance.applied(names["snow_resistance"], vehicle, density=density)
-        )
-        stack.enter_context(snow_traction.applied(names["snow_traction"]))
-        stack.enter_context(material_map.applied(names["material_map"], record))
-        yield
+    physics = label_candidates.extend(physics, label_rules.rule(names["label_rules"]))
+    physics = vehicle_dynamics.extend(physics, names["vehicle_dynamics"], vehicle)
+    physics = ice_friction.extend(physics, names["ice_friction"])
+    physics = snow_resistance.extend(physics, names["snow_resistance"], vehicle, density=density)
+    physics = snow_traction.extend(physics, names["snow_traction"])
+    return material_map.extend(physics, names["material_map"], record)
+
+
+def applied(names, vehicle, density=None, record=None):
+    """`extend` for label-path calls that pass no physics, inside a with-block."""
+    return applying(extend, names, vehicle, density, record)
 
 
 def patched():
-    """The label-path callables currently in force (for composition checks)."""
+    """The label-path callables in force for calls without physics (for composition checks)."""
+    p = current()
     return dict(
-        operating_balance=monte_carlo.operating_balance,
-        snow_draws=monte_carlo._snow_draws,
-        interval_states=monte_carlo.interval_states,
-        targets=monte_carlo.targets,
-        registry=generation.registry,
+        operating_balance=p.balance,
+        snow_draws=p.snow_draws,
+        interval_states=p.interval_states,
+        targets=p.targets,
+        registry=p.registry,
+        candidates=p.contacts,
     )
 
 
@@ -132,37 +134,88 @@ def load_config(path, root=None):
 
 def compose(spec, root):
     """`load_config` for a parsed spec; `root` resolves its base config."""
-    root = Path(root)
     if set(spec) - CONFIG_KEYS or "base" not in spec or "physics" not in spec:
         raise ValueError(f"Integrated config needs base and physics, got {sorted(spec)}")
     names = versions(spec["physics"], spec.get("snow_traction", "v2"))
-    cfg = json.loads((root / spec["base"]).read_text())
-    if (set(NAMES) | {"physics"}) & set(cfg):
-        raise ValueError("Base config already names experimental versions")
-    if names["snow_resistance"] != "v2" and cfg.get("resistance") != "synthetic_depth":
-        raise ValueError("snow-exp1 replaces synthetic_depth drag only")
+    cfg = _base(root, spec["base"], names["snow_resistance"] != "v2")
     return cfg | names | {"physics": spec["physics"]}
 
 
-def run_one(cfg, row, road):
-    """`generation.run_one` under the config's module versions; tags them in the metadata."""
-    names = check({k: cfg.get(k, "v2") for k in NAMES})
-    draw = snow_resistance.density_draw(
-        snow_resistance.model(names["snow_resistance"]), row["simulation_seed"]
-    )
+def load_versions(path, root, own):
+    """A single-module experimental config: its base dataset config plus the versions of `own` and
+    the modules before it in NAMES (label_rules ... snow_traction), each "v2" when not named."""
+    path = Path(path)
+    spec = json.loads(path.read_text())
+    keys = NAMES[: NAMES.index(own) + 1]
+    if set(spec) - {"base", "description", "status", *keys} or {"base", own} - set(spec):
+        raise ValueError(f"Experimental config needs base and {own} only, got {sorted(spec)}")
+    names = {k: spec.get(k, "v2") for k in keys}
+    check(V2 | names)
+    drag = own == "snow_resistance" or names.get("snow_resistance", "v2") != "v2"
+    return _base(root or path.resolve().parents[2], spec["base"], drag) | names
+
+
+def _base(root, base, snow_drag):
+    cfg = json.loads((Path(root) / base).read_text())
+    if (set(NAMES) | {"physics"}) & set(cfg):
+        raise ValueError("Base config already names experimental versions")
+    if snow_drag and cfg.get("resistance") != "synthetic_depth":
+        raise ValueError("snow-exp1 replaces synthetic_depth drag only")
+    return cfg
+
+
+def _setup(cfg, row, keys=NAMES, density=None):
+    """Versions, density draw, signal stops, mapped-share record and physics of one row; modules
+    outside `keys` stay v2.
+
+    `density` (class, kg/m3) replaces the snow-exp2 prior draw (live windows).
+    """
+    names = check(V2 | {k: cfg.get(k, "v2") for k in keys})
+    m = snow_resistance.model(names["snow_resistance"])
+    if density is None:
+        draw = snow_resistance.density_draw(m, row["simulation_seed"])
+    else:
+        draw = density if m and m.density_classes else None
     stops = signals.active(names["signals"], row)
-    version = cfg.get("feature_version")
     record = {}
-    with (
-        applied(names, _Vehicle(row), density=draw and draw[1], record=record),
-        signals.applied(stops, version, signals.positions(row) if version == "7D" else None),
-    ):
-        out = generation.run_one(cfg, row, road)
-    out["metadata"] |= (
+    physics = extend(current(), names, _Vehicle(row), draw and draw[1], record)
+    return names, draw, stops, record, signals.extend(physics, stops)
+
+
+def _tags(cfg, names, draw, stops, record):
+    return (
         names
         | {"physics": cfg.get("physics", "custom")}
         | snow_resistance.density_metadata(draw)
         | ({"active_signal_stops": len(stops)} if names["signals"] != "v2" else {})
         | record
     )
+
+
+def run_one(cfg, row, road):
+    """`generation.run_one` under the config's module versions; tags them in the metadata."""
+    names, draw, stops, record, physics = _setup(cfg, row)
+    version = cfg.get("feature_version")
+    features = signals.extractor(version, signals.positions(row) if version == "7D" else None)
+    out = generation.run_one(cfg, row, road, physics, features)
+    out["metadata"] |= _tags(cfg, names, draw, stops, record)
     return out
+
+
+def run_versions(cfg, row, road, own):
+    """`generation.run_one` under the config's versions of `own` and the modules before it in
+    NAMES; tags them and the snow density draw in the metadata."""
+    keys = NAMES[: NAMES.index(own) + 1]
+    names, draw, _, _, physics = _setup(cfg, row, keys)
+    out = generation.run_one(cfg, row, road, physics)
+    out["metadata"] |= {k: names[k] for k in keys} | snow_resistance.density_metadata(draw)
+    return out
+
+
+def label(cfg, row, road, prepared, density=None):
+    """`generation.label` of a prepared live window under the config's module versions:
+    (tagged output, simulation result)."""
+    names, draw, stops, record, physics = _setup(cfg, row, density=density)
+    out, result = generation.label(cfg, row, road, prepared, physics)
+    out["metadata"] |= _tags(cfg, names, draw, stops, record)
+    return out, result

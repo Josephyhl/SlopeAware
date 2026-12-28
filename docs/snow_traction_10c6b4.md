@@ -186,7 +186,7 @@ Results are in `independent.csv`.
 How the variants are applied:
 
 - Bands scale with their central. Braking, lateral, ice, wet, dry and packed traction rows are unchanged, except packed socks in `trac-sens-socks`.
-- `applied(name)` patches `generation.registry` and composes with `ice-exp1`.
+- `extend(physics, name)` wraps the registry lookup of the label physics and composes with `ice-exp1`; `applied(name)` is its with-block form (Phase 11D, [physics_architecture_11d.md](physics_architecture_11d.md)).
 - `run_one` composes label rules, dynamics, ice, snow drag and traction.
 - The config is `configs/experimental/snow_traction_sens.json` (`trac-sens-low`, status "experimental sensitivity").
 
