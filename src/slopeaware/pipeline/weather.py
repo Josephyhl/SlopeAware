@@ -10,6 +10,7 @@ import pandas as pd
 from ..maps.client import GeoServiceError
 from ..weather import sources as src
 from ..weather.timeline import hourly, indicators, location_series, route_samples
+from .overlap import Tasks, overlapping
 
 HISTORY_H = 72
 AFTER_H = 24
@@ -50,14 +51,37 @@ def clean(value):
     return value
 
 
-def nws_points(ctx, samples):
-    """Grid cell, grid metadata and station list URL per sample; None if NWS has no data."""
-    out = []
-    for p in samples:
+def sample_spacing(length_m):
+    return max(1250.0, length_m / 24)
+
+
+def nws_points(ctx, places):
+    """Grid cell, grid metadata and station list URL per (lat, lon)."""
+
+    def fetch(place):
         ctx.check()
-        url = f"{src.NWS}/points/{p.lat:.4f},{p.lon:.4f}"
-        out.append(ctx.client.get_json(url, max_age_s=STATIC_S)["properties"])
-    return out
+        lat, lon = place
+        url = f"{src.NWS}/points/{lat:.4f},{lon:.4f}"
+        return ctx.client.get_json(url, max_age_s=STATIC_S)["properties"]
+
+    return overlapping(fetch, places)
+
+
+def early_nws_points(ctx, points):
+    """Look up the regularly spaced samples while the terrain, which adds the rest, is read.
+
+    The client caches the answers. Returns the error, if any, so that a service that is down is
+    not asked again.
+    """
+    d = points.distance_m
+    at = [int(np.abs(d - x).argmin()) for x in np.arange(0, d[-1], sample_spacing(float(d[-1])))]
+    at = list(dict.fromkeys([*at, len(d) - 1]))
+    try:
+        nws_points(ctx, [(points.lat[i], points.lon[i]) for i in at])
+    except GeoServiceError as error:
+        return error
+    except KeyError:  # reported by the weather stage, which reads the same answer
+        return None
 
 
 def station_frame(ctx, stations_url, start, end):
@@ -80,10 +104,24 @@ def station_frame(ctx, stations_url, start, end):
     return info, obs[obs.index <= end]
 
 
-def weather(ctx, points, z, focus, departure, now):
+def nws_grids(ctx, props):
+    """The parsed forecast of every grid cell in the point metadata."""
+    cells = list(dict.fromkeys((p["gridId"], p["gridX"], p["gridY"]) for p in props))
+
+    def fetch(key):
+        ctx.check()
+        url = f"{src.NWS}/gridpoints/{key[0]}/{key[1]},{key[2]}"
+        grid = ctx.client.get_json(url, max_age_s=ctx.weather_max_age_s)
+        return src.parse_nws_grid(grid, retrieved=ctx.client.fetched_at(url))
+
+    return dict(zip(cells, overlapping(fetch, cells)))
+
+
+def weather(ctx, points, z, focus, departure, now, early=lambda: None):
+    """Hourly frames per sample and the frontend fixture; `early` waits for early_nws_points."""
     d = points.distance_m
     hours = window(departure, now)
-    spacing = max(1250.0, float(d[-1]) / 24)
+    spacing = sample_spacing(float(d[-1]))
     samples = route_samples(
         d, points.lat, points.lon, z, focus, spacing, elevation_step_m=50 if d[-1] < 20e3 else 100
     )
@@ -98,39 +136,46 @@ def weather(ctx, points, z, focus, departure, now):
         past_days=int(np.clip(days_back, 1, 92)),
         forecast_days=int(np.clip(days_ahead, 1, 16)),
     )
-    body = ctx.client.get_json(src.OPEN_METEO, params, max_age_s=ctx.weather_max_age_s)
-    bodies = body if isinstance(body, list) else [body]
-    valid = pd.Timestamp(ctx.client.fetched_at(src.OPEN_METEO, params) or now)
-    om, om_cell = {}, []
-    for b in bodies:
-        key = (round(b["latitude"], 4), round(b["longitude"], 4))
-        om_cell.append(key)
-        if key not in om:
-            om[key] = src.parse_open_meteo(b, OM_PRODUCT, valid.isoformat(), split_at=valid)
-    ctx.progress("weather", 0.3)
 
-    nws, nws_cell, timezone, stations_url = {}, [None] * len(samples), None, None
-    try:
-        props = nws_points(ctx, samples)
-        timezone = props[0].get("timeZone")
-        stations_url = props[0].get("observationStations")
-        for i, p in enumerate(props):
-            key = (p["gridId"], p["gridX"], p["gridY"])
-            nws_cell[i] = key
-            if key not in nws:
-                ctx.check()
-                url = f"{src.NWS}/gridpoints/{key[0]}/{key[1]},{key[2]}"
-                grid = ctx.client.get_json(url, max_age_s=ctx.weather_max_age_s)
-                nws[key] = src.parse_nws_grid(grid, retrieved=ctx.client.fetched_at(url))
-    except (GeoServiceError, KeyError, ValueError) as error:
-        errors["nws"] = f"NWS forecast unavailable: {error}"
-        nws, nws_cell = {}, [None] * len(samples)
-    ctx.progress("weather", 0.7)
+    def sample_points():
+        error = early()
+        if error is not None:
+            raise error
+        return nws_points(ctx, [(p.lat, p.lon) for p in samples])
 
-    station, obs = None, None
-    if stations_url and hours[0] < valid:
+    with Tasks(ctx) as tasks:
+        props_task = tasks.start(sample_points)
+        grids_task = tasks.start(lambda: nws_grids(ctx, props_task.result()))
+        body = ctx.client.get_json(src.OPEN_METEO, params, max_age_s=ctx.weather_max_age_s)
+        bodies = body if isinstance(body, list) else [body]
+        valid = pd.Timestamp(ctx.client.fetched_at(src.OPEN_METEO, params) or now)
+        om, om_cell = {}, []
+        for b in bodies:
+            key = (round(b["latitude"], 4), round(b["longitude"], 4))
+            om_cell.append(key)
+            if key not in om:
+                om[key] = src.parse_open_meteo(b, OM_PRODUCT, valid.isoformat(), split_at=valid)
+        ctx.progress("weather", 0.3)
+
+        nws, nws_cell, timezone, station_task = {}, [None] * len(samples), None, None
         try:
-            station, obs = station_frame(ctx, stations_url, hours[0], min(hours[-1], valid))
+            props = tasks.result(props_task)
+            timezone = props[0].get("timeZone")
+            stations_url = props[0].get("observationStations")
+            if stations_url and hours[0] < valid:
+                station_task = tasks.start(
+                    station_frame, ctx, stations_url, hours[0], min(hours[-1], valid)
+                )
+            nws = tasks.result(grids_task)
+            nws_cell = [(p["gridId"], p["gridX"], p["gridY"]) for p in props]
+        except (GeoServiceError, KeyError, ValueError) as error:
+            errors["nws"] = f"NWS forecast unavailable: {error}"
+        ctx.progress("weather", 0.7)
+
+        station, obs = None, None
+        try:
+            if station_task is not None:
+                station, obs = tasks.result(station_task)
         except (GeoServiceError, KeyError, IndexError, ValueError) as error:
             errors["station"] = f"Station observations unavailable: {error}"
 

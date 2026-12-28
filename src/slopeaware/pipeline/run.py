@@ -14,10 +14,11 @@ from ..maps.client import GeoClient, GeoServiceError
 from ..maps.route import RoutePoints
 from . import model
 from .corridor import fetch_osm
-from .roads import roads
+from .overlap import Cancelled, Tasks
+from .roads import fetch_vtrans, roads
 from .surface import surface
-from .terrain import terrain
-from .weather import WeatherWindowError, clean, weather
+from .terrain import elevation, terrain
+from .weather import WeatherWindowError, clean, early_nws_points, weather, window
 
 STAGES = ("road_network", "terrain", "roads", "weather", "surface", "model")
 WEIGHTS = {
@@ -30,10 +31,6 @@ WEIGHTS = {
 }
 
 
-class Cancelled(Exception):
-    pass
-
-
 @dataclass
 class Context:
     client: GeoClient
@@ -44,14 +41,21 @@ class Context:
     on_progress: Callable[[str, float], None] = lambda stage, fraction: None
     cancelled: Callable[[], bool] = lambda: False
     timings: dict = field(default_factory=dict)
+    fractions: dict = field(default_factory=dict)
 
     def check(self):
         if self.cancelled():
             raise Cancelled()
 
     def progress(self, stage, fraction):
-        done = sum(WEIGHTS[s] for s in STAGES[: STAGES.index(stage)])
-        self.on_progress(stage, min(1.0, done + WEIGHTS[stage] * fraction))
+        """Record a stage's share and report the first unfinished stage with the whole share done.
+
+        Stages overlap, so the total adds up what each has done and never goes back.
+        """
+        self.fractions[stage] = max(fraction, self.fractions.get(stage, 0.0))
+        done = {s: self.fractions.get(s, 0.0) for s in STAGES}
+        current = next((s for s in STAGES if done[s] < 1.0), STAGES[-1])
+        self.on_progress(current, min(1.0, sum(WEIGHTS[s] * f for s, f in done.items())))
 
 
 def _stage(ctx, name, errors, fn, *args):
@@ -69,6 +73,15 @@ def _stage(ctx, name, errors, fn, *args):
         return None
     finally:
         ctx.timings[name] = round(time.perf_counter() - start, 2)
+        ctx.progress(name, 1.0)
+
+
+def _in_reach(departure, now):
+    try:
+        window(departure, now)
+    except WeatherWindowError:
+        return False
+    return True
 
 
 def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
@@ -85,35 +98,64 @@ def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
     frame = points.frame()
     errors, availability = {}, {}
 
-    got = _stage(ctx, "road_network", errors, fetch_osm, ctx.client, points)
-    osm_body, osm_time = got if got else ({"elements": []}, None)
+    with Tasks(ctx) as tasks:
+        # These need only the route, and mostly wait for different services.
+        osm = tasks.start(fetch_osm, ctx.client, points)
+        heights = tasks.start(elevation, ctx, points)
+        vtrans = tasks.start(fetch_vtrans, ctx, points)
+        nws = tasks.start(early_nws_points, ctx, points) if _in_reach(departure, now) else None
 
-    got = _stage(ctx, "terrain", errors, terrain, ctx, points, frame, osm_body)
-    if got is None:
-        return {
-            "errors": errors,
-            "timings": ctx.timings,
-            "terrain": None,
-            "availability": {},
-            "model_inputs": None,
+        got = _stage(ctx, "road_network", errors, tasks.result, osm)
+        osm_body, osm_time = got if got else ({"elements": []}, None)
+
+        got = _stage(
+            ctx,
+            "terrain",
+            errors,
+            lambda: terrain(ctx, points, frame, osm_body, tasks.result(heights)),
+        )
+        if got is None:
+            return {
+                "errors": errors,
+                "timings": ctx.timings,
+                "terrain": None,
+                "availability": {},
+                "model_inputs": None,
+            }
+        arrays, terrain_fixture, availability["terrain"] = got
+
+        got = _stage(
+            ctx,
+            "roads",
+            errors,
+            lambda: roads(ctx, points, osm_body, osm_time, tasks.result(vtrans)),
+        )
+        rows, road_fixture, availability["roads"] = got if got else (None, None, None)
+        road_rows = rows
+        if rows is None:
+            rows = [{"start_m": 0.0, "end_m": float(points.distance_m[-1]), "bridge": False}]
+
+        d = points.distance_m
+        focus = {
+            "Start": 0.0,
+            "Highest point": availability["terrain"]["highest_at_m"],
+            "Steepest climb": availability["terrain"]["max_uphill_at_m"],
+            "Steepest descent": availability["terrain"]["max_downhill_at_m"],
+            "Destination": float(d[-1]),
         }
-    arrays, terrain_fixture, availability["terrain"] = got
-
-    got = _stage(ctx, "roads", errors, roads, ctx, points, osm_body, osm_time)
-    rows, road_fixture, availability["roads"] = got if got else (None, None, None)
-    road_rows = rows
-    if rows is None:
-        rows = [{"start_m": 0.0, "end_m": float(points.distance_m[-1]), "bridge": False}]
-
-    d = points.distance_m
-    focus = {
-        "Start": 0.0,
-        "Highest point": availability["terrain"]["highest_at_m"],
-        "Steepest climb": availability["terrain"]["max_uphill_at_m"],
-        "Steepest descent": availability["terrain"]["max_downhill_at_m"],
-        "Destination": float(d[-1]),
-    }
-    got = _stage(ctx, "weather", errors, weather, ctx, points, arrays["z"], focus, departure, now)
+        got = _stage(
+            ctx,
+            "weather",
+            errors,
+            weather,
+            ctx,
+            points,
+            arrays["z"],
+            focus,
+            departure,
+            now,
+            lambda: tasks.result(nws) if nws else None,
+        )
     frames, valid, weather_fixture, availability["weather"] = got if got else (None,) * 4
 
     surface_fixture = inputs = model_inputs = None

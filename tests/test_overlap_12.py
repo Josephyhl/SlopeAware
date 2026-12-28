@@ -1,0 +1,244 @@
+"""Services asked at the same time (Phase 12C) and worker processes (12E)."""
+
+import threading
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import pandas as pd
+import pytest
+import rasterio
+
+from slopeaware.api.config import Settings
+from slopeaware.api.providers import make_client
+from slopeaware.elevation import dem as dem_module
+from slopeaware.elevation.dem import DemSource, sample_corridor
+from slopeaware.maps import GeoClient, GeoServiceError
+from slopeaware.pipeline import Cancelled, Context, analyze
+from slopeaware.pipeline import segmented as sg
+from slopeaware.pipeline.overlap import Tasks, overlapping
+from slopeaware.pipeline.run import STAGES
+from tests.test_pipeline import NOW, ROUTE_LAT, ROUTE_LON, FakeClient, dem  # noqa: F401
+from tests.test_real_route import FakeResponse
+from tests.test_real_terrain import dem_tile, to_lonlat  # noqa: F401
+
+DEPARTURE = NOW + pd.Timedelta(hours=12)
+
+
+# ------------------------------------------------------------- limits of the services
+
+
+class Slow:
+    """A service that takes `seconds` per request and records how many were open at once."""
+
+    def __init__(self, seconds=0.05, fail=()):
+        self.seconds, self.fail = seconds, list(fail)
+        self.lock, self.open, self.most, self.starts = threading.Lock(), Counter(), Counter(), []
+
+    def get(self, url, params=None, **_):
+        host = url.split("/")[2]
+        with self.lock:
+            self.starts.append((host, time.monotonic()))
+            self.open[host] += 1
+            self.most[host] = max(self.most[host], self.open[host])
+            status = self.fail.pop(0) if self.fail else 200
+        time.sleep(self.seconds)
+        with self.lock:
+            self.open[host] -= 1
+        return FakeResponse({"n": 1}, status)
+
+
+def _ask(client, host, count, threads=8):
+    with ThreadPoolExecutor(threads) as pool:
+        jobs = [pool.submit(client.get_json, f"https://{host}/{n}") for n in range(count)]
+        return [j.result() for j in jobs]
+
+
+def test_a_listed_host_overlaps_up_to_its_limit_and_keeps_the_spacing():
+    slow = Slow(0.1)
+    client = GeoClient(session=slow, host_min_interval_s={"a": 0.02}, host_overlap={"a": 3})
+    _ask(client, "a", 9)
+    starts = [t for _, t in slow.starts]
+    assert slow.most["a"] == 3
+    assert np.diff(starts).min() > 0.015
+
+
+def test_other_hosts_stay_at_one_request_with_a_pause_after_each():
+    slow = Slow(0.03)
+    client = GeoClient(session=slow, host_min_interval_s={"b": 0.02}, host_overlap={"a": 3})
+    _ask(client, "b", 5)
+    starts = [t for _, t in slow.starts]
+    assert slow.most["b"] == 1
+    assert np.diff(starts).min() > 0.045
+
+
+def test_a_retry_waits_and_counts_as_before():
+    slow = Slow(0.0, fail=[503, 503])
+    waits = []
+    client = GeoClient(session=slow, retries=2, retry_backoff_s=2.0, host_overlap={"a": 3},
+                       host_min_interval_s={"a": 0.0}, sleep=waits.append)  # fmt: skip
+    assert client.get_json("https://a/x") == {"n": 1}
+    assert waits == [2.0, 4.0] and client.stats["retries"] == 2
+
+
+def test_public_osm_and_catalog_services_never_overlap(tmp_path):
+    client = make_client(Settings(cache_dir=tmp_path))
+    assert set(client.host_overlap) == {"api.weather.gov", "maps.vtrans.vermont.gov"}
+    assert client.min_interval_s >= 1
+
+
+# ------------------------------------------------------------- waiting and cancelling
+
+
+def test_waiting_ends_as_soon_as_the_analysis_is_cancelled():
+    cancelled, release = threading.Event(), threading.Event()
+    ctx = Context(client=None, dem_cache=None, cancelled=cancelled.is_set)
+    threading.Timer(0.1, cancelled.set).start()
+    start = time.monotonic()
+    try:
+        with pytest.raises(Cancelled), Tasks(ctx) as tasks:
+            tasks.result(tasks.start(release.wait, 10))
+        assert time.monotonic() - start < 1
+    finally:
+        release.set()
+
+
+def test_overlapping_keeps_order_and_stops_after_a_failure():
+    assert overlapping(lambda n: n * n, range(20)) == [n * n for n in range(20)]
+    seen = []
+
+    def work(n):
+        seen.append(n)
+        time.sleep(0.02)
+        if n == 1:
+            raise ValueError("one")
+        return n
+
+    with pytest.raises(ValueError, match="one"):
+        overlapping(work, range(200))
+    time.sleep(0.1)
+    assert len(seen) < 20
+
+
+def _analysis(client, tmp_path, **k):
+    ctx = Context(client=client, dem_cache=tmp_path / "dem_cache", workers=2, **k)
+    return analyze(ctx, ROUTE_LAT, ROUTE_LON, DEPARTURE, now=NOW), ctx
+
+
+def test_progress_only_moves_forward_and_names_known_stages(dem, tmp_path):  # noqa: F811
+    seen = []
+    _analysis(FakeClient(dem), tmp_path, on_progress=lambda stage, f: seen.append((stage, f)))
+    shares = [f for _, f in seen]
+    assert shares == sorted(shares) and shares[-1] == 1.0
+    assert {s for s, _ in seen} <= {*STAGES, "done"}
+
+
+def test_each_service_failure_is_reported_once_and_the_rest_continues(dem, tmp_path):  # noqa: F811
+    client = FakeClient(dem)
+    asked = Counter()
+    real = client.get_json
+
+    def get_json(url, params=None, max_age_s=...):
+        host = url.split("/")[2]
+        asked[url] += 1
+        if host == "api.open-meteo.com":
+            raise GeoServiceError("open-meteo is down")
+        return real(url, params, max_age_s)
+
+    client.get_json = get_json
+    out, _ = _analysis(client, tmp_path)
+    assert "open-meteo is down" in out["errors"]["weather"]
+    assert out["terrain"] and out["road"] and out["weather"] is None and out["surface"] is None
+    assert max(asked.values()) == 1
+
+
+def test_cancelling_during_the_first_requests_raises(dem, tmp_path):  # noqa: F811
+    cancelled = threading.Event()
+    client = FakeClient(dem)
+    real = client.get_json
+
+    def get_json(url, params=None, max_age_s=...):
+        cancelled.set()
+        return real(url, params, max_age_s)
+
+    client.get_json = get_json
+    with pytest.raises(Cancelled):
+        _analysis(client, tmp_path, cancelled=cancelled.is_set)
+
+
+def test_a_failing_section_stops_the_others(dem, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(sg, "SINGLE_M", 1000.0)
+    monkeypatch.setattr(sg.sections, "SECTION_M", 1000.0)
+    monkeypatch.setattr(sg, "PAD_M", 200.0)
+    started, stopped = [], threading.Event()
+
+    def broken(ctx, lat, lon, departure, *a, eta, **k):
+        started.append(eta)
+        if eta == departure:
+            raise TypeError("a mistake in the first section")
+        while not ctx.cancelled():
+            time.sleep(0.01)
+        stopped.set()
+        raise Cancelled()
+
+    monkeypatch.setattr(sg, "analyze", broken)
+    ctx = Context(client=FakeClient(dem), dem_cache=tmp_path / "dem_cache")
+    with pytest.raises(TypeError):
+        sg.analyze_route(ctx, ROUTE_LAT, ROUTE_LON, DEPARTURE, 600.0, now=NOW)
+    assert stopped.wait(2) and len(started) <= 3
+
+
+# ------------------------------------------------------------- elevation reads
+
+
+def test_reading_threads_use_the_gdal_settings_and_open_a_tile_once(
+    dem_tile, tmp_path, monkeypatch  # noqa: F811
+):  # fmt: skip
+    path, west, north = dem_tile
+    lon, lat = to_lonlat(west + np.linspace(50, 250, 60), north - np.linspace(50, 150, 60))
+    opened, real = [], dem_module._open
+
+    def spy(url):
+        opened.append(rasterio.env.getenv())
+        return real(url)
+
+    monkeypatch.setattr(dem_module, "_open", spy)
+
+    def sample():
+        source = DemSource("tile", "1m", str(path))
+        return sample_corridor(lon, lat, [source], tmp_path / "c", chunk_points=10, workers=1)
+
+    # The API runs analyses in threads, where settings made in the main thread do not apply.
+    with ThreadPoolExecutor(1) as pool:
+        out = pool.submit(sample).result()
+    assert len(out.windows) == 6 and len(opened) == 1
+    assert opened[0]["GDAL_HTTP_TIMEOUT"] in ("60", 60)
+    assert opened[0]["GDAL_DISABLE_READDIR_ON_OPEN"] == "EMPTY_DIR"
+
+
+def test_a_source_without_values_falls_back_in_order(dem_tile, tmp_path):  # noqa: F811
+    path, west, north = dem_tile
+    lower = tmp_path / "lower.tif"
+    with rasterio.open(path) as src:
+        profile, values = src.profile, src.read(1)
+        values[values > 0] -= 100
+        values[values < 0] = 50.0
+    with rasterio.open(lower, "w", **profile) as dst:
+        dst.write(values, 1)
+    # The line crosses the hole in the first tile; "gone" is listed but cannot be opened.
+    lon, lat = to_lonlat(west + np.linspace(200, 380, 91), north - np.full(91, 305.0))
+    gone, first, second = (
+        DemSource(name, "1m", str(p))
+        for name, p in (("gone", tmp_path / "gone.tif"), ("tile", path), ("lower", lower))
+    )
+    out = sample_corridor(lon, lat, [gone, first, second], tmp_path / "c", chunk_points=20)
+    assert np.isfinite(out.elevation_m).all() and set(out.source_index) == {1, 2}
+    hole = out.source_index == 2
+    assert 4 <= hole.sum() <= 8 and np.ptp(np.flatnonzero(hole)) == hole.sum() - 1
+    alone = sample_corridor(lon[~hole], lat[~hole], [first], tmp_path / "d", chunk_points=20)
+    assert np.array_equal(out.elevation_m[~hole], alone.elevation_m)
+    assert [w["source"] for w in out.windows if "error" in w] == ["gone"] * 5
+
+
+# ------------------------------------------------------------- worker processes

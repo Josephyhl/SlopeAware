@@ -28,8 +28,8 @@ def _r(values, digits=2):
     return [None if not np.isfinite(v) else round(float(v), digits) for v in values]
 
 
-def terrain(ctx, points, frame, osm_body):
-    """Processed profile and its frontend fixture. Raises if the DEM leaves long gaps."""
+def elevation(ctx, points):
+    """3DEP elevation at every route point; needs nothing but the route."""
     lat, lon, d = points.lat, points.lon, points.distance_m
     bbox = (lon.min() - 0.002, lat.min() - 0.002, lon.max() + 0.002, lat.max() + 0.002)
     sources = usgs_3dep_sources(ctx.client, bbox)
@@ -37,7 +37,7 @@ def terrain(ctx, points, frame, osm_body):
         if s.url.startswith("http"):
             ctx.client.check_host(s.url)
     expected = max(1, int(np.ceil(len(d) / 120)))
-    sample = sample_corridor(
+    return sample_corridor(
         lon,
         lat,
         sources,
@@ -45,6 +45,11 @@ def terrain(ctx, points, frame, osm_body):
         workers=ctx.workers,
         on_window=lambda n: (ctx.check(), ctx.progress("terrain", min(0.95, n / expected))),
     )
+
+
+def terrain(ctx, points, frame, osm_body, sample):
+    """Processed profile and its frontend fixture. Raises if the DEM leaves long gaps."""
+    lat, lon, d = points.lat, points.lon, points.distance_m
     spans = structure_spans(lat, lon, d, structures(osm_body)) if osm_body else []
     p = process_profile(d, sample.elevation_m, spans)
     z, grade = p["elevation_m"], p["grade_pct"]

@@ -112,6 +112,9 @@ class GeoClient:
     ambiguity_m: float = 1000.0
     allowed_hosts: frozenset | None = None
     host_min_interval_s: dict = field(default_factory=dict)
+    host_overlap: dict = field(default_factory=dict)
+    """How many requests to a host may be open at once; one unless listed. The interval then
+    separates the starts of requests rather than the end of one and the start of the next."""
     session: requests.Session = field(default_factory=requests.Session)
     clock: object = time.monotonic
     sleep: object = time.sleep
@@ -192,8 +195,10 @@ class GeoClient:
 
         host = urlsplit(url).netloc
         with self._guard:
-            host_lock = self._host_locks.setdefault(host, threading.Lock())
-        with host_lock:
+            open_requests = self._host_locks.setdefault(
+                host, threading.Semaphore(max(1, self.host_overlap.get(host, 1)))
+            )
+        with open_requests:
             response = self._send(url, params, host)
         try:
             body = response.json()
@@ -208,13 +213,21 @@ class GeoClient:
             write_atomic(path, json.dumps({"url": url, "params": params, "body": body}))
         return body
 
+    def _wait_for_turn(self, host):
+        """Sleep until the host may be asked again, and take that turn."""
+        interval = self.host_min_interval_s.get(host, self.min_interval_s)
+        with self._guard:
+            now = self.clock()
+            start = max(now, self._last.get(host, -math.inf) + interval)
+            if self.host_overlap.get(host, 1) > 1:
+                self._last[host] = start
+        if start > now:
+            self.sleep(start - now)
+
     def _send(self, url, params, host):
         response = None
         for attempt in range(self.retries + 1):
-            interval = self.host_min_interval_s.get(host, self.min_interval_s)
-            wait = self._last.get(host, -math.inf) + interval - self.clock()
-            if wait > 0:
-                self.sleep(wait)
+            self._wait_for_turn(host)
             self.stats["requests"] += 1
             self.log.append(("network", url))
             try:
@@ -229,7 +242,8 @@ class GeoClient:
                     raise GeoServiceError(f"Request to {host} failed: {error}") from error
                 response = None
             finally:
-                self._last[host] = self.clock()
+                if self.host_overlap.get(host, 1) <= 1:
+                    self._last[host] = self.clock()
             if response is not None and response.status_code not in (429, 500, 502, 503, 504):
                 break
             if attempt < self.retries:

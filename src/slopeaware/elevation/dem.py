@@ -6,13 +6,16 @@ Windows are cached as GeoTIFFs with a manifest, which lets later runs work offli
 """
 
 import hashlib
+import itertools
 import json
 import math
 import threading
 import weakref
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +35,10 @@ CATALOG_URL = (
 # URL fragments of the staged 3DEP products, best first.
 PRODUCTS = {"1m": "/Elevation/1m/", "13": "/Elevation/13/TIFF/", "1": "/Elevation/1/TIFF/"}
 NOMINAL_RESOLUTION_M = {"1m": 1.0, "13": 10.0, "1": 30.0}
+
+
+# Windows one thread reads in a row: enough to share blocks, few enough to spread the work.
+GROUP_WINDOWS = 6
 
 
 class DemUnavailableError(RuntimeError):
@@ -116,6 +123,38 @@ def _open(path_or_url):
     return rasterio.open(f"/vsicurl/{path}" if path.startswith("http") else path)
 
 
+_held = threading.local()
+
+
+@contextmanager
+def _holding(settings):
+    """GDAL settings for this thread, with sources kept open until the block ends.
+
+    GDAL settings belong to a thread. A tile read for several windows is opened once, and the
+    blocks that neighbouring windows share are fetched once.
+    """
+    with rasterio.Env(**settings):
+        _held.sources = {}
+        try:
+            yield
+        finally:
+            for source in _held.sources.values():
+                source.close()
+            _held.sources = None
+
+
+@contextmanager
+def _source(url):
+    held = getattr(_held, "sources", None)
+    if held is None:
+        with _open(url) as source:
+            yield source
+        return
+    if url not in held:
+        held[url] = _open(url)
+    yield held[url]
+
+
 def bilinear(array, transform, x, y, nodata=None):
     """Bilinear interpolation between pixel centres; NaN if any neighbour is missing."""
     col, row = ~transform @ (np.asarray(x, float), np.asarray(y, float))
@@ -161,7 +200,8 @@ def sample_corridor(
 ):
     """Sample each point from the first covering source; fall back when a value is missing.
 
-    `workers` reads that many windows at once; `on_window(done)` reports progress.
+    `workers` reads that many windows at once; `on_window(done)` reports progress as windows
+    finish and may raise to stop the remaining ones.
     """
     lon, lat = np.asarray(lon, float), np.asarray(lat, float)
     if len(lon) != len(lat) or len(lon) == 0:
@@ -173,45 +213,110 @@ def sample_corridor(
     z = np.full(len(lon), np.nan)
     used = np.full(len(lon), -1)
     windows = []
-    env = rasterio.Env(
+    settings = dict(
         GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
         GDAL_HTTP_USERAGENT=user_agent,
         GDAL_HTTP_TIMEOUT="60",
         GDAL_HTTP_MAX_RETRY="3",
         CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
     )
-    with env:
+
+    def read(source, idx):
+        try:
+            return _read_window(source, lon[idx], lat[idx], cache_dir, buffer_m, offline)
+        except rasterio.errors.RasterioIOError as e:
+            # Catalog entries sometimes point at removed tiles; later sources fill in.
+            return {"source": source.name, "url": source.url, "error": str(e)}, None
+
+    def chunked(idx):
+        return [idx[a : a + chunk_points] for a in range(0, len(idx), chunk_points)]
+
+    covered = {}
+
+    def covers(j, idx):
+        if j not in covered:
+            covered[j] = sources[j].covers_many(lon, lat)
+        return idx[covered[j][idx]]
+
+    with _Reader(read, workers, settings) as reader:
+        # Each point's first covering source nearly always has its value, so all of those windows
+        # are read together. Where one does not, the sources after it start over in order.
+        expected, open_points = {}, np.arange(len(lon))
+        for j, source in enumerate(sources):
+            if not len(open_points):
+                break
+            expected[j] = covers(j, open_points)
+            open_points = np.setdiff1d(open_points, expected[j], assume_unique=True)
+            reader.start(j, source, chunked(expected[j]))
         for j, source in enumerate(sources):
             todo = np.flatnonzero(np.isnan(z))
-            todo = todo[source.covers_many(lon[todo], lat[todo])]
+            if not len(todo):
+                break
+            todo = covers(j, todo)
+            if not np.array_equal(todo, expected.get(j, ())):
+                reader.start(j, source, chunked(todo))
             if len(todo) == 0:
                 continue
-            chunks = [todo[a : a + chunk_points] for a in range(0, len(todo), chunk_points)]
-
-            def read(idx, source=source):
-                try:
-                    return _read_window(source, lon[idx], lat[idx], cache_dir, buffer_m, offline)
-                except rasterio.errors.RasterioIOError as e:
-                    # Catalog entries sometimes point at removed tiles; later sources fill in.
-                    return {"source": source.name, "url": source.url, "error": str(e)}, None
-
-            with ThreadPoolExecutor(max(1, workers)) as pool:
-                results = list(pool.map(read, chunks))
-            for idx, (record, window) in zip(chunks, results):
+            for idx, (record, window) in zip(chunked(todo), reader.results(j, on_window)):
                 windows.append(record)
-                if on_window:
-                    on_window(len(windows))
                 if window is None:
                     continue
                 array, transform, crs, nodata = window
-                x, y = Transformer.from_crs("EPSG:4326", crs, always_xy=True).transform(
-                    lon[idx], lat[idx]
-                )
+                x, y = _to_crs(crs).transform(lon[idx], lat[idx])
                 values = bilinear(array, transform, x, y, nodata)
                 ok = np.isfinite(values) & (values > -1000) & (values < 9000)
                 z[idx[ok]] = values[ok]
                 used[idx[ok]] = j
     return CorridorSample(z, used, list(sources), windows, _metadata(sources, used, windows))
+
+
+class _Reader:
+    """Reads the windows of several sources at once, neighbouring ones on the same thread."""
+
+    def __init__(self, read, workers, settings):
+        self.read, self.settings = read, settings
+        self.pool = ThreadPoolExecutor(max(1, workers), thread_name_prefix="dem")
+        self.stop, self.jobs, self.count = threading.Event(), {}, itertools.count(1)
+        self.done = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        # After an error the running reads end on their own, without holding up the caller.
+        self.stop.set()
+        self.pool.shutdown(wait=False, cancel_futures=True)
+
+    def start(self, key, source, chunks):
+        """Queue the windows of one source; replaces what was queued under the same key."""
+        for future in self.jobs.pop(key, ()):
+            future.cancel()
+        groups = [chunks[a : a + GROUP_WINDOWS] for a in range(0, len(chunks), GROUP_WINDOWS)]
+        self.jobs[key] = [self.pool.submit(self._group, source, group) for group in groups]
+
+    def _group(self, source, chunks):
+        out = []
+        with _holding(self.settings):
+            for chunk in chunks:
+                if self.stop.is_set():
+                    break
+                out.append(self.read(source, chunk))
+                self.done = next(self.count)
+        return out
+
+    def results(self, key, on_window):
+        """Windows in order; reports how many are read, of all sources, while waiting."""
+        pending = set(self.jobs[key])
+        while pending:
+            _, pending = wait(pending, timeout=0.2)
+            if on_window:
+                on_window(self.done)
+        return [window for future in self.jobs[key] for window in future.result()]
+
+
+@lru_cache(maxsize=16)
+def _to_crs(crs):
+    return Transformer.from_crs("EPSG:4326", crs, always_xy=True)
 
 
 def _read_window(source, lon, lat, cache_dir, buffer_m, offline):
@@ -260,8 +365,8 @@ def _cached_window(path, meta):
 
 
 def _download_window(source, lon, lat, buffer_m, path, meta):
-    with _open(source.url) as src:
-        x, y = Transformer.from_crs("EPSG:4326", src.crs, always_xy=True).transform(lon, lat)
+    with _source(source.url) as src:
+        x, y = _to_crs(src.crs).transform(lon, lat)
         pad = buffer_m + 2 * max(abs(src.res[0]), abs(src.res[1]))
         if src.crs.is_geographic:
             pad_y = pad / 111_320.0

@@ -69,7 +69,8 @@ def _second_section_fails(dem, tmp_path, monkeypatch):  # noqa: F811
     def flaky(ctx, lat, lon, *a, **k):
         calls.append(k["eta"])
         res = real(ctx, lat, lon, *a, **k)
-        return res | {"terrain": None} if len(calls) > 1 else res
+        second = k["eta"] > pd.Timestamp(DEPARTURE)  # sections overlap, so not by call order
+        return res | {"terrain": None} if second else res
 
     monkeypatch.setattr(sg, "analyze", flaky)
     monkeypatch.setattr(sections, "RETRY_S", 0.0)
