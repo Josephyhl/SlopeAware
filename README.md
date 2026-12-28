@@ -150,7 +150,7 @@ and the surface model run in a process pool. Terrain is required; any other stag
 job then finishes as `partial` with the error recorded and that data marked unavailable.
 
 ```sh
-pip install -e '.[api,dev]'
+pip install -e '.[api]'
 uvicorn slopeaware.api.app:create_app --factory --port 8000   # OpenAPI docs at /docs
 cd frontend && npm run dev                                      # Live mode at http://localhost:5173
 ```
@@ -947,3 +947,13 @@ python -m pytest
 ruff check .
 ruff format --check .
 ```
+
+| Install | Adds |
+|---|---|
+| `.` | Route analysis, the simulator and the frozen v1.0 model |
+| `.[api]` | The FastAPI backend |
+| `.[training]` | Optuna, LightGBM and CatBoost for the model search |
+| `.[research]` | Figures, Folium maps and the OSM extracts behind the real road windows |
+| `.[dev]` | All of the above, with pytest and ruff |
+
+The research scripts are indexed in [scripts/README.md](scripts/README.md).
