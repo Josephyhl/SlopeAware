@@ -1,4 +1,6 @@
 from collections.abc import Callable
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from itertools import islice
 from time import perf_counter
@@ -139,6 +141,26 @@ class Physics:
     on_sections: Callable | None = None
 
 
+_CURRENT = ContextVar("physics", default=Physics())
+
+
+def current():
+    """The physics of label-path calls that pass none: v2 unless a legacy `applying` block is
+    open in this thread or task."""
+    return _CURRENT.get()
+
+
+@contextmanager
+def applying(extend, *args, **kw):
+    """Block form of an experimental `extend` for code that passes no physics (historical
+    scripts). Context-local: other threads and tasks keep their own physics."""
+    token = _CURRENT.set(extend(current(), *args, **kw))
+    try:
+        yield
+    finally:
+        _CURRENT.reset(token)
+
+
 def simulate(
     vehicle,
     intervals,
@@ -167,9 +189,7 @@ def simulate(
     """
     start = perf_counter()
     if physics is None:
-        physics = Physics(
-            mixed_surface.candidates, _snow_draws, operating_balance, interval_states, targets
-        )
+        physics = current()
     if config is None:
         config = Settings(uncertainty="none" if mode == "evidence_only" else "combined")
     if mode == "evidence_only" and config.uncertainty != "none":

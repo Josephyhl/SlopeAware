@@ -9,13 +9,11 @@ version 7D), because live inference cannot know the signal phase.
 """
 
 import json
-from contextlib import contextmanager
 from dataclasses import replace
-from unittest import mock
+from functools import partial
 
 import numpy as np
 
-from slopeaware.dataset import generation
 from slopeaware.dataset.features import extract_7d, interior
 from slopeaware.dataset.sampling import seed
 
@@ -46,45 +44,13 @@ def active(name, row):
     return tuple(x for x, u in zip(found, rng.random(len(found)), strict=True) if u < p)
 
 
-@contextmanager
-def applied(stops=(), feature_version=None, signals=None):
-    """Add `stops` to the simulated surface only; with feature version 7D, export 7D features."""
-    original_prepare, original_extract = generation.prepare_features, generation.extract
-    patches = []
-    if feature_version == "7D":
+def extend(physics, stops=()):
+    """`physics` with `stops` added to the simulated surface only (label path)."""
+    return replace(physics, label_stops=tuple(stops)) if stops else physics
 
-        def extract(row, road, surface, weather, end, states):
-            return extract_7d(row, road, surface, weather, end, states, signals)
 
-        patches.append(mock.patch.object(generation, "extract", extract))
-    if stops:
-        kept = {}
-
-        def prepare(cfg, row, road):
-            features, end, surface, states, trace, weather_hash = original_prepare(cfg, row, road)
-            merged = tuple(sorted(set(surface.stop_locations_m or ()) | set(stops)))
-            kept["stops"] = surface.stop_locations_m
-            surface = replace(surface, stop_locations_m=merged)
-            return features, end, surface, states, trace, weather_hash
-
-        def unsignalled(fn):
-            def call(surface, *args, **kw):
-                return fn(replace(surface, stop_locations_m=kept["stops"]), *args, **kw)
-
-            return call
-
-        patches += [
-            mock.patch.object(generation, "prepare_features", prepare),
-            mock.patch.object(generation, "local_features", unsignalled(generation.local_features)),
-            mock.patch.object(
-                generation, "kinematic_features", unsignalled(generation.kinematic_features)
-            ),
-        ]
-    for p in patches:
-        p.start()
-    try:
-        yield
-    finally:
-        for p in reversed(patches):
-            p.stop()
-    assert generation.extract is original_extract
+def extractor(feature_version, signals=None):
+    """The feature extractor of `feature_version`: 7D with `signals`, else None (7C)."""
+    if feature_version != "7D":
+        return None
+    return partial(extract_7d, signals=signals)

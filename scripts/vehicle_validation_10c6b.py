@@ -33,7 +33,7 @@ from slopeaware.friction.evidence import registry  # noqa: E402
 from slopeaware.friction.model import FrictionEstimate, friction_profile  # noqa: E402
 from slopeaware.friction.parameters import Band  # noqa: E402
 from slopeaware.friction.tires import TireConfiguration  # noqa: E402
-from slopeaware.risk.monte_carlo import Settings, simulate  # noqa: E402
+from slopeaware.risk.monte_carlo import Settings, current, simulate  # noqa: E402
 from slopeaware.roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile  # noqa: E402
 from slopeaware.roads.maintenance import MaintenanceObservation, MaintenancePolicy  # noqa: E402
 from slopeaware.simulation.geometry import generate_geometry  # noqa: E402
@@ -172,15 +172,13 @@ RATES = [
 
 def central(cond, tire, rules="v2"):
     """Central (traction, braking, lateral) of the contact the label path uses, its weight."""
-    from slopeaware.friction import mixed_surface
-
     v = vehicle(tire=tire)
     sf = surface()
     sec = friction_profile(
         "r", sf, {0.0: state(cond)}, v.tire, T0, mode="synthetic", registry=TABLE, speed_mps=8.0
     )[0]
     with applied(rule(rules)) if rules != "v2" else nullcontext():
-        contacts = mixed_surface.candidates(sec, 8.0, "equal", None, TABLE)
+        contacts = current().contacts(sec, 8.0, "equal", None, TABLE)
     if not contacts:
         e = sec.estimate
         return [(cond, e.mu_traction, e.mu_braking, e.mu_lateral, 1.0)]

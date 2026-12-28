@@ -22,14 +22,13 @@ Evidence and its limits: docs/ice_friction_10c6b2.md, docs/dataset_readiness_10c
 """
 
 import json
-from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from statistics import median
-from unittest import mock
 
 from slopeaware.dataset import generation
 from slopeaware.friction.parameters import Band
+from slopeaware.risk.monte_carlo import applying
 
 from .label_candidates import applied as applied_rules
 from .label_rules import rule
@@ -232,15 +231,17 @@ def registry_for(base, name):
     return _CACHE[key][1]
 
 
-@contextmanager
-def applied(name):
-    """Patch the dataset path's registry lookup with the ice model; "v2" changes nothing."""
+def extend(physics, name):
+    """`physics` whose registry lookup carries the ice model; "v2" changes nothing."""
     if model(name) is None:
-        yield
-        return
-    original = generation.registry
-    with mock.patch.object(generation, "registry", lambda v="v1": registry_for(original(v), name)):
-        yield
+        return physics
+    inner = physics.registry
+    return replace(physics, registry=lambda v="v1": registry_for(inner(v), name))
+
+
+def applied(name):
+    """`extend` for label-path calls that pass no physics, inside a with-block."""
+    return applying(extend, name)
 
 
 def load_config(path, root=None):

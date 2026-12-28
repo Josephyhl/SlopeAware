@@ -11,6 +11,7 @@ import pytest
 from slopeaware.experimental import snow_resistance as sr
 from slopeaware.risk import monte_carlo
 from slopeaware.risk.constraints import CATEGORIES, State
+from slopeaware.risk.monte_carlo import Physics, current
 from slopeaware.vehicle.configuration import Assumptions
 from slopeaware.vehicle.dynamics import operating_balance
 from slopeaware.vehicle.sensitivity import parameter_draws
@@ -35,10 +36,10 @@ def test_models_and_identity():
         sr.model("snow-exp9")
     with pytest.raises(ValueError):
         sr.SnowExp("x", resistance="v2", bound=True)
-    saved = (monte_carlo._snow_draws, monte_carlo.operating_balance, monte_carlo.targets)
+    saved = current()
     with sr.applied("v2", _Kind("sedan")):
-        assert (monte_carlo._snow_draws, monte_carlo.operating_balance) == saved[:2]
-        assert monte_carlo.targets is saved[2]
+        assert current() is saved
+    assert sr.extend(Physics(), "v2", _Kind("sedan")) == Physics()
 
 
 class _Kind:
@@ -170,7 +171,7 @@ def test_label_path_deep_snow():
     with sr.applied("snow-exp1", v):
         new = vv.label(v, deep, 10, samples=40, uncertainty="none")
         flat = vv.label(v, deep, 0, samples=40, uncertainty="none")
-    assert monte_carlo.targets.__module__ == "slopeaware.risk.targets"
+    assert current().targets.__module__ == "slopeaware.risk.targets"
     assert new["route_exceedance_rate"] == 1.0 and new["route_coverage_ratio"] == 1.0
     assert np.isnan(flat["route_exceedance_rate"]) and flat["route_coverage_ratio"] == 0
     shallow = vv.state("fresh_snow", 10)
@@ -180,21 +181,17 @@ def test_label_path_deep_snow():
 
 
 def test_patches_restore_on_error():
-    saved = (
-        monte_carlo._snow_draws,
-        monte_carlo.operating_balance,
-        monte_carlo.interval_states,
-        monte_carlo.targets,
-    )
+    saved = current()
     with pytest.raises(RuntimeError), sr.applied("snow-exp1", _Kind("van")):
-        assert monte_carlo._snow_draws is not saved[0]
+        assert current().snow_draws is not saved.snow_draws
         raise RuntimeError
-    assert (
-        monte_carlo._snow_draws,
-        monte_carlo.operating_balance,
-        monte_carlo.interval_states,
-        monte_carlo.targets,
-    ) == saved
+    assert current() is saved
+    p = sr.extend(Physics(), "snow-exp1", _Kind("van"))
+    assert all(
+        getattr(p, k) is not getattr(saved, k)
+        for k in ("snow_draws", "balance", "interval_states", "targets")
+    )
+    assert monte_carlo._snow_draws is Physics().snow_draws
 
 
 def test_load_config(tmp_path):

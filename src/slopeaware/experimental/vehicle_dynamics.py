@@ -23,15 +23,14 @@ are unchanged. Only the labels change: features keep the v2 model.
 """
 
 import json
-from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import nan
 from pathlib import Path
 
 import numpy as np
 
 from slopeaware.dataset import generation
-from slopeaware.risk import monte_carlo
+from slopeaware.risk.monte_carlo import applying
 from slopeaware.vehicle.dynamics import operating_balance
 from slopeaware.vehicle.forces import G
 from slopeaware.vehicle.parameters import SYNTHETIC_UTILIZATION
@@ -167,7 +166,7 @@ def restart_grade_pct(mu, drivetrain, geo, crr, accel_mps2, **kw):
 
 
 def _balance(m, vehicle, base_eta):
-    """Replacement for monte_carlo.operating_balance under model m for one vehicle.
+    """The label balance (in place of operating_balance) under model m for one vehicle.
 
     The per-sample eta draw of v2 (base +/- half-width) is reused as a uniform u in [-1, 1] that
     moves phi (2WD) or the AWD coupling's rear fraction across its range, so v2 and dyn-exp1 runs
@@ -197,20 +196,18 @@ def _balance(m, vehicle, base_eta):
     return operating
 
 
-@contextmanager
-def applied(name, vehicle, base_eta=None):
-    """Patch the label balance for one simulation of `vehicle`; "v2" changes nothing."""
+def extend(physics, name, vehicle, base_eta=None):
+    """`physics` with the label balance of `vehicle` under model `name`; "v2" changes nothing."""
     m = model(name)
     if m is None:
-        yield
-        return
+        return physics
     base = SYNTHETIC_UTILIZATION[vehicle.drivetrain] if base_eta is None else base_eta
-    saved = monte_carlo.operating_balance
-    monte_carlo.operating_balance = _balance(m, vehicle, base)
-    try:
-        yield
-    finally:
-        monte_carlo.operating_balance = saved
+    return replace(physics, balance=_balance(m, vehicle, base))
+
+
+def applied(name, vehicle, base_eta=None):
+    """`extend` for label-path calls that pass no physics, inside a with-block."""
+    return applying(extend, name, vehicle, base_eta)
 
 
 def load_config(path, root=None):

@@ -9,16 +9,13 @@ probabilities.
 """
 
 import json
-from contextlib import ExitStack
 from dataclasses import replace
 from math import isfinite
 from pathlib import Path
 from time import perf_counter
-from unittest import mock
 
 import numpy as np
 
-from slopeaware.dataset import generation
 from slopeaware.risk.constraints import CATEGORIES, ROAD
 from slopeaware.risk.targets import precision
 from slopeaware.surface.state import SurfaceParameters, SurfaceState
@@ -178,33 +175,8 @@ def run_window(payload):
     """One window and vehicle under phys-exp2; returns what the route summary needs."""
     cfg, row, geometry, profile, surface, states, end, density = payload
     start = perf_counter()
-    captured = {}
-    original = generation.simulate
-
-    def prepare(*_):
-        return {}, end, surface, states, "[]", "live"
-
-    def capture(*a, **kw):
-        captured["result"] = result = original(*a, **kw)
-        return result
-
-    with ExitStack() as stack:
-        for name, value in (
-            ("prepare_features", prepare),
-            ("simulate", capture),
-            ("geometry_features", lambda *a, **k: {}),
-            ("kinematic_features", lambda *a, **k: {}),
-        ):
-            stack.enter_context(mock.patch.object(generation, name, value))
-        stack.enter_context(
-            mock.patch.object(
-                snow_resistance,
-                "density_draw",
-                lambda m, _: density if m and m.density_classes else None,
-            )  # fmt: skip
-        )
-        out = integrated.run_one(cfg, row, (geometry, profile, None))
-    result = captured["result"]
+    prepared = ({}, end, surface, states, "[]", "live")
+    out, result = integrated.label(cfg, row, (geometry, profile, None), prepared, density)
     t, route = result.trials, result.route
     bits = {
         k: np.packbits(

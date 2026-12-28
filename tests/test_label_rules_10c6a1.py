@@ -13,7 +13,7 @@ from slopeaware.experimental.label_candidates import FROZEN_CANDIDATES, Candidat
 from slopeaware.friction import mixed_surface
 from slopeaware.friction.evidence import registry
 from slopeaware.friction.parameters import REGISTRY
-from slopeaware.surface.state import SurfaceParameters
+from slopeaware.risk.monte_carlo import current
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "configs/experimental/label_v3_exp1.json"
@@ -74,8 +74,8 @@ def test_config_rejects_other_overrides(tmp_path, spec):
 def test_run_one_patches_only_inside_and_tags(monkeypatch):
     seen = {}
 
-    def fake(cfg, row, road):
-        seen["patched"] = mixed_surface.candidates is not FROZEN_CANDIDATES
+    def fake(cfg, row, road, physics=None, features=None):
+        seen["patched"] = (physics or current()).contacts is not FROZEN_CANDIDATES
         return dict(metadata={})
 
     monkeypatch.setattr(generation, "run_one", fake)
@@ -88,9 +88,10 @@ def test_run_one_patches_only_inside_and_tags(monkeypatch):
 def test_coefficients_unchanged_under_v3(monkeypatch):
     before = (REGISTRY, registry("unpaved-v2-evidence"))
 
-    def fake(cfg, row, road):
+    def fake(cfg, row, road, physics=None, features=None):
+        physics = physics or current()
         assert (REGISTRY, registry("unpaved-v2-evidence")) == before
-        assert generation.SurfaceParameters is SurfaceParameters  # compaction not patched
+        assert physics.registry is registry and physics.compaction == 0  # compaction stays off
         return dict(metadata={})
 
     monkeypatch.setattr(generation, "run_one", fake)

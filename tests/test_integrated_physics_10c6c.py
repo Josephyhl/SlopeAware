@@ -13,6 +13,7 @@ from slopeaware.experimental import vehicle_dynamics as vd
 from slopeaware.friction import mixed_surface
 from slopeaware.friction.model import friction_profile
 from slopeaware.risk import monte_carlo
+from slopeaware.risk.monte_carlo import Physics, current
 from slopeaware.vehicle.configuration import Assumptions
 from slopeaware.vehicle.sensitivity import parameter_draws
 
@@ -34,7 +35,7 @@ SEDAN = VV.vehicle("sedan", "fwd", "all_season")
 
 
 def _state():
-    return it.patched() | {"candidates": mixed_surface.candidates}
+    return it.patched()
 
 
 def test_versions():
@@ -74,11 +75,14 @@ def test_composition_order_and_restore():
     with pytest.raises(RuntimeError), it.applied(PHYS, SEDAN):
         raise RuntimeError
     assert _state() == saved
+    explicit = it.extend(Physics(), PHYS, SEDAN)  # the same composition, passed explicitly
+    assert explicit.balance.__qualname__ == "bounded.<locals>.operating"
+    assert monte_carlo.operating_balance is Physics().balance
 
 
 def test_no_double_counted_utilisation():
     with it.applied(PHYS, SEDAN):
-        r = monte_carlo.operating_balance(
+        r = current().balance(
             np.zeros(1), 0.012, np.zeros(1), np.array([0.6]), np.array([0.3]),
             np.array([0.3]), np.array([0.3]), np.ones(1), np.zeros(1),
         )  # fmt: skip
@@ -101,15 +105,14 @@ def test_snow_drag_counted_once():
 
 def test_wet_ice_single_contact():
     reg = VV.TABLE
-    with it.applied(PHYS, SEDAN):
-        from slopeaware.dataset import generation
-
-        reg = generation.registry("unpaved-v2-evidence")
-        sec = friction_profile(
-            "r", VV.surface(), {0.0: VV.state("wet_ice")}, SEDAN.tire, VV.T0,
-            mode="synthetic", registry=reg, speed_mps=8,
-        )[0]  # fmt: skip
-        contacts = mixed_surface.candidates(sec, 8.0, "equal", None, reg)
+    p = it.extend(Physics(), PHYS, SEDAN)
+    reg = p.registry("unpaved-v2-evidence")
+    sec = friction_profile(
+        "r", VV.surface(), {0.0: VV.state("wet_ice")}, SEDAN.tire, VV.T0,
+        mode="synthetic", registry=reg, speed_mps=8,
+    )[0]  # fmt: skip
+    contacts = p.contacts(sec, 8.0, "equal", None, reg)
+    assert mixed_surface.candidates(sec, 8.0, "equal", None, reg) != contacts
     assert [c.condition for c in contacts] == ["ice"]
     v2_ice = [p for p in VV.TABLE if p.condition == "ice" and p.direction == "braking"]
     exp_ice = [p for p in reg if p.condition == "ice" and p.direction == "braking"]

@@ -44,9 +44,8 @@ from slopeaware.experimental import integrated as it  # noqa: E402
 from slopeaware.experimental import snow_resistance as sr  # noqa: E402
 from slopeaware.experimental import snow_traction as st  # noqa: E402
 from slopeaware.experimental import vehicle_dynamics as vd  # noqa: E402
-from slopeaware.friction import mixed_surface  # noqa: E402
 from slopeaware.friction.model import friction_profile  # noqa: E402
-from slopeaware.risk import monte_carlo  # noqa: E402
+from slopeaware.risk.monte_carlo import current  # noqa: E402
 from slopeaware.surface.state import SurfaceState  # noqa: E402
 from slopeaware.vehicle.configuration import Assumptions  # noqa: E402
 from slopeaware.vehicle.dynamics import operating_balance  # noqa: E402
@@ -113,23 +112,23 @@ def integrity(_):
     OUT.mkdir(parents=True, exist_ok=True)
     out = {}
     v = vv.vehicle("sedan", "fwd", "all_season")
-    saved = it.patched() | {"candidates": mixed_surface.candidates}
+    saved = it.patched()
     with it.applied(PHYS, v):
-        inside = it.patched() | {"candidates": mixed_surface.candidates}
+        inside = it.patched()
         out["composition"] = {
             "operating_balance_chain": _chain(inside["operating_balance"]),
             "patched": {k: inside[k] is not saved[k] for k in inside},
         }
-    after = it.patched() | {"candidates": mixed_surface.candidates}
+    after = it.patched()
     out["restored"] = all(after[k] is saved[k] for k in saved)
     # Reversed order: snow-exp1 first, then dyn-exp1, loses the lower-bound wrapper.
     with sr.applied("snow-exp1", v), vd.applied("dyn-exp1", v):
-        out["reversed_order_chain"] = _chain(monte_carlo.operating_balance)
+        out["reversed_order_chain"] = _chain(current().balance)
 
     # Double counting. 1. Driven share replaces eta: FWD sedan on the level, u = 0.
     geo = vd.geometry("sedan", "fwd")
     with vd.applied("dyn-exp1", v):
-        r = monte_carlo.operating_balance(
+        r = current().balance(
             np.zeros(1), 0.012, np.zeros(1), np.array([0.6]), np.array([0.3]),
             np.array([0.3]), np.array([0.3]), np.ones(1), np.zeros(1),
         )  # fmt: skip
@@ -165,7 +164,7 @@ def integrity(_):
         v.tire, vv.T0, mode="synthetic", registry=reg, speed_mps=8,
     )[0]  # fmt: skip
     with it.applied(PHYS, v):
-        contacts = mixed_surface.candidates(sec, 8.0, "equal", None, reg)
+        contacts = current().contacts(sec, 8.0, "equal", None, reg)
     out["wet_ice"] = dict(
         contacts=[c.condition for c in contacts],
         braking=[c.estimate.mu_braking for c in contacts],

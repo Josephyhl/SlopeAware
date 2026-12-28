@@ -34,18 +34,17 @@ observe it, so labels are marginal over this prior.
 """
 
 import json
-from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
-from unittest import mock
 
 import numpy as np
 
 from slopeaware.dataset import generation
 from slopeaware.dataset.sampling import seed
-from slopeaware.risk import monte_carlo
 from slopeaware.risk.constraints import CATEGORIES, State
+from slopeaware.risk.monte_carlo import applying
 from slopeaware.vehicle.sensitivity import scaled_state
 from slopeaware.vehicle.snow_resistance import SnowModel
 
@@ -218,7 +217,8 @@ def uniforms(drawn, base=BASE):
 
 
 def snow_draws(m, vehicle_type, base=BASE, density=None):
-    """Replacement for monte_carlo._snow_draws: (coeff, start, remaining) per trial and interval.
+    """The label snow draws (in place of monte_carlo._snow_draws): (coeff, start, remaining) per
+    trial and interval.
 
     With m.bound, unsupported entries are masked and hold the lower bound; otherwise they are NaN.
     `density` (kg/m3) replaces the surface model's fresh density at constant SWE.
@@ -312,32 +312,44 @@ def known_exceedance(inner):
     return targets
 
 
-@contextmanager
-def applied(name, vehicle, base=BASE, density=None):
-    """Patch the label Monte Carlo for one simulation of `vehicle`; "v2" changes nothing."""
+class _PerThread(threading.local):
+    """The balance-to-states mask of the simulation running in this thread."""
+
+    def __init__(self):
+        self.values = {}
+
+    def __setitem__(self, key, value):
+        self.values[key] = value
+
+    def pop(self, key, default=None):
+        return self.values.pop(key, default)
+
+
+def extend(physics, name, vehicle, base=BASE, density=None):
+    """`physics` with snow model `name` for `vehicle`; "v2" changes nothing.
+
+    The lower-bound balance wraps `physics.balance`, so dyn-exp1 must be applied first.
+    """
     m = model(name)
     if m is None:
-        yield
-        return
+        return physics
     if bool(m.density_classes) != (density is not None):
         raise ValueError(f"{name} needs a density draw exactly when it has density classes")
-    holder = {}
-    with ExitStack() as stack:
-        patch = stack.enter_context
-        if m.resistance == "exp1":
-            patch(
-                mock.patch.object(
-                    monte_carlo, "_snow_draws", snow_draws(m, vehicle.vehicle_type, base, density)
-                )
-            )
-        if m.bound:
-            balance = bounded(monte_carlo.operating_balance, holder)
-            patch(mock.patch.object(monte_carlo, "operating_balance", balance))
-            states = bounded_states(monte_carlo.interval_states, holder)
-            patch(mock.patch.object(monte_carlo, "interval_states", states))
-        if m.trial_rule == "known_exceedance":
-            patch(mock.patch.object(monte_carlo, "targets", known_exceedance(monte_carlo.targets)))
-        yield
+    holder = _PerThread()
+    changes = {}
+    if m.resistance == "exp1":
+        changes["snow_draws"] = snow_draws(m, vehicle.vehicle_type, base, density)
+    if m.bound:
+        changes["balance"] = bounded(physics.balance, holder)
+        changes["interval_states"] = bounded_states(physics.interval_states, holder)
+    if m.trial_rule == "known_exceedance":
+        changes["targets"] = known_exceedance(physics.targets)
+    return replace(physics, **changes)
+
+
+def applied(name, vehicle, base=BASE, density=None):
+    """`extend` for label-path calls that pass no physics, inside a with-block."""
+    return applying(extend, name, vehicle, base, density)
 
 
 def load_config(path, root=None):

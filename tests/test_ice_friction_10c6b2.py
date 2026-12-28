@@ -7,9 +7,9 @@ from statistics import median
 
 import pytest
 
-from slopeaware.dataset import generation
 from slopeaware.experimental import ice_friction as ice
 from slopeaware.friction.evidence import registry
+from slopeaware.risk.monte_carlo import Physics, current
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = registry("unpaved-v2-evidence")
@@ -39,7 +39,7 @@ def test_v2_is_identity():
     assert ice.model("v2") is None
     assert ice.table(BASE, None) is BASE
     with ice.applied("v2"):
-        assert generation.registry("unpaved-v2-evidence") is BASE
+        assert current().registry("unpaved-v2-evidence") is BASE
     with pytest.raises(ValueError):
         ice.model("ice-exp2")
 
@@ -128,16 +128,18 @@ def test_unresolved_domain_unchanged():
 
 
 def test_applied_patches_and_restores():
-    original = generation.registry
+    original = current().registry
     with ice.applied("ice-exp1"):
-        assert generation.registry is not original
-        t = generation.registry("unpaved-v2-evidence")
+        assert current().registry is not original
+        t = current().registry("unpaved-v2-evidence")
         assert t is ice.registry_for(BASE, "ice-exp1")
         assert _rows(t) == _rows(TABLE)
-    assert generation.registry is original
+    assert current().registry is original
     with pytest.raises(RuntimeError), ice.applied("ice-exp1"):
         raise RuntimeError
-    assert generation.registry is original
+    assert current().registry is original
+    explicit = ice.extend(Physics(), "ice-exp1")
+    assert explicit.registry("unpaved-v2-evidence") is ice.registry_for(BASE, "ice-exp1")
 
 
 def test_downhill_hold_threshold_in_labels():

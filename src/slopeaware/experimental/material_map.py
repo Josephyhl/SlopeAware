@@ -19,13 +19,11 @@ Not mapped (stay unsupported, with a reason): wet unpaved (no measurements), dry
 chains or socks, loose sand, paving stones.
 """
 
-from contextlib import contextmanager
 from dataclasses import replace
-from unittest import mock
 
-from slopeaware.dataset import generation
 from slopeaware.friction.evidence import DRY, LATERAL_RATIO
 from slopeaware.friction.parameters import Band, Parameter
+from slopeaware.risk.monte_carlo import applying
 from slopeaware.roads.surface import SurfaceMaterial
 
 COVER = ("fresh_snow", "packed_snow", "ice", "slush")
@@ -127,30 +125,29 @@ def check(name):
         raise ValueError(f"Unknown material map {name!r}")
 
 
-@contextmanager
-def applied(name, record=None):
-    """Patch the dataset registry lookup with the mapped rows; "v2" changes nothing.
+def extend(physics, name, record=None):
+    """`physics` whose registry lookup carries the mapped rows; "v2" changes nothing.
 
     With `record` (a dict), the friction profile's mapped share and kinds are stored in it.
     """
     check(name)
     if MODELS[name] is None:
-        yield
-        return
-    current, profile = generation.registry, generation.friction_profile
+        return physics
+    inner = physics.registry
 
-    def capture(*args, **kw):
-        sections = profile(*args, **kw)
+    def capture(sections):
         if record is not None:
             record["mapped_distance_ratio"], kinds = mapped_share(sections)
             record["mapped_kinds"] = "+".join(kinds)
-        return sections
 
-    with (
-        mock.patch.object(generation, "registry", lambda v="v1": registry_for(current(v), name)),
-        mock.patch.object(generation, "friction_profile", capture),
-    ):
-        yield
+    return replace(
+        physics, registry=lambda v="v1": registry_for(inner(v), name), on_sections=capture
+    )
+
+
+def applied(name, record=None):
+    """`extend` for label-path calls that pass no physics, inside a with-block."""
+    return applying(extend, name, record)
 
 
 def mapped_share(sections):
