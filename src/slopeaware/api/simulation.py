@@ -211,4 +211,5 @@ class SimulationStore:
 
 def _cache_spec(request, where):
     v = request["vehicles"][where["vehicle"]] if "vehicle" in where else None
-    return json.dumps([v, request["surface"], request["trials"]], sort_keys=True)
+    assumptions = request.get("assumptions")
+    return json.dumps([v, request["surface"], request["trials"], assumptions], sort_keys=True)

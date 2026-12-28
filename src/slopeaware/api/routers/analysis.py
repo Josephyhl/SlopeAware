@@ -64,6 +64,20 @@ def vehicle_inputs(v):
     }
 
 
+def assumed(parts, assumptions):
+    """The model inputs under the request's assumptions, and where these took effect."""
+    if not assumptions:
+        return parts, []
+    parts, applied = section_estimates.assume(parts, [a.model_dump() for a in assumptions])
+    if not applied:
+        raise ApiError(
+            422,
+            "nothing_to_assume",
+            "Nothing is uncertain on that stretch, or the sources rule the material out",
+        )
+    return parts, applied
+
+
 @router.post("/api/analysis/{id}/estimate")
 def estimate(request: Request, id: str, body: EstimateRequest):
     """Frozen v1.0 model estimates for one finished analysis and up to 24 vehicles."""
@@ -83,7 +97,7 @@ def estimate(request: Request, id: str, body: EstimateRequest):
     if not info["available"]:
         raise ApiError(503, "model_unavailable", info["reason"])
     vehicles = [vehicle_inputs(v) for v in body.vehicles]
-    parts = job.model_inputs
+    parts, applied = assumed(job.model_inputs, body.assumptions)
     sections = found["result"]["sections"]
     gaps = section_estimates.unassessed(sections)
     try:
@@ -93,7 +107,12 @@ def estimate(request: Request, id: str, body: EstimateRequest):
     except ValueError as e:
         raise ApiError(422, "model_inputs_unavailable", str(e)) from e
     departure = parts[0]["inputs"]["departure"]
-    return out | {"departure_utc": departure.isoformat(), "analysis_id": id}
+    return out | {
+        "departure_utc": departure.isoformat(),
+        "analysis_id": id,
+        "assumptions": applied,
+        "unspecified_unpaved": section_estimates.unspecified(job.model_inputs),
+    }
 
 
 @router.get("/api/analysis/{id}/speed")

@@ -144,8 +144,12 @@ def domain():
 
 
 def road_limits():
-    """What a road alone may not exceed for an estimate, for `pipeline.model.divide`."""
-    dom = domain()
+    """What a road alone may not exceed for an estimate, for `pipeline.model.divide`; None if the
+    release is not installed."""
+    try:
+        dom = domain()
+    except (ModelUnavailable, FileNotFoundError):
+        return None
     slack = 1e-9
     return {
         "climb_pct": dom["max"]["max_uphill_grade_pct"] + slack,
@@ -213,6 +217,8 @@ def check(row, info, dom, noticed=None):
             "training roads were asphalt, gravel or dirt",
             "untrained_material",
         )
+    if info.get("assumed_share"):
+        add("limited", f"Rests on your assumption for {info['assumed_share']:.0%}", "assumption")
     at = info.get("at_m", {})
     for name, r in (dom if noticed is None else dom.iloc[noticed]).iterrows():
         v = row[name]

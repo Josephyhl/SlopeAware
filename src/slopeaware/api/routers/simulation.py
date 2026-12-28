@@ -4,7 +4,7 @@ from ..errors import ApiError
 from ..limits import limit
 from ..schemas import SimulationRequest, SimulationStatus
 from ..simulation import Busy
-from .analysis import find, vehicle_inputs
+from .analysis import assumed, find, vehicle_inputs
 
 router = APIRouter()
 
@@ -31,10 +31,13 @@ def simulate(request: Request, id: str, body: SimulationRequest):
         req["surface"] = {k: req["surface"][k] for k in ("mode", "scenario", "provider", "density")}
     elif body.surface.condition != "fresh_snow":
         req["surface"] = {"mode": "manual", "condition": body.surface.condition}
+    if body.assumptions:
+        req["assumptions"] = [a.model_dump() for a in body.assumptions]
+    parts, _ = assumed(job.model_inputs, body.assumptions)
     sections = found["result"]["sections"]
     try:
         sim = request.app.state.runtime["sims"].submit(
-            id, job.model_inputs, sections["distance_m"], sections["basic"], req
+            id, parts, sections["distance_m"], sections["basic"], req
         )
     except Busy as e:
         raise ApiError(503, "simulator_busy", str(e)) from e

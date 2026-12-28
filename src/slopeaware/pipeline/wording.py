@@ -42,6 +42,7 @@ CAUSES = {
     "surface_state": "Unknown surface state",
     "unknown_material": "Unknown road material",
     "untrained_material": "Road material without training data",
+    "assumption": "Assumed material or maintenance",
     "traction_device": "Tires and traction device",
     "traffic_signals": "Traffic signals",
     "deep_snow": "Deep snow",

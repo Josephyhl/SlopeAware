@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from . import model
 from .sections import at
 from .wording import cause, describe, summary
 
@@ -33,6 +34,43 @@ def section_windows(part, total, windows=None):
         if e - s > 1.0:
             where = {k: float(at(part, v)) for k, v in w.info.get("at_m", {}).items()}
             out.append(replace(w, start_m=s, end_m=e, info=w.info | {"at_m": where}))
+    return out
+
+
+def assume(parts, assumptions):
+    """The parts under assumed materials and maintenance (stretches in route distance), and the
+    stretches where they took effect. Nothing in the given parts changes."""
+    from ..ml.frozen import road_limits
+
+    out, applied = [], []
+    for p in parts:
+        (a, b), lo, k = p["core"], p["lo"], p.get("k", 1.0)
+        local = [
+            x | {"start_m": (x["start_m"] - lo) / k, "end_m": (x["end_m"] - lo) / k}
+            for x in assumptions
+        ]
+        inputs, where = model.assume(p["inputs"], local, road_limits())
+        out.append(p | {"inputs": inputs})
+        for x in where:
+            s, e = max(a, float(at(p, x["start_m"]))), min(b, float(at(p, x["end_m"])))
+            if e > s:
+                applied.append(x | {"start_m": s, "end_m": e})
+    return out, applied
+
+
+def unspecified(parts):
+    """Stretches known to be unpaved whose material no source names, and how certain that is."""
+    out = []
+    for p in parts:
+        a, b = p["core"]
+        for r in p["inputs"]["source"]["rows"]:
+            s, e = max(a, float(at(p, r["start_m"]))), min(b, float(at(p, r["end_m"])))
+            if r["surface_type"] != "unpaved" or r["material"] != "unknown" or e <= s:
+                continue
+            if out and s - out[-1]["end_m"] < 1 and out[-1]["status"] == r["surface_status"]:
+                out[-1]["end_m"] = e
+            else:
+                out.append({"start_m": s, "end_m": e, "status": r["surface_status"]})
     return out
 
 
@@ -198,12 +236,10 @@ def coverage(scenario, total, gaps=()):
 
 def speed(parts, cruise_kmh, driver, total):
     """The modelled speed along every analysed section, joined in route distance."""
-    from .model import route_speed
-
     d, v, stops, summaries = [], [], [], []
     slow_m = core_m = 0.0
     for p in parts:
-        out = route_speed(p["inputs"]["source"], cruise_kmh, driver)
+        out = model.route_speed(p["inputs"]["source"], cruise_kmh, driver)
         x = at(p, out.pop("distance_m"))
         y = np.asarray(out.pop("local_kmh"))
         a, b = p["core"]

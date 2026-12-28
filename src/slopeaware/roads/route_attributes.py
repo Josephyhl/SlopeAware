@@ -309,7 +309,8 @@ def frontend_fixture(rows, controls, provenance, cover, quality):
     keep = (
         "start_m", "end_m", "osm_way", "osm_confidence", "vtrans_confidence", "highway", "name",
         "ref", "surface_tag", "material", "material_source", "pavement", "pavement_source",
-        "surface_type", "surface_status", "vtrans_surface", "tracktype", "smoothness", "width_m", "width_basis", "lanes", "speed_limit_mph", "speed_limit_source",
+        "surface_type", "surface_status", "vtrans_surface", "tracktype",
+        "smoothness", "width_m", "width_basis", "lanes", "speed_limit_mph", "speed_limit_source",
         "vtrans_speed_limit_mph", "access", "access_source", "hgv", "maxlength_m", "oneway",
         "oneway_source", "bridge", "tunnel", "conditional_restrictions", "jurisdiction",
     )  # fmt: skip

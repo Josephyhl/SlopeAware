@@ -96,9 +96,31 @@ class ModelVehicle(Vehicle):
     speedKmh: float = Field(ge=1, le=130)
 
 
+class Assumption(BaseModel):
+    """What the user takes for true on one stretch; a material only counts where no source
+    confirms one."""
+
+    start_m: float = Field(ge=0)
+    end_m: float
+    material: (
+        Literal["asphalt", "concrete", "gravel", "compacted", "fine_gravel", "dirt", "ground"]
+        | None
+    ) = None
+    maintenance: Literal["none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h"] | None = None
+
+    @model_validator(mode="after")
+    def says_something(self):
+        if self.end_m <= self.start_m:
+            raise ValueError("end_m must be larger than start_m")
+        if not (self.material or self.maintenance):
+            raise ValueError("Give a material or a maintenance state")
+        return self
+
+
 class EstimateRequest(BaseModel):
     vehicles: list[ModelVehicle] = Field(min_length=1, max_length=24)
     provider: Literal["open_meteo", "nws"] = "open_meteo"
+    assumptions: list[Assumption] = Field(default=[], max_length=20)
 
 
 class SimVehicle(Vehicle):
@@ -128,6 +150,7 @@ class SimulationRequest(BaseModel):
     vehicles: list[SimVehicle] = Field(min_length=1, max_length=4)
     surface: ReconstructedSurface | ManualSurface = Field(discriminator="mode")
     trials: Literal[500, 2000] = 500
+    assumptions: list[Assumption] = Field(default=[], max_length=20)
 
 
 class SimulationStatus(BaseModel):

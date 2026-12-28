@@ -85,8 +85,8 @@ def _in_reach(departure, now):
 
 
 def _model_inputs(ctx, source, departure):
-    """Model inputs per window, the windows cut where the road alone is beyond the frozen model
-    (if the model is here), and enough to rebuild them for the simulator."""
+    """Model inputs per window, the windows cut where the road alone is beyond the frozen model,
+    and enough to rebuild them for the simulator."""
     from ..ml import frozen
 
     keys = ("points", "frame", "z", "rows", "controls", "unit_at", "units")
@@ -94,11 +94,7 @@ def _model_inputs(ctx, source, departure):
         *(source[k] for k in keys), departure, source["events"], ctx.pool, ctx.workers
     )
     inputs = {"rows": rows, "windows": wins, "departure": departure, "source": source}
-    try:
-        limits = frozen.road_limits()
-    except (frozen.ModelUnavailable, FileNotFoundError):
-        return inputs
-    return model.divide(inputs, limits)
+    return model.divide(inputs, frozen.road_limits())
 
 
 def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):

@@ -200,6 +200,9 @@ def windows(d, rows, controls, unit_at, window_m=WINDOW_M, edges=None):
             "signal_positions_m": tuple(
                 sorted({round(c["at_m"] - a, 3) for c in here if c["kind"] == "traffic_signals"})
             ),
+            "assumed_share": share(
+                lambda r: r.get("assumed_material") or r.get("assumed_maintenance")
+            ),
             "right_of_way_width_share": share(lambda r: r.get("width_basis") == "right_of_way"),
         }
         out.append(Window(n, a, b, sec_rows, cuts, sec_units, stops, info))
@@ -228,6 +231,7 @@ def physical(points, frame, z, wins, unit_inputs, end, events):
     shapes = {
         s: smoothed(frame.x_m.to_numpy(), frame.y_m.to_numpy(), spacing, s) for s in SMOOTHING_M
     }
+    # An interval with assumed maintenance keeps it under every scenario.
     scenarios = {s for u in unit_inputs.values() for p in u.values() for s in p["states"]}
     observed = {s: observation(s, end, events) for s in scenarios}
     for w in wins:
@@ -242,15 +246,15 @@ def physical(points, frame, z, wins, unit_inputs, end, events):
         for provider in ("open_meteo", "nws"):
             weather = unit_inputs[main_unit][provider]["weather"]
             for scenario in unit_inputs[main_unit][provider]["states"]:
-                obs = observed[scenario]
+                treated = [r.get("assumed_maintenance") or scenario for r in w.rows]
                 parts = [
-                    _interval(r, p - w.start_m, q - w.start_m, obs)
-                    for p, q, r in zip(w.cuts, w.cuts[1:], w.rows)
+                    _interval(r, p - w.start_m, q - w.start_m, observed[t])
+                    for p, q, r, t in zip(w.cuts, w.cuts[1:], w.rows, treated)
                 ]
                 surface = SurfaceProfile(float(dw[-1]), tuple(parts), w.stops)
                 states = {
-                    part.start_distance_m: unit_inputs[u][provider]["states"][scenario]
-                    for part, u in zip(surface.intervals, w.units)
+                    part.start_distance_m: unit_inputs[u][provider]["states"][t]
+                    for part, u, t in zip(surface.intervals, w.units, treated)
                 }
                 unknown = sum(
                     p.end_distance_m - p.start_distance_m
@@ -402,6 +406,8 @@ def divide(inputs, limits):
     the model can judge. `limits` are the model's own (ml.frozen.road_limits), the pieces are
     checked like any window, and windows without such a stretch keep their values.
     """
+    if limits is None:
+        return inputs
     src, wins = inputs["source"], inputs["windows"]
     d = src["points"].distance_m
     cuts = set()
@@ -455,3 +461,70 @@ def rebuilt(inputs, wins):
         fresh.index.names = KEYS
         rows = pd.concat([rows, fresh]) if len(rows) else fresh
     return inputs | {"rows": rows, "windows": wins}
+
+
+PAVED = {"asphalt", "concrete"}
+
+
+def _allows(row, material):
+    """Whether the sources leave room for assuming `material` here."""
+    if row["surface_type"] == "rock":
+        return False
+    if row["surface_status"] == "confirmed" and row["material"] != "unknown":
+        return False
+    paved = {"paved": True, "unpaved": False}.get(row["pavement"])
+    return paved is None or paved == (material in PAVED)
+
+
+def assumed_rows(rows, assumptions):
+    """Road rows with the assumptions put in, and the stretches where they took effect.
+
+    A material replaces only what no source confirms. The rows given are not changed.
+    """
+    applied = []
+    for a in assumptions:
+        out = []
+        for r in rows:
+            lo, hi = max(r["start_m"], a["start_m"]), min(r["end_m"], a["end_m"])
+            change = {}
+            if a.get("material") and _allows(r, a["material"]):
+                change["material"] = change["assumed_material"] = a["material"]
+            if a.get("maintenance"):
+                change["assumed_maintenance"] = a["maintenance"]
+            if hi <= lo or not change:
+                out.append(r)
+                continue
+            for s, e, extra in ((r["start_m"], lo, {}), (lo, hi, change), (hi, r["end_m"], {})):
+                if e > s:
+                    out.append(r | {"start_m": s, "end_m": e} | extra)
+            applied.append(
+                {
+                    "start_m": lo,
+                    "end_m": hi,
+                    "material": change.get("material"),
+                    "maintenance": change.get("assumed_maintenance"),
+                    "source": {k: r[k] for k in ("surface_type", "surface_status")},
+                }
+            )
+        rows = out
+    return rows, applied
+
+
+def assume(inputs, assumptions, limits):
+    """The inputs under assumed materials and maintenance, and where these took effect. Only the
+    windows they touch are built again."""
+    src = inputs["source"]
+    rows, applied = assumed_rows(src["rows"], assumptions)
+    if not applied:
+        return inputs, []
+    d = src["points"].distance_m
+    edges = {float(e) for w in inputs["windows"] for e in (w.start_m, w.end_m)}
+    planned = d[window_edges(d, z=src["z"])]
+    for a, b in zip(planned, planned[1:]):  # undo cuts that the assumption may make needless
+        if any(x["start_m"] < b and x["end_m"] > a for x in applied):
+            edges -= {e for e in edges if a < e < b}
+    src = src | {"rows": rows}
+    edges = np.searchsorted(d, sorted(edges))
+    wins = windows(d, rows, src["controls"], src["unit_at"], edges=edges)
+    out = rebuilt(inputs | {"source": src}, wins)
+    return divide(out, limits), applied
