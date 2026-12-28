@@ -51,8 +51,8 @@ def pick(scenarios):
 def case(name, mode, last_km, departure):
     from concurrent.futures import ProcessPoolExecutor
 
-    from slopeaware.api.app import make_client
     from slopeaware.api.config import Settings
+    from slopeaware.api.providers import make_client
     from slopeaware.pipeline import Context
     from slopeaware.pipeline.section_estimates import estimate
     from slopeaware.pipeline.segmented import analyze_route

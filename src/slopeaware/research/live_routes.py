@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..api.app import make_client
 from ..api.config import Settings as ApiSettings
+from ..api.providers import make_client
 from ..friction.model import friction_profile
 from ..friction.tires import TireConfiguration
 from ..maps.client import GeoClient

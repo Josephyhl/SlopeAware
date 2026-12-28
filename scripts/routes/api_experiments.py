@@ -60,8 +60,9 @@ def digest(obj):
 def run_one(name: str, departure: str) -> dict:
     from fastapi.testclient import TestClient
 
-    from slopeaware.api.app import create_app, make_client
+    from slopeaware.api.app import create_app
     from slopeaware.api.config import Settings
+    from slopeaware.api.providers import make_client
 
     settings = Settings()
     client = make_client(settings)
