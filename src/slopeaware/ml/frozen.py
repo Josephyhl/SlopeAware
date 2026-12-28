@@ -218,7 +218,7 @@ def check(row, info, dom, noticed=None):
             "untrained_material",
         )
     if info.get("assumed_share"):
-        add("limited", f"Rests on your assumption for {info['assumed_share']:.0%}", "assumption")
+        add("limited", f"Rests on an assumption for {info['assumed_share']:.0%}", "assumption")
     at = info.get("at_m", {})
     for name, r in (dom if noticed is None else dom.iloc[noticed]).iterrows():
         v = row[name]

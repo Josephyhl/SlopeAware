@@ -39,6 +39,7 @@ EASIER_ABOVE = {"min_turn_radius_m"}
 
 # Titles for groups of reasons where the input's own name would not do.
 CAUSES = {
+    "model": "Model not installed",
     "surface_state": "Unknown surface state",
     "unknown_material": "Unknown road material",
     "untrained_material": "Road material without training data",
@@ -75,7 +76,8 @@ def summary(reasons):
             out.append(key)
             continue
         worst = AT_KM.sub("", describe(max(group, key=_excess)))
-        windows = f" Most extreme of {len(group)} windows." if len(group) > 1 else ""
+        differ = len({r["message"] for r in group}) > 1
+        windows = f" Most extreme of {len(group)} windows." if differ else ""
         out.append(worst.rstrip(".") + "." + windows)
     return out
 

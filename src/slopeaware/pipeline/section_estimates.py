@@ -11,6 +11,8 @@ from .wording import cause, describe, summary
 CLASSES = {
     "supported": "Model supported",
     "limited": "Limited confidence",
+    "physics": "Physics simulation only",
+    "conditional": "Depends on the assumed material",
     "outside": "Outside model domain",
     "insufficient": "Insufficient data",
     "basic": "Basic analysis only",
@@ -74,14 +76,29 @@ def unspecified(parts):
     return out
 
 
+def assessed(parts, total, gaps=()):
+    """Each part's windows with model inputs, in route distance, and `gaps` together with the
+    windows that have none."""
+    out, gaps = [], list(gaps)
+    for p in parts:
+        has = set(p["inputs"]["rows"].index.get_level_values("window"))
+        wins = section_windows(p, total)
+        out.append([w for w in wins if w.index in has])
+        gaps += [(w.start_m, w.end_m, "insufficient", NO_ELEVATION)
+                 for w in wins if w.index not in has]  # fmt: skip
+    return out, gaps
+
+
 def unassessed(sections):
     """(start, end, class, reason) of every stretch without model inputs, from the `sections`
     of an analysis."""
-    why = {True: FAILED_REASON, False: BASIC_REASON}
-    out = [(g["start_m"], g["end_m"], "basic", why[bool(g.get("failed"))])
-           for g in sections["basic"]]  # fmt: skip
-    return out + [(g["start_m"], g["end_m"], "insufficient", g["reason"])
-                  for g in sections.get("incomplete", ())]  # fmt: skip
+    out = []
+    for g in [*sections["basic"], *sections.get("incomplete", ())]:
+        why = g.get("reason")
+        kind = "insufficient" if why else "basic"
+        why = why or (FAILED_REASON if g.get("failed") else BASIC_REASON)
+        out.append((g["start_m"], g["end_m"], kind, why))
+    return out
 
 
 def estimate(parts, vehicles, provider, total, gaps=()):
@@ -93,19 +110,12 @@ def estimate(parts, vehicles, provider, total, gaps=()):
     """
     from ..ml import frozen
 
-    outs, gaps = [], list(gaps)
-    for p in parts:
-        rows = p["inputs"]["rows"]
-        level = rows.index.get_level_values("window")
-        has = set(level)
-        wins = []
-        for w in section_windows(p, total):
-            if w.index in has:
-                wins.append(w)
-            else:
-                gaps.append((w.start_m, w.end_m, "insufficient", NO_ELEVATION))
+    shown, gaps = assessed(parts, total, gaps)
+    outs = []
+    for p, wins in zip(parts, shown):
         if wins:
-            rows = rows[level.isin({w.index for w in wins})]
+            rows = p["inputs"]["rows"]
+            rows = rows[rows.index.get_level_values("window").isin({w.index for w in wins})]
             outs.append(frozen.estimate(rows, wins, vehicles, provider))
     if not outs:
         raise ValueError("No analysed section has model inputs")
@@ -199,9 +209,13 @@ def _combine(results, total, gaps):
     }
 
 
-def coverage(scenario, total, gaps=()):
+def coverage(scenario, total, gaps=(), found=()):
     """Distance in each section class and the sections themselves, with one plain sentence per
-    cause. The reasons of a single window are in `window_values`."""
+    cause. The reasons of a single window are in `window_values`.
+
+    `found` are (start, end, class) of stretches without an estimate that were judged in another
+    way: they take that class, and their reasons still say why there is no estimate.
+    """
     from ..ml.frozen import BLOCKING
 
     items = []
@@ -209,7 +223,15 @@ def coverage(scenario, total, gaps=()):
         # A window that is fine by itself has no value when the whole route is blocked.
         c = "outside" if w["value"] is None and w["status"] not in BLOCKING else w["status"]
         why = [scenario["reasons"][i] for i in w["reasons"]]
-        items.append((w["start_m"], w["end_m"], c, [r for r in why if r["status"] == c]))
+        why = [r for r in why if r["status"] == c]
+        at = w["start_m"]
+        for a, b, other in found if w["value"] is None else ():
+            if w["start_m"] <= a < b <= w["end_m"]:
+                items += [(at, a, c, why)] if a > at else []
+                items.append((a, b, other, why))
+                at = b
+        if w["end_m"] > at:
+            items.append((at, w["end_m"], c, why))
     items += [(a, b, c, [why]) for a, b, c, why in gaps]
     sections = []
     for a, b, c, why in sorted(items, key=lambda x: x[0]):

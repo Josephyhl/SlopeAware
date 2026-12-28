@@ -5,10 +5,17 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
-from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    CancelledError,
+    ProcessPoolExecutor,
+    ThreadPoolExecutor,
+    wait,
+)
 from concurrent.futures.process import BrokenProcessPool
 from multiprocessing import get_context
 
+from ..experimental import fallback
 from ..experimental import route_simulation as rs
 from .jobs import now_iso
 from .workers import end_with_server
@@ -139,31 +146,17 @@ class SimulationStore:
         start = time.perf_counter()
         job.touch(status="running", stage="preparing")
         try:
-            items = rs.tasks(parts, total, job.request)
-            done, todo = [], []
-            for where, payload in items:
-                key = rs.task_key(job.analysis_id, where, _cache_spec(job.request, where))
-                hit = self.cache.get(key) if payload is not None else None
-                if payload is None or hit is not None:
-                    done.append((where, hit))
-                else:
-                    todo.append((where, payload, key))
-            job.touch(
-                windows=len(items), cached=sum(o is not None for _, o in done), stage="simulating"
+            work = fallback.run if job.request.get("scope") == "without_estimate" else rs.run
+            job.touch(stage="simulating")
+            result = work(
+                parts, total, basic, job.request, lambda items: self._simulate(job, items, start)
             )
-            self._simulate(job, todo, done, len(items), start)
-            if job.cancel.is_set():
-                job.touch(status="cancelled", stage="cancelled", message="Cancelled")
-                return
-            job.touch(stage="summarizing", progress=0.99)
-            # Windows finish in any order; equal rates name the first window along the route.
-            order = {id(where): n for n, (where, _) in enumerate(items)}
-            done.sort(key=lambda x: order[id(x[0])])
-            result = rs.combine(done, job.request, total, basic)
             job.touch(
                 status="completed", stage="done", progress=1.0, result=result,
                 runtime_s=round(time.perf_counter() - start, 2),
             )  # fmt: skip
+        except CancelledError:
+            job.touch(status="cancelled", stage="cancelled", message="Cancelled")
         except TimeoutError:
             job.touch(status="timeout", stage="timeout", message="Simulation took too long")
         except WorkerCrashed as e:
@@ -171,39 +164,60 @@ class SimulationStore:
         except Exception as e:  # reported on the job, never as substitute values
             job.touch(status="failed", stage="failed", message=f"{type(e).__name__}: {e}")
 
-    def _simulate(self, job, todo, done, total, start):
-        def record(where, payload_key, out):
+    def _simulate(self, job, items, start):
+        """(where, output) for (where, payload) pairs, in their order, from the cache or the
+        workers. A job may ask several times; each adds to its windows and progress."""
+        done, todo = {}, []
+        for n, (where, payload) in enumerate(items):
+            key = rs.task_key(job.analysis_id, where, _cache_spec(job.request, where))
+            hit = self.cache.get(key) if payload is not None else None
+            if payload is None or hit is not None:
+                done[n] = hit
+            else:
+                todo.append((n, payload, key))
+        before = job.windows
+        job.touch(
+            windows=before + len(items),
+            cached=job.cached + sum(o is not None for o in done.values()),
+        )
+
+        for n, key, out in self._outputs(job, todo, start):
             if "error" not in out:
-                self.cache[payload_key] = out
+                self.cache[key] = out
                 while len(self.cache) > KEEP_WINDOWS:
                     self.cache.popitem(last=False)
-            done.append((where, out))
-            job.touch(progress=0.02 + 0.96 * len(done) / max(1, total))
+            done[n] = out
+            share = (before + len(done)) / job.windows
+            job.touch(progress=max(job.progress, 0.02 + 0.96 * share))
+        if job.cancel.is_set():
+            raise CancelledError
+        return [(where, done[n]) for n, (where, _) in enumerate(items)]
 
+    def _outputs(self, job, todo, start):
+        """Yield (n, key, output) as windows finish; stops on cancellation and timeout."""
         pool = self._executor()
         if pool is None:
             # In-process: checked between windows; a window that is running is not interrupted.
-            for where, payload, key in todo:
+            for n, payload, key in todo:
                 if job.cancel.is_set():
-                    return
+                    raise CancelledError
                 if time.perf_counter() - start > self.timeout_s:
                     raise TimeoutError
-                record(where, key, rs.run_safe(payload))
+                yield n, key, rs.run_safe(payload)
             return
         try:
-            pending = {pool.submit(rs.run_safe, p): (w, k) for w, p, k in todo}
+            pending = {pool.submit(rs.run_safe, p): (n, k) for n, p, k in todo}
             while pending:
                 if job.cancel.is_set():
                     for f in pending:
                         f.cancel()
-                    return
+                    raise CancelledError
                 if time.perf_counter() - start > self.timeout_s:
                     self._discard_pool(kill=True)  # stuck windows would block later jobs
                     raise TimeoutError
                 finished, _ = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
                 for f in finished:
-                    where, key = pending.pop(f)
-                    record(where, key, f.result())
+                    yield *pending.pop(f), f.result()
         except BrokenProcessPool as e:
             self._discard_pool(kill=True)
             raise WorkerCrashed("A simulation worker stopped unexpectedly; try again") from e

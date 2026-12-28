@@ -151,6 +151,17 @@ class SimulationRequest(BaseModel):
     surface: ReconstructedSurface | ManualSurface = Field(discriminator="mode")
     trials: Literal[500, 2000] = 500
     assumptions: list[Assumption] = Field(default=[], max_length=20)
+    # "without_estimate" runs only what the frozen model cannot judge for the one vehicle, and
+    # without `complete` no more than a fixed number of windows
+    scope: Literal["route", "without_estimate"] = "route"
+    complete: bool = False
+
+    @model_validator(mode="after")
+    def scope_fits(self):
+        if self.scope == "without_estimate":
+            if len(self.vehicles) != 1 or self.surface.mode != "reconstructed":
+                raise ValueError("This scope needs one vehicle and the reconstructed surface")
+        return self
 
 
 class SimulationStatus(BaseModel):

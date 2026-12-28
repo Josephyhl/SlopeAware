@@ -31,13 +31,15 @@ def simulate(request: Request, id: str, body: SimulationRequest):
         req["surface"] = {k: req["surface"][k] for k in ("mode", "scenario", "provider", "density")}
     elif body.surface.condition != "fresh_snow":
         req["surface"] = {"mode": "manual", "condition": body.surface.condition}
+    if body.scope != "route":
+        req |= {"scope": body.scope, "complete": body.complete}
     if body.assumptions:
         req["assumptions"] = [a.model_dump() for a in body.assumptions]
     parts, _ = assumed(job.model_inputs, body.assumptions)
     sections = found["result"]["sections"]
     try:
         sim = request.app.state.runtime["sims"].submit(
-            id, parts, sections["distance_m"], sections["basic"], req
+            id, parts, sections["distance_m"], [*sections["basic"], *sections["incomplete"]], req
         )
     except Busy as e:
         raise ApiError(503, "simulator_busy", str(e)) from e

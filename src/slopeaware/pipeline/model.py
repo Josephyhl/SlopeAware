@@ -209,6 +209,14 @@ def windows(d, rows, controls, unit_at, window_m=WINDOW_M, edges=None):
     return out
 
 
+def windows_at(src, edges_m, rows=None):
+    """Windows of a section (its `source`) between the samples at `edges_m`."""
+    d = src["points"].distance_m
+    edges = np.searchsorted(d, sorted(edges_m))
+    rows = src["rows"] if rows is None else rows
+    return windows(d, rows, src["controls"], src["unit_at"], edges=edges)
+
+
 @dataclass
 class Physical:
     """One window as the simulator and the feature extractor see it."""
@@ -409,7 +417,6 @@ def divide(inputs, limits):
     if limits is None:
         return inputs
     src, wins = inputs["source"], inputs["windows"]
-    d = src["points"].distance_m
     cuts = set()
     while wins:
         found = set()
@@ -428,9 +435,7 @@ def divide(inputs, limits):
         if not found - cuts:
             break
         cuts |= found
-        edges = {float(e) for w in wins for e in (w.start_m, w.end_m)} | cuts
-        edges = np.searchsorted(d, sorted(edges))
-        wins = windows(d, src["rows"], src["controls"], src["unit_at"], edges=edges)
+        wins = windows_at(src, {float(e) for w in wins for e in (w.start_m, w.end_m)} | cuts)
     return rebuilt(inputs, wins) if cuts else inputs
 
 
@@ -524,7 +529,5 @@ def assume(inputs, assumptions, limits):
         if any(x["start_m"] < b and x["end_m"] > a for x in applied):
             edges -= {e for e in edges if a < e < b}
     src = src | {"rows": rows}
-    edges = np.searchsorted(d, sorted(edges))
-    wins = windows(d, rows, src["controls"], src["unit_at"], edges=edges)
-    out = rebuilt(inputs | {"source": src}, wins)
+    out = rebuilt(inputs | {"source": src}, windows_at(src, edges))
     return divide(out, limits), applied
