@@ -221,9 +221,11 @@ def sample_corridor(
         CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
     )
 
+    fetched = set()  # by this call: a window that is planned again still counts as downloaded
+
     def read(source, idx):
         try:
-            return _read_window(source, lon[idx], lat[idx], cache_dir, buffer_m, offline)
+            return _read_window(source, lon[idx], lat[idx], cache_dir, buffer_m, offline, fetched)
         except rasterio.errors.RasterioIOError as e:
             # Catalog entries sometimes point at removed tiles; later sources fill in.
             return {"source": source.name, "url": source.url, "error": str(e)}, None
@@ -321,7 +323,7 @@ def _to_crs(crs):
     return Transformer.from_crs("EPSG:4326", crs, always_xy=True)
 
 
-def _read_window(source, lon, lat, cache_dir, buffer_m, offline):
+def _read_window(source, lon, lat, cache_dir, buffer_m, offline, fetched):
     """Read (or reuse) the raster window around one chunk of points.
 
     The cache key is the source and the chunk itself, so an offline run finds exactly the
@@ -336,10 +338,11 @@ def _read_window(source, lon, lat, cache_dir, buffer_m, offline):
     with turn:  # analyses of the same road at the same time download a window once
         found = _cached_window(path, meta)
         if found:
-            return found[0] | {"downloaded": False}, found[1]
+            return found[0] | {"downloaded": path in fetched}, found[1]
         if offline:
             raise DemUnavailableError(f"No cached DEM window for {source.name}; run once online")
         _download_window(source, lon, lat, buffer_m, path, meta)
+        fetched.add(path)
         record, window = _load_window(path, meta)
     return record | {"downloaded": True}, window
 

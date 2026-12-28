@@ -638,6 +638,10 @@ def compare(a, b):
         if name not in B:
             continue
         for mode in MODES:
+            x, y = (z[name].get(mode, {}).get("windows_downloaded") for z in (A, B))
+            if None not in (x, y) and x != y:
+                changed.append((name, mode, [f"windows_downloaded {x} -> {y}"]))
+        for mode in MODES:
             if mode in A[name] and mode in B[name]:
                 line(name, mode, A[name][mode], B[name][mode])
         for kind, x in A[name].get("conditions", {}).items():

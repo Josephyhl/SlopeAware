@@ -295,6 +295,21 @@ def test_a_source_without_values_falls_back_in_order(dem_tile, tmp_path):  # noq
     assert [w["source"] for w in out.windows if "error" in w] == ["gone"] * 5
 
 
+def test_a_window_planned_twice_still_counts_as_downloaded(dem_tile, tmp_path):  # noqa: F811
+    path, west, north = dem_tile
+    lon, lat = to_lonlat(west + np.linspace(50, 100, 10), np.full(10, north - 50.0))
+    tile = DemSource("tile", "1m", str(path))
+
+    def downloaded(fetched):
+        return dem_module._read_window(tile, lon, lat, tmp_path, 30.0, False, fetched)[0][
+            "downloaded"
+        ]
+
+    this_analysis = set()
+    assert [downloaded(this_analysis), downloaded(this_analysis)] == [True, True]
+    assert downloaded(set()) is False  # a later analysis finds it in the cache
+
+
 # ------------------------------------------------------------- worker processes
 
 
