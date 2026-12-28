@@ -612,8 +612,33 @@ The report is [docs/deep_snow_10c6b3.md](docs/deep_snow_10c6b3.md). Sources are 
   - Grid scenarios at 35–50 cm go from 0 % eligible to 23 % (light) or 48 % (dense).
   - In a 230-route snowy pilot, eligibility rises from 156 to 167 routes. Route rates change by −0.011 on average (−0.10 to −0.14 at 25 cm or more, about +0.01 in shallow snow).
   - v2 is identical to production and features are unchanged.
-- **Main remaining error: traction.** Registry snow traction (all-season 0.30, chains 0.48) is above ASTM soft-pack values (0.17–0.22) and above the CRREL deep-snow value (about 0.22). As a result, deep-snow immobilisation is still under-predicted.
+- **Main remaining error: traction.** Registry snow traction (all-season 0.30, chains 0.48) is above ASTM soft-pack values (0.17–0.22) and above the CRREL deep-snow value (about 0.22). As a result, deep-snow immobilisation is still under-predicted. *Revised in Phase 10C.6B.4:* the CRREL value is a net steady-speed lower bound, and measured loose-snow gross traction is 0.32–0.45, so traction is not shown to be the main error.
 - **Not done.** No traction change, no dataset regeneration, no retraining; production and frozen artifacts are unchanged.
+
+### Snow traction validation (Phase 10C.6B.4)
+
+The report is [docs/snow_traction_10c6b4.md](docs/snow_traction_10c6b4.md). Sources are in [docs/snow_traction_evidence_10c6b4.md](docs/snow_traction_evidence_10c6b4.md).
+
+- **Finding.** Fresh-snow traction is not shown to be optimistic. The registry reads it as gross tyre traction, with snow drag subtracted separately.
+  - Loose snow on a firm base, all-season tyres: registry 0.30 (band 0.21–0.39); CRREL gross peak 0.32–0.45 at 2–31 cm; 0.29 on a thin loose layer.
+  - Slope go/no-go tests in 10–15 cm of light snow imply 0.25–0.36.
+  - Gross traction has no depth or density trend. Net traction falls through resistance, and snow-exp1 drag matches independent CRREL resistance data to within 0.025.
+- **Where the uncertainty is.**
+  - The traction metric, not the level: high-slip or spin-averaged values are 0.17–0.22, i.e. 0.58 of peak.
+  - Fresh above packed is not general: groomed pack ≈ loose snow, while hard pack and soft new snow are lower.
+  - Sock rows are above the measured sock / base-tyre ratio (1.37–1.46 against ≤ 1.26).
+- **No corrected model.** No measurement supports one. The sensitivity variants in `src/slopeaware/experimental/snow_traction.py` change traction rows only (config `configs/experimental/snow_traction_sens.json`):
+  - `trac-sens-low`: fresh × 0.58;
+  - `trac-sens-high`: fresh × 1.17;
+  - `trac-sens-socks`: socks = 1.26 × base.
+- **Paired pilot.** 210 snowy 50k routes. v2 is identical to production and the stored labels, and features are unchanged. Weighted mean route exceedance changes by:
+  - +0.19 (low) and −0.04 (high) under v2 physics;
+  - +0.15 and −0.03 under v3 + dyn + ice + snow-exp1;
+  - +0.02 on sock routes.
+  - In controlled scenarios, density 100 → 250 kg/m³ moves restart grades by 1–6 points; the traction range moves them by 10–22.
+- **Snow density.** Make it an explicit input for resistance and sinkage in the next dataset, not for traction.
+- **Correction to 10C.6B.3.** Its "traction is the main error" claim is revised. The remaining deep-snow error is resistance near the clearance and multiplier thresholds, together with density.
+- **Not done.** No coefficient change, no dataset regeneration, no retraining; production and frozen artifacts are unchanged.
 
 ## Limitations
 

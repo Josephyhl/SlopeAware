@@ -1,0 +1,10 @@
+{
+  "base": "configs/dataset_v2_dynamic_50k.json",
+  "label_rules": "v2",
+  "vehicle_dynamics": "v2",
+  "ice_friction": "v2",
+  "snow_resistance": "v2",
+  "snow_traction": "trac-sens-low",
+  "status": "experimental sensitivity, Phase 10C.6B.4; not a calibrated model; not used by production, the app or any dataset",
+  "description": "v2 labels with fresh-snow traction rows scaled to the measured high-slip / peak ratio on a thin loose snow layer (CRREL 93-9). A lower sensitivity bound only: braking, lateral, packed-snow and all other rows are unchanged."
+}

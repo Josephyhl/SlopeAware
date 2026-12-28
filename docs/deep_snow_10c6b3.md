@@ -77,6 +77,11 @@ Further details:
   - With the traction the test implies (about 0.22 of axle load), the snow-exp1 margin brackets zero (−0.06 to +0.04), as measured.
   - So the remaining under-prediction of immobilisation is on the traction side: the registry's fresh-snow traction (all-season 0.30, chains 0.48) is above ASTM soft-pack values (0.17–0.22) and the CRREL-implied value.
   - With traction scaled to the ASTM soft-pack level, summer tyres in light snow fail on the level at 30 cm, and 56 of 72 dense-snow combinations fail. Traction was not changed in this phase.
+  - **Revised in Phase 10C.6B.4** ([snow_traction_10c6b4.md](snow_traction_10c6b4.md), Section 11):
+    - The CRREL hub forces are net traction of the chained tyres at steady speed, 1.9° downhill. They are a lower bound, not a limit.
+    - The immobilisation happened without chains, at about 36 cm.
+    - ASTM soft pack is a slip-averaged spin value. Measured gross traction in loose snow is 0.32–0.45.
+    - Traction is not shown to be optimistic. The open error is resistance near the clearance and multiplier thresholds, together with snow density.
 - **High-centering** is not modelled as a separate failure. Evidence:
   - CRREL measured 0.03 of weight of undercarriage drag while the truck kept moving at a sinkage 1.5–2 times its clearance.
   - The AWD car of Fujimoto (2023) touched its underbody without stranding.
@@ -269,7 +274,7 @@ The stratum-weighted eligible share rises from 0.789 to 0.809, or to 0.817 with 
 
 ## 8. Remaining limitations
 
-1. **Traction in deep snow is the main open error.**
+1. **Traction in deep snow is the main open error.** Revised in Phase 10C.6B.4: measured loose-snow gross traction does not support this. See [snow_traction_10c6b4.md](snow_traction_10c6b4.md), Section 11.
    - The registry's fresh-snow traction is constant with depth: all-season 0.30, winter 0.40, chains 0.48.
    - The ASTM soft-pack window (0.17–0.22) and the CRREL immobilisation (about 0.22–0.26 with chains) both point lower.
    - Until it is revised, snow-exp1 under-predicts immobilisation in deep snow, especially for 2WD.
