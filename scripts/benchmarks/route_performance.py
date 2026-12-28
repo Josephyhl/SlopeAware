@@ -422,12 +422,15 @@ def _downloaded(res):
 
 
 def child(name, mode, n, condition):
-    """One measurement process: prints a JSON line with its runs."""
+    """One measurement process, warmed like the server: prints a JSON line with its runs."""
+    from slopeaware.api.workers import load_model
+
     cache = tempfile.mkdtemp(prefix="slopeaware-bench-")
     try:
         client, meta = replay(name, cache, latency=mode == "cold", condition=condition)
         pool = ProcessPoolExecutor(WORKERS)
         list(pool.map(warm_worker, range(4 * WORKERS)))
+        load_model()
         if mode == "api":
             out = api(client, meta, cache, pool, n)
         elif mode == "cold":

@@ -1,6 +1,7 @@
 """Plain-language versions of the frozen model's applicability messages."""
 
 import re
+from functools import lru_cache
 
 NAMES = {
     "min_turn_radius_m": ("tightest curve", "m"),
@@ -104,7 +105,11 @@ def name(feature):
 
 def describe(reason):
     """One sentence a driver can read; the technical message stays available beside it."""
-    msg = reason["message"]
+    return _sentence(reason["message"])
+
+
+@lru_cache(maxsize=4096)
+def _sentence(msg):
     m = SPAN.match(msg)
     if not m:
         text = msg
