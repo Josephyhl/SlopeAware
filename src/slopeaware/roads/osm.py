@@ -45,6 +45,11 @@ MATERIALS = {
 }
 PAVED_ONLY = {"paved", "metal", "wood", "grass_paver"}
 UNPAVED_ONLY = {"unpaved", "rock", "stone", "ice", "snow", "salt", "woodchips"}
+# Kept apart for the reader. The simulator has one dirt class and no rock.
+FINER = {"earth": "earth", "rock": "rock", "stone": "rock"}
+# grade1 is usually paved; the others are unpaved tracks of falling firmness, whatever they are
+# made of (OSM wiki, Key:tracktype).
+UNPAVED_TRACKS = {"grade2", "grade3", "grade4", "grade5"}
 SEASONAL = re.compile(
     r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|winter|summer|snow|ice)", re.I
 )
@@ -94,12 +99,13 @@ def control_nodes(body):
     }
 
 
+def _surface(tags):
+    return tags.get("surface", "").split(";")[0].strip().lower()
+
+
 def material(tags):
     """(material, pavement class, source). A bare ``paved`` stays an unknown material."""
-    raw = tags.get("surface")
-    if raw is None:
-        return SurfaceMaterial.UNKNOWN, "unknown", "unknown"
-    raw = raw.split(";")[0].strip().lower()
+    raw = _surface(tags)
     if raw in MATERIALS:
         m = MATERIALS[raw]
         paved = m in (
@@ -194,6 +200,7 @@ def attributes(tags):
         "name": tags.get("name"),
         "ref": tags.get("ref"),
         "surface_tag": tags.get("surface"),
+        "finer_material": FINER.get(_surface(tags)),
         "material": mat.value,
         "pavement": pavement,
         "material_source": mat_source,

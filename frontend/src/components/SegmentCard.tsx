@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { grade, label, pct } from "../lib/format";
-import { accessCategory, classCategory, materialCategory, winterCategory } from "../lib/road";
+import { accessCategory, classCategory, materialCategory, surfaceEvidence, winterCategory } from "../lib/road";
 import type { Segment } from "../types";
 import { CONDITION, fmtCm, fmtMm, fmtRange, MAINTENANCE_LABEL } from "../lib/surface";
 import { EstimateBadge, RealBadge, SeverityDot } from "./ui";
@@ -33,7 +33,7 @@ export default function SegmentCard({ segment, onClose }: { segment: Segment; on
   const road: [string, Value][] = [
     ["Road", r.name || r.ref ? [r.name, r.ref].filter(Boolean).join(" · ") : null],
     ["Class", known(classCategory(r), classCategory(r).label)],
-    ["Material", segment.materials.length > 1 ? segment.materials.map(label).join(" → ") : known(material, material.label)],
+    ["Material", segment.materials.length > 1 ? segment.materials.map(label).join(" → ") : material.key === "unknown" ? null : material.label],
     ["Speed limit", r.speedLimitMph === null ? null : `${r.speedLimitMph} mph`],
     ["Lanes", r.lanes],
     ["Jurisdiction", JURISDICTION[r.jurisdiction] ?? null],
@@ -42,7 +42,7 @@ export default function SegmentCard({ segment, onClose }: { segment: Segment; on
     ["Access", access.key === "vehicle" ? [r.hgv === "no" && "No HGV", r.maxlengthM !== null && `${Math.round(r.maxlengthM / 0.3048)} ft max`].filter(Boolean).join(", ") : known(access, access.label)],
   ];
   const notes = [
-    material.unknown && material.key === "paved" && "Tagged paved without a material.",
+    surfaceEvidence(r),
     r.vtransSpeedLimitMph !== null && r.speedLimitMph !== null && r.vtransSpeedLimitMph !== r.speedLimitMph && `VTrans lists ${r.vtransSpeedLimitMph} mph.`,
     r.winter.snowPriorityLabel && `${r.winter.snowPriorityLabel} on the VTrans corridor map (${r.winter.snowPriorityConfidence} confidence); a service target, not a plowing record.`,
     r.accessSource === "inferred" && "Public access inferred from the road class.",

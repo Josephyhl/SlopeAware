@@ -93,6 +93,41 @@ def winter_record(o, v):
     }
 
 
+def surface_evidence(o, v, osm_confidence, vtrans_confidence):
+    """What the road is made of, from OSM attributes o and VTrans attributes v.
+
+    `material` is the simulator's class. `surface_type` is what the source says, with its own
+    names for earth, rock and roads that are only known to be paved or unpaved. A type is
+    `confirmed` when a source states it, `inferred` when only the track grade or an uncertain
+    road match speaks for it. OSM comes first; VTrans adds what OSM leaves open.
+    """
+    material, pavement = o["material"], o["pavement"]
+    source = pavement_source = o["material_source"]
+    sure = osm_confidence in ("high", "medium")
+    finer = o["finer_material"]
+    if material == "unknown" and pavement != "paved" and not finer and v and v["surface"]:
+        stated = vtrans.MATERIAL.get(v["surface"])
+        if stated:
+            material, source = stated.value, "vtrans"
+        if pavement == "unknown":
+            pavement = "paved" if v["surface"] == "paved" else "unpaved"
+            pavement_source = "vtrans"
+        if stated or pavement_source == "vtrans":
+            sure = vtrans_confidence in ("high", "medium")
+    if pavement == "unknown" and o["tracktype"] in osm.UNPAVED_TRACKS:
+        pavement, pavement_source, sure = "unpaved", "inferred", False
+    kind = finer or (material if material != "unknown" else pavement)
+    return {
+        "material": material,
+        "material_source": source,
+        "pavement": pavement,
+        "pavement_source": pavement_source,
+        "surface_type": kind,
+        "surface_status": "unknown" if kind == "unknown" else "confirmed" if sure else "inferred",
+        "vtrans_surface": v["surface"] if v else None,
+    }
+
+
 def route_attributes(lat, lon, distance_m, osm_body, vtrans_features, retrieved):
     """Interval rows, traffic controls and the raw match runs for one route."""
     distance_m = np.asarray(distance_m, float)
@@ -112,10 +147,6 @@ def route_attributes(lat, lon, distance_m, osm_body, vtrans_features, retrieved)
         way, line = o["feature"], v["feature"]
         oa = osm.attributes(way.tags) if way else osm.attributes({})
         va = vtrans.attributes(line.tags) if line else None
-        pavement, pavement_source = oa["pavement"], oa["material_source"]
-        if pavement == "unknown" and va and va["surface"]:
-            pavement = "paved" if va["surface"] == "paved" else "unpaved"
-            pavement_source = "vtrans"
         speed, speed_source = oa["maxspeed_mph"], "osm" if oa["maxspeed_mph"] else "unknown"
         if speed is None and va and va["speed_limit_mph"]:
             speed, speed_source = va["speed_limit_mph"], "vtrans"
@@ -134,8 +165,7 @@ def route_attributes(lat, lon, distance_m, osm_body, vtrans_features, retrieved)
                 "vtrans_confidence": v["confidence"],
                 "vtrans_offset_m": v["max_offset_m"],
                 **{k: oa[k] for k in oa if k not in ("maxspeed_mph",)},
-                "pavement": pavement,
-                "pavement_source": pavement_source,
+                **surface_evidence(oa, va, o["confidence"], v["confidence"]),
                 "speed_limit_mph": speed,
                 "speed_limit_source": speed_source,
                 "vtrans_speed_limit_mph": va["speed_limit_mph"] if va else None,
@@ -279,7 +309,7 @@ def frontend_fixture(rows, controls, provenance, cover, quality):
     keep = (
         "start_m", "end_m", "osm_way", "osm_confidence", "vtrans_confidence", "highway", "name",
         "ref", "surface_tag", "material", "material_source", "pavement", "pavement_source",
-        "smoothness", "width_m", "width_basis", "lanes", "speed_limit_mph", "speed_limit_source",
+        "surface_type", "surface_status", "vtrans_surface", "tracktype", "smoothness", "width_m", "width_basis", "lanes", "speed_limit_mph", "speed_limit_source",
         "vtrans_speed_limit_mph", "access", "access_source", "hgv", "maxlength_m", "oneway",
         "oneway_source", "bridge", "tunnel", "conditional_restrictions", "jurisdiction",
     )  # fmt: skip

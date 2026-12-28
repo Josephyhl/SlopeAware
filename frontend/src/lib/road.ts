@@ -25,23 +25,40 @@ export interface Category {
 const UNKNOWN = "#94A3B8";
 const cat = (key: string, label: string, color: string, unknown = false): Category => ({ key, label, color, unknown });
 
-const MATERIAL: Record<string, [string, string]> = {
+const SURFACE: Record<string, [string, string]> = {
   asphalt: ["Asphalt", "#123B68"],
   concrete: ["Concrete", "#64748B"],
   paving_stones: ["Paving stones", "#475569"],
   gravel: ["Gravel", "#B45309"],
-  compacted: ["Compacted gravel", "#C2410C"],
+  compacted: ["Compacted material", "#C2410C"],
   fine_gravel: ["Fine gravel", "#D97706"],
   dirt: ["Dirt", "#92400E"],
+  earth: ["Earth", "#7C2D12"],
   ground: ["Ground", "#78350F"],
   sand: ["Sand", "#CA8A04"],
+  rock: ["Rock", "#57534E"],
+  paved: ["Paved, material unspecified", "#60A5FA"],
+  unpaved: ["Unpaved, material unspecified", "#F59E0B"],
+  unknown: ["Material unknown", UNKNOWN],
 };
 
+export const surfaceLabel = (type: string) => (SURFACE[type] ?? [type])[0];
+
 export function materialCategory(r: RoadAttributes): Category {
-  if (r.material !== "unknown") return cat(r.material, ...MATERIAL[r.material]);
-  if (r.pavement === "paved") return cat("paved", "Paved, material untagged", "#60A5FA", true);
-  if (r.pavement === "unpaved") return cat("unpaved", "Unpaved, material untagged", "#F59E0B", true);
-  return cat("unknown", "Material unknown", UNKNOWN, true);
+  const [name, color] = SURFACE[r.surfaceType] ?? SURFACE.unknown;
+  return cat(r.surfaceType, name, color, ["paved", "unpaved", "unknown"].includes(r.surfaceType));
+}
+
+/** Where the surface comes from, with the source's own value: "Confirmed: OSM surface=gravel, VTrans gravel." */
+export function surfaceEvidence(r: RoadAttributes): string {
+  const said = [
+    r.surfaceTag && `OSM surface=${r.surfaceTag}`,
+    r.tracktype && `OSM tracktype=${r.tracktype}`,
+    r.vtransSurface && `VTrans ${r.vtransSurface}`,
+  ].filter(Boolean);
+  if (!said.length) return "No source names the surface.";
+  const status = { confirmed: "Confirmed", inferred: "Inferred", unknown: "Not conclusive" }[r.surfaceStatus];
+  return `${status}: ${said.join(", ")}.`;
 }
 
 const CLASS: Record<string, [string, string]> = {

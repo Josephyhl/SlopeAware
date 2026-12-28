@@ -8,6 +8,7 @@ from slopeaware.roads.matching import intervals, match_route
 from slopeaware.roads.route_attributes import (
     coverage,
     route_attributes,
+    surface_evidence,
     surface_profile,
     traffic_controls,
     winter_record,
@@ -159,6 +160,35 @@ def test_material_is_never_guessed(surface, material, pavement):
     m, p, source = osm.material(tags)
     assert (m.value, p) == (material, pavement)
     assert source == ("unknown" if pavement == "unknown" else "osm")
+
+
+@pytest.mark.parametrize(
+    "tags, vtrans_type, material, source, surface_type, status",
+    [
+        ({"surface": "gravel"}, 1, "gravel", "osm", "gravel", "confirmed"),
+        ({"surface": "earth"}, None, "dirt", "osm", "earth", "confirmed"),
+        ({"surface": "rock"}, 2, "unknown", "osm", "rock", "confirmed"),
+        ({"surface": "unpaved"}, None, "unknown", "osm", "unpaved", "confirmed"),
+        ({"surface": "unpaved"}, 2, "gravel", "vtrans", "gravel", "confirmed"),
+        ({"surface": "unpaved"}, 5, "unknown", "osm", "unpaved", "confirmed"),
+        ({}, 3, "dirt", "vtrans", "dirt", "confirmed"),
+        ({}, 1, "unknown", "unknown", "paved", "confirmed"),
+        ({"surface": "paved"}, 2, "unknown", "osm", "paved", "confirmed"),
+        ({"tracktype": "grade3"}, None, "unknown", "unknown", "unpaved", "inferred"),
+        ({"tracktype": "grade1"}, None, "unknown", "unknown", "unknown", "unknown"),
+        ({}, None, "unknown", "unknown", "unknown", "unknown"),
+    ],
+)  # fmt: skip
+def test_surface_evidence_keeps_type_and_certainty(
+    tags, vtrans_type, material, source, surface_type, status
+):
+    o = osm.attributes({"highway": "track"} | tags)
+    v = vtrans.attributes({"SURFACETYPE": vtrans_type}) if vtrans_type else None
+    got = surface_evidence(o, v, "high", "high")
+    assert (got["material"], got["material_source"]) == (material, source)
+    assert (got["surface_type"], got["surface_status"]) == (surface_type, status)
+    unsure = surface_evidence(o, v, "low", "low")["surface_status"]
+    assert unsure == ("unknown" if status == "unknown" else "inferred")
 
 
 def test_missing_tags_stay_unknown_or_explicitly_inferred():

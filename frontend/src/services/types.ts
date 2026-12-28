@@ -101,6 +101,13 @@ export interface RoadAttributes {
   material: Material;
   materialSource: string;
   pavement: "paved" | "unpaved" | "unknown";
+  /** What the source calls the surface: a material, earth, rock, only "paved" or "unpaved", or "unknown". */
+  surfaceType: string;
+  surfaceStatus: "confirmed" | "inferred" | "unknown";
+  /** The original values: the OSM surface tag, the VTrans surface type and the OSM track grade. */
+  surfaceTag: string | null;
+  vtransSurface: string | null;
+  tracktype: string | null;
   smoothness: string | null;
   lanes: number | null;
   speedLimitMph: number | null;

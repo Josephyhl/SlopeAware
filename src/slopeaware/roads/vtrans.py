@@ -9,6 +9,7 @@ positions are published only live, so plowing and treatment events are not avail
 import json
 
 from .matching import LineFeature
+from .surface import SurfaceMaterial
 
 ROADS_URL = (
     "https://maps.vtrans.vermont.gov/arcgis/rest/services/Master/General/FeatureServer/39/query"
@@ -18,6 +19,8 @@ FIELDS = (
     "FUNCL,StartNodeID,EndNodeID,last_edited_date"
 )
 SURFACE = {1: "paved", 2: "gravel", 3: "soil", 5: "unimproved", 6: "impassable", 9: None}
+# The surface types that name a material; a "soil" road is an earth road.
+MATERIAL = {"gravel": SurfaceMaterial.GRAVEL, "soil": SurfaceMaterial.DIRT}
 CLOSED = {
     "Closed": "closed",
     "Closed_W": "closed_winter",
