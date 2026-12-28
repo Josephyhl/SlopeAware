@@ -252,3 +252,8 @@ credentials.json
 /artifacts/models/
 /artifacts/releases/**/*.joblib
 /data/api/
+
+# Local tool state and training by-products
+/.claude/
+/catboost_info/
+/data/models/

@@ -494,6 +494,201 @@ calling production physics helpers.
 - **The 50k dataset does not need regeneration.** It is ready for independent ML evaluation as a
   synthetic benchmark, not as a validated safety model.
 
+### ML reliability and generalisation (Phase 10C.4B)
+
+The full report is [docs/ml_reliability_10c4b.md](docs/ml_reliability_10c4b.md), produced by
+`scripts/ml_reliability_10c4b.py`. The experimental V2 `xgb_dyn` model was refitted with frozen
+parameters, five seeds and both schemas. Everything is measured against the simulator, on train
+and validation rows only.
+
+- **Integrity.**
+  - No leakage across splits: no shared roads, geometries, weather histories, cells or windows
+    within 15 m.
+  - Preprocessing uses training data only.
+  - Training and live features are identical on 500 rebuilt rows.
+- **Accuracy on validation.**
+  - MAE 0.023, RMSE 0.048, R² 0.985, 95th-percentile error 0.10.
+  - 1.1% of rows are off by more than 0.20.
+  - The 117-input model is equivalent: paired ΔMAE −0.0001 (−0.0003 to +0.0002).
+- **Underestimation.**
+  - 6.2% of rows the simulator puts at ≥ 0.5 are predicted below 0.5. The mean shortfall is
+    0.07, and the rate is 2.3% beyond Monte Carlo noise.
+  - No row has a simulated rate ≥ 0.75 and a prediction ≤ 0.25.
+  - Errors concentrate in deep or prolonged snow, steep descents, traction devices and gravel.
+- **Calibration against the simulator.** Slope 0.99 with ECE 0.008, but a 0.02–0.03 S-shape in
+  mid-range.
+- **Flagging unreliable predictions.**
+  - The training-range check flags none of the 51 large errors.
+  - An error model or seed spread works better. Withholding 10% of rows removes 44 of them.
+  - Split-conformal intervals cover 92% at 90% overall, but only 87% in deep snow and at uphill
+    stops.
+- **Development routes.**
+  - Window MAE is 0.038, with Kancamagus at 0.068 and biased low.
+  - The route maximum depends on where windows are cut.
+  - These routes were used in earlier phases, so they are not independent test data.
+
+V2 is ready for a frozen test as a simulator surrogate once the schema, an eligibility and
+uncertainty gate, and the metrics are fixed in advance.
+
+### External validation against road sensors (Phase 10C.4C)
+
+The full report is [docs/external_validation_10c4c.md](docs/external_validation_10c4c.md),
+produced by `scripts/external_validation_10c4c.py`. The unchanged surface reconstruction was run
+hour by hour for two winters (2024–25 and 2025–26) at 15 public RWIS sensors in Vermont, New
+Hampshire and Massachusetts, most on mountain or destination access roads. It was compared with
+the sensors and with nearby airport and snow-depth stations. Nothing was tuned.
+
+- **Weather inputs agree.**
+  - Air temperature MAE is 1.3 °C for the GFS history the app uses and 1.8 °C for ERA5.
+  - ERA5 detects ground snow cover at 98% recall and 92% precision.
+  - Freezing rain arrives as snow in 31–34% of its hours (corrected in 10C.5D from 66–74%, which counted freezing fog).
+- **Pavement temperature is reasonable, with clear biases.**
+  - MAE is 2.6–2.9 °C, and 82% of observed 0 °C crossings are matched within 6 hours.
+  - Daytime pavement is about 3 °C too warm.
+  - Night-time cooling below air temperature is mostly missed.
+- **Surface states do not agree.**
+  - On these maintained highways the model reports snow or ice in 69% of hours against 19%
+    observed, with precision 0.23 and recall 0.82.
+  - Black ice detection is poor: precision 0.05, recall 0.11.
+  - Salt, evaporation and snow albedo are missing, and the plowing scenarios do not fix this.
+- **Accessibility cannot be validated.** No public data links road conditions to whether real
+  vehicles got through. Closures and crashes were not used as labels.
+
+Surface states are therefore untreated-road scenarios, not estimates of the observed road. Only
+the weather inputs and the freezing and thawing timing are supported by observations.
+
+### Observation audit and calibration design (Phase 10C.4D)
+
+The full report is [docs/observation_audit_10c4d.md](docs/observation_audit_10c4d.md), produced
+by `scripts/observation_audit_10c4d.py`. It audits the 10C.4C sensors before any physics is
+changed. Nothing was calibrated.
+
+- **Pavement temperature is a usable calibration target** at 13 of the 15 stations. There are no
+  stuck or out-of-range values and no drift across the winters archived since 2019–20.
+- **Surface codes are only partly usable.**
+  - Vermont's codes behave physically but never include Ice or Snow: frozen states arrive as
+    Slush or Snow/Ice Warning.
+  - New Hampshire's codes are inconsistent with physics: "Ice" appears in rain and at warm
+    pavement, and "Dry" never appears. They are excluded.
+  - The three Massachusetts stations report no code.
+  - Ice and black-ice detection cannot be evaluated with these sensors.
+- **Classification choices matter as much as physics.** Reading the ambiguous Vermont codes
+  differently changes frozen precision from 0.06 to 0.32. Even the most generous reading leaves
+  the model predicting snow or ice about three times too often.
+- **Benchmarks on identical hours:**
+  - The surface model does not beat raw air temperature for pavement temperature: 2.99 against
+    2.98 °C with ERA5. It loses by day and wins at night.
+  - A simple precipitation rule beats it for frozen states: balanced accuracy 0.69 against 0.66.
+- **First physics target:** daytime solar heating. Pavement runs about 3 °C above air by day in
+  observations, and about 6 °C above in the model.
+- **Representativeness:** every station is on a maintained state highway, while about 70% of
+  road miles in White Mountain destination towns are town, private, federal or unmaintained
+  roads. Sensor results must not be carried over to driveways.
+- **Protocol for future calibration:**
+  - Calibrate on earlier winters at the same stations, cross-validated by winter and station.
+  - Confirm once on winter 2026–27 at stations never downloaded.
+  - The two inspected winters are development data, not a test set.
+
+### Experimental pavement temperature model (Phase 10C.5A)
+
+The full report is [docs/pavement_calibration_10c5a.md](docs/pavement_calibration_10c5a.md); the
+protocol, frozen before calibration, is
+[docs/pavement_calibration_protocol_10c5a.md](docs/pavement_calibration_protocol_10c5a.md). The
+model is `src/slopeaware/surface/pavement_v2.py`, and the script is
+`scripts/pavement_calibration_10c5a.py`. The application still uses the production model;
+nothing in it changed.
+
+- **The model.** A surface energy balance with:
+  - albedo;
+  - parameterised longwave;
+  - wind-dependent convection;
+  - a 2 m conduction column, spun up from ERA5 since 1 September.
+
+  With these processes switched off it reproduces the production model exactly.
+- **Accuracy.** On development winters 2024-25 and 2025-26 (13 stations, 72,887 hours), pavement
+  temperature MAE is 2.33 °C, against 2.95 for ERA5 air and 2.93 for the production model.
+  - Daytime bias falls from +2.7 to −0.2 °C.
+  - Night accuracy does not improve: the night bias is −1.8 °C.
+  - About half of that night bias comes from ERA5 air being too cold at night.
+- **Calibrated parameters.** Asphalt albedo and the convection coefficient settle at their
+  physical upper bounds. They compensate for missing processes (likely shading and wet-surface
+  cooling) rather than measuring them.
+- **Status.** It is not ready to replace the production model. Labels in the 50k dataset that
+  depend on simulated surface temperature (surface state, friction, constraint exceedance)
+  would change if it did.
+
+### Night bias and thermal initialisation (Phase 10C.5A.1)
+
+The report is [docs/pavement_night_10c5a1.md](docs/pavement_night_10c5a1.md); the protocol
+addendum is [docs/pavement_night_protocol_10c5a1.md](docs/pavement_night_protocol_10c5a1.md),
+and the script is `scripts/pavement_night_10c5a1.py`. The model, now `pavement-v2.1-experimental`,
+gains optional sky-emissivity formulas, terrain sky view and shading, and a climatological
+initial profile; its defaults still reproduce 10C.5A. Production is unchanged.
+
+- **Night bias.** Of the −1.8 °C night bias:
+  - about 0.8 °C is ERA5 air and dew point being too cold;
+  - about 0.3 °C is the Brutsaert longwave formula;
+  - terrain, initialisation and conduction each explain 0.2 °C or less;
+  - about −0.7 °C remains with observed forcing, equivalent to roughly 15 W/m² of unmodelled
+    heat. Traffic, trees or road structure may supply it, but none was measured or invented.
+- **Parameters at their bounds.** Daytime errors favour a higher albedo and stronger convection
+  than physically plausible; night errors favour the opposite.
+- **Recommended candidate.** Prata longwave with DEM terrain, refitted, and a 30-day
+  climatological start.
+  - Development MAE 2.15 °C against 2.33 for 10C.5A and 2.93 for production.
+  - Night bias −1.5 °C.
+  - Freeze and thaw timing and false freezing remain worse than production.
+  - The albedo is still at its bound, which points to missing wet-surface cooling.
+- **Initialisation.** A full season of history is unnecessary. 30 days from a climatological
+  ground profile matches it within 0.05 K. 72 hours is within 0.11 K and does not raise MAE.
+
+### Surface water, evaporation and road drying (Phase 10C.5B)
+
+The report is [docs/surface_water_10c5b.md](docs/surface_water_10c5b.md); the protocol is
+[docs/surface_water_protocol_10c5b.md](docs/surface_water_protocol_10c5b.md), and the script
+is `scripts/surface_water_10c5b.py`. The experimental water model,
+`src/slopeaware/surface/surface_water.py`, adds:
+- evaporation, using the energy balance's own transfer coefficient, with its latent heat;
+- overflow drainage, as in METRo, RoadSurf and NORTRIP;
+- optional dew, frost and sublimation.
+
+Production is unchanged.
+
+- **Before.** The production and 10C.5A.1 models keep 0.5 mm of water on the road for ever. That water refreezes every night, so a modelled road never dries after rain.
+- **After.** With evaporation and overflow drainage, 85% of Vermont rain episodes dry, and 65% within 3 h of the road sensor.
+  - Wet/dry balanced accuracy rises from 0.52 to 0.68.
+  - False frozen alarms fall from 0.68 to 0.60.
+  - Temperature MAE is unchanged (2.14 °C).
+- **Rejected.** Dew/frost (no surface gain) and sublimation (temperature 0.17 °C worse).
+- **Regressions.**
+  - Night bias and freeze/thaw timing get worse. The permanent film had been hiding the cold night bias with its latent heat.
+  - Asphalt albedo stays at its calibration bound after refitting.
+- **What remains.** About 80% of the remaining false alarms coincide with likely salt treatment or plowing (liquid reported below 0 °C, or snow lingering after storms). That is the next phase's subject. Lengthening the store window to 30 days without plowing makes results much worse.
+
+### Winter maintenance and salt (Phase 10C.5C)
+
+The report is [docs/winter_maintenance_10c5c.md](docs/winter_maintenance_10c5c.md); the
+protocol is [docs/winter_maintenance_protocol_10c5c.md](docs/winter_maintenance_protocol_10c5c.md),
+and the script is `scripts/winter_maintenance_10c5c.py`. The experimental model,
+`src/slopeaware/surface/winter_maintenance.py`, adds:
+- plow passes that leave residual snow;
+- NaCl brine with the CRC freezing-point table, solved as an ice–brine equilibrium;
+- scatter, traffic and wash-off losses of salt.
+
+Treatment schedules are assumptions built from ERA5 by one rule at every station. No treatment
+record exists, nothing is inferred from road class, and nothing is fitted. Production is
+unchanged.
+
+- **Surface classes.** On maintained highways, plowing and salting (M3) improve the surface classes on both partitions:
+  - false frozen alarms fall from 0.60 to 0.28;
+  - frozen and wet/dry balanced accuracy each rise by about 0.06;
+  - post-storm recovery within 3 h of the sensor rises from 0.10 to 0.39;
+  - freeze/thaw timing within 3 h rises from 0.63 to 0.83.
+- **Temperature.** It improves on calibration winters but is 0.03 °C worse on development winters. Salt keeps water liquid below 0 °C, and that brine evaporates while snow does not sublimate.
+- **Store history.** Explicit maintenance removes almost all of the 30-day store penalty (+0.24 °C becomes +0.016 °C), but narrowly misses the pre-registered bound, so 72-hour stores stay.
+- **Identifiability.** Frequency, delay and dose are not identifiable. Results depend most on the snow left after plowing, for which there is no published value.
+- **Unmaintained roads.** Private and unmaintained roads (no maintenance, M0) cannot be tested with these stations.
+
 ### Surface model final audit (Phase 10C.5D)
 
 The report is [docs/surface_audit_10c5d.md](docs/surface_audit_10c5d.md), and the script is
@@ -732,7 +927,7 @@ The report is [docs/physics_simulator_demo_10c6e.md](docs/physics_simulator_demo
 
 ## Limitations
 
-In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.
+In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: it has been compared with public road sensors (Phase 10C.4C) but not tuned to them, so its ranges are scenario ranges, not confidence intervals, and on maintained roads it overstates snow and ice. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.
 
 ## Development Setup
 
