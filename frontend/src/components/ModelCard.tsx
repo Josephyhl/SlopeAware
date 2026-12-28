@@ -1,13 +1,10 @@
 import { AlertTriangle, RotateCw } from "lucide-react";
+import type { RequestState } from "../hooks/useRequest";
 import { label, pct } from "../lib/format";
 import type { Applicability, ModelEstimate, ModelPartial, ModelReason, ModelScenario, SpeedMode } from "../services/types";
 import { SimBadge, Skeleton } from "./ui";
 
-export type ModelState =
-  | { status: "idle" }
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ready"; data: ModelEstimate };
+export type ModelState = RequestState<ModelEstimate>;
 
 export const STATUS_LABEL: Record<Applicability, string> = {
   supported: "Supported",
