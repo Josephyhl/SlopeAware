@@ -1,0 +1,3779 @@
+{
+ "cases": {
+  "generation/v2_dynamic-st00000-c0": {
+   "digest": "4267fd84e4b8ef6fb441f4c4e7f337c9c08848a50dc75484205b603660791232",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.77333516981477,
+    "expected_exceeded_distance_ratio": 0.2208138287419701,
+    "expected_max_combined_utilization": 1.9634503173394455,
+    "expected_max_continuous_exceeded_distance_m": 33.62050716108278,
+    "expected_min_traction_margin": 0.014539606031256222,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.02627131866261665,
+    "p95_max_combined_utilization": 2.575175711480007,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.35
+   },
+   "trials": [
+    "354c38537b8f2b36787ae79c4b232326a580bb2cbbab44d1ac7004e1edc29005"
+   ]
+  },
+  "generation/v2_dynamic-st00001-c0": {
+   "digest": "30d5f90f6340a4fdbee21d6cb2dfa210dfccd3471458310072e4fe730902fea5",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 149.25920509402565,
+    "expected_exceeded_distance_ratio": 0.41603845740509926,
+    "expected_max_combined_utilization": 1.6008789373978591,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.115068671136823,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.18057966088700989,
+    "p95_max_combined_utilization": 2.207639253268034,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "dfd59842fb7cd664cfb234bb7d0a8a95df1437db4d3abd75c6f7e363302466a9"
+   ]
+  },
+  "generation/v2_dynamic-sv00000-c2": {
+   "digest": "5648433e8007ce38ef59849f225dbd3dd67494dd62beba4404dcdadf5081d581",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7266666666666667,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 28.09083,
+    "expected_exceeded_distance_ratio": 0.09091610093539249,
+    "expected_max_combined_utilization": 1.2131371008220297,
+    "expected_max_continuous_exceeded_distance_m": 19.624163333333332,
+    "expected_min_traction_margin": -0.029680441711019075,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09949611254260136,
+    "p95_max_combined_utilization": 1.7601426380645757,
+    "route_exceedance_rate": 0.7266666666666667,
+    "traction_exceedance_rate": 0.7066666666666667
+   },
+   "trials": [
+    "6071668abe170f775d33b19bdeae4cd9f07c0e923702eea7a501b46c12dcb4cd"
+   ]
+  },
+  "generation/v2_dynamic-sv00003-c1": {
+   "digest": "e68c0549478b718833854ec4eba5d460882b2a0a9d41acccba6af7ca86122889",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 576.8886397038243,
+    "expected_exceeded_distance_ratio": 0.4654827832560265,
+    "expected_max_combined_utilization": 1.6411683576552418,
+    "expected_max_continuous_exceeded_distance_m": 576.8886397038243,
+    "expected_min_traction_margin": 0.049163117614357515,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07208381985364348,
+    "p95_max_combined_utilization": 2.890997017017286,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "d50181969ab3bae9492b4ad0214cf71cd7e74256d90051b2da043b3bc28bdec1"
+   ]
+  },
+  "generation/v2_dynamic-sv00003-c3": {
+   "digest": "9eab80c04f84169fd8918ae1834a3d70f9de00439a2eeb50458465c113d1b400",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6522300452517621,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.11206142786811209,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.024634954445376264,
+    "p95_max_combined_utilization": 0.8914728246444779,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "6859185ae20fc3473f4b754d0ec01171d659e13c954d2ce55430bbf3ddd5013e"
+   ]
+  },
+  "generation/v2_dynamic-sv00005-c0": {
+   "digest": "bf55d5b85e184649539ed05da773a3877bbc2c438fb3b0442520d5bf924f1c45",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "8849f6495c1f2d5319fa313f0397ccf87373f540f5182d47c5d3abb8b4b290c4"
+   ]
+  },
+  "generation/v2_dynamic-sv00005-c1": {
+   "digest": "7366f74689b9b3c496b0dfee2fd0436bcbd3b8c4884156463619f58e3976d9fb",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "ice_friction/ice-exp1.1/v2_dynamic-st00000-c0": {
+   "digest": "dd942f2d5bb2f9f828086117d6637c51aa681113fb435a6caa793948a60472ad",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.77333516981477,
+    "expected_exceeded_distance_ratio": 0.2208138287419701,
+    "expected_max_combined_utilization": 1.9634503173394455,
+    "expected_max_continuous_exceeded_distance_m": 33.62050716108278,
+    "expected_min_traction_margin": 0.014539606031256222,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.02627131866261665,
+    "p95_max_combined_utilization": 2.575175711480007,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.35
+   },
+   "trials": [
+    "354c38537b8f2b36787ae79c4b232326a580bb2cbbab44d1ac7004e1edc29005"
+   ]
+  },
+  "ice_friction/ice-exp1.1/v2_dynamic-st00001-c0": {
+   "digest": "3b945339c2db2bd6d5b70a1ef968d416240d9f8edc3de8ac94feaf6a2bca0bf0",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 149.25920509402565,
+    "expected_exceeded_distance_ratio": 0.41603845740509926,
+    "expected_max_combined_utilization": 1.6008789373978591,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.115068671136823,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.18057966088700989,
+    "p95_max_combined_utilization": 2.207639253268034,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "dfd59842fb7cd664cfb234bb7d0a8a95df1437db4d3abd75c6f7e363302466a9"
+   ]
+  },
+  "ice_friction/ice-exp1.1/v2_dynamic-sv00000-c2": {
+   "digest": "1ec952d3e4912a2cfc99ae7b64ae89967b2dfbf24c462c5a90877e01ec071922",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7266666666666667,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 28.09083,
+    "expected_exceeded_distance_ratio": 0.09091610093539249,
+    "expected_max_combined_utilization": 1.2131371008220297,
+    "expected_max_continuous_exceeded_distance_m": 19.624163333333332,
+    "expected_min_traction_margin": -0.029680441711019075,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09949611254260136,
+    "p95_max_combined_utilization": 1.7601426380645757,
+    "route_exceedance_rate": 0.7266666666666667,
+    "traction_exceedance_rate": 0.7066666666666667
+   },
+   "trials": [
+    "6071668abe170f775d33b19bdeae4cd9f07c0e923702eea7a501b46c12dcb4cd"
+   ]
+  },
+  "ice_friction/ice-exp1.1/v2_dynamic-sv00003-c1": {
+   "digest": "736f4d4bccba5cdc0ad76bf4f33cefe35f4ea2b9c32952a394c27d9883033988",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 634.693026013137,
+    "expected_exceeded_distance_ratio": 0.5121242748227169,
+    "expected_max_combined_utilization": 2.107425555144476,
+    "expected_max_continuous_exceeded_distance_m": 634.693026013137,
+    "expected_min_traction_margin": 0.03050944464945618,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.1102028533618542,
+    "p95_max_combined_utilization": 4.5621443652616085,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.5
+   },
+   "trials": [
+    "0da9387b4036abd78dbb547bcbb1cbbb899ff05b9ff27f958377b446ad9650f9"
+   ]
+  },
+  "ice_friction/ice-exp1.1/v2_dynamic-sv00003-c3": {
+   "digest": "2060966c055ccbb553f0993b37eb13bfd8bb26aa4869fa924ed8a16547a7316e",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6522300452517621,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.11206142786811209,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.024634954445376264,
+    "p95_max_combined_utilization": 0.8914728246444779,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "6859185ae20fc3473f4b754d0ec01171d659e13c954d2ce55430bbf3ddd5013e"
+   ]
+  },
+  "ice_friction/ice-exp1.1/v2_dynamic-sv00005-c0": {
+   "digest": "3fb6c691a0a5231ca55c4f6880cecc558403b62cdc7de635d861284afc9e4449",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.09333333333333334,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.14333333333333334,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "50fd3771b60e5c77ed88db1bb63f2bd6818595ed45eecbc582c682dcc960999e"
+   ]
+  },
+  "ice_friction/ice-exp1.1/v2_dynamic-sv00005-c1": {
+   "digest": "e44e27cedc071087293b4df03028aaeaf7eda994b60246b1a3803f7b621e8810",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.53,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "eaeb799e1171d720d1f033efd40a4a329e552f77148241e45a914488e80b8d51"
+   ]
+  },
+  "ice_friction/ice-exp1/v2_dynamic-st00000-c0": {
+   "digest": "8ba035ef70576832c77cd3dc540e320db3abf0259627e3408040cf00c88a22b9",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.77333516981477,
+    "expected_exceeded_distance_ratio": 0.2208138287419701,
+    "expected_max_combined_utilization": 1.9634503173394455,
+    "expected_max_continuous_exceeded_distance_m": 33.62050716108278,
+    "expected_min_traction_margin": 0.014539606031256222,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.02627131866261665,
+    "p95_max_combined_utilization": 2.575175711480007,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.35
+   },
+   "trials": [
+    "354c38537b8f2b36787ae79c4b232326a580bb2cbbab44d1ac7004e1edc29005"
+   ]
+  },
+  "ice_friction/ice-exp1/v2_dynamic-st00001-c0": {
+   "digest": "dea6ec8e5a674d02b3ae02bb403c0a3f8fb79c5cf8f5c206d48070b08d607f56",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 149.25920509402565,
+    "expected_exceeded_distance_ratio": 0.41603845740509926,
+    "expected_max_combined_utilization": 1.6008789373978591,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.115068671136823,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.18057966088700989,
+    "p95_max_combined_utilization": 2.207639253268034,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "dfd59842fb7cd664cfb234bb7d0a8a95df1437db4d3abd75c6f7e363302466a9"
+   ]
+  },
+  "ice_friction/ice-exp1/v2_dynamic-sv00000-c2": {
+   "digest": "efa4a5488835815829d6e2aa71343ee57e0b84f0b104d02b2bdf31efd1a584af",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7266666666666667,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 28.09083,
+    "expected_exceeded_distance_ratio": 0.09091610093539249,
+    "expected_max_combined_utilization": 1.2131371008220297,
+    "expected_max_continuous_exceeded_distance_m": 19.624163333333332,
+    "expected_min_traction_margin": -0.029680441711019075,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09949611254260136,
+    "p95_max_combined_utilization": 1.7601426380645757,
+    "route_exceedance_rate": 0.7266666666666667,
+    "traction_exceedance_rate": 0.7066666666666667
+   },
+   "trials": [
+    "6071668abe170f775d33b19bdeae4cd9f07c0e923702eea7a501b46c12dcb4cd"
+   ]
+  },
+  "ice_friction/ice-exp1/v2_dynamic-sv00003-c1": {
+   "digest": "2293e294bbf14fd190dde0b0a2f03eab31265ebc0bcf350fe058825f17b3c60d",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 634.693026013137,
+    "expected_exceeded_distance_ratio": 0.5121242748227169,
+    "expected_max_combined_utilization": 2.107425555144476,
+    "expected_max_continuous_exceeded_distance_m": 634.693026013137,
+    "expected_min_traction_margin": 0.03050944464945618,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.1102028533618542,
+    "p95_max_combined_utilization": 4.5621443652616085,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.5
+   },
+   "trials": [
+    "0da9387b4036abd78dbb547bcbb1cbbb899ff05b9ff27f958377b446ad9650f9"
+   ]
+  },
+  "ice_friction/ice-exp1/v2_dynamic-sv00003-c3": {
+   "digest": "04006a40e43da397718a8b3a4d1d5dd2af9e0abf14fd020ab7f8a40bec7377ab",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6522300452517621,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.11206142786811209,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.024634954445376264,
+    "p95_max_combined_utilization": 0.8914728246444779,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "6859185ae20fc3473f4b754d0ec01171d659e13c954d2ce55430bbf3ddd5013e"
+   ]
+  },
+  "ice_friction/ice-exp1/v2_dynamic-sv00005-c0": {
+   "digest": "60dc5fdbe320b9032efffeeef79f02a59d82d55741b33783256e66bf5cfefa5d",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.09333333333333334,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.14333333333333334,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "50fd3771b60e5c77ed88db1bb63f2bd6818595ed45eecbc582c682dcc960999e"
+   ]
+  },
+  "ice_friction/ice-exp1/v2_dynamic-sv00005-c1": {
+   "digest": "d71272a8c87176df4ee8232ea1aceac1626ab153af738d09a02819f30d8e9f37",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.53,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "eaeb799e1171d720d1f033efd40a4a329e552f77148241e45a914488e80b8d51"
+   ]
+  },
+  "integrated/map-exp1/v2_dynamic-st00000-c0": {
+   "digest": "03ea64af1034cc41287b4abf0a52a5b2f4326ae6fad423f46fe0253e2b78449c",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.77333516981477,
+    "expected_exceeded_distance_ratio": 0.2208138287419701,
+    "expected_max_combined_utilization": 1.9634503173394455,
+    "expected_max_continuous_exceeded_distance_m": 33.62050716108278,
+    "expected_min_traction_margin": 0.014539606031256222,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.02627131866261665,
+    "p95_max_combined_utilization": 2.575175711480007,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.35
+   },
+   "trials": [
+    "354c38537b8f2b36787ae79c4b232326a580bb2cbbab44d1ac7004e1edc29005"
+   ]
+  },
+  "integrated/map-exp1/v2_dynamic-st00001-c0": {
+   "digest": "57d4050a4668d73cc51a9c476c143ca6547acf16e803364ebd4692c5dbe8ab35",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 149.25920509402565,
+    "expected_exceeded_distance_ratio": 0.41603845740509926,
+    "expected_max_combined_utilization": 1.6008789373978591,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.115068671136823,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.18057966088700989,
+    "p95_max_combined_utilization": 2.207639253268034,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "dfd59842fb7cd664cfb234bb7d0a8a95df1437db4d3abd75c6f7e363302466a9"
+   ]
+  },
+  "integrated/map-exp1/v2_dynamic-sv00000-c2": {
+   "digest": "9e7bf778e56053a7313bce04efbd763755fd40618cf846432e05dba28629bbfc",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7266666666666667,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 28.09083,
+    "expected_exceeded_distance_ratio": 0.09091610093539249,
+    "expected_max_combined_utilization": 1.2131371008220297,
+    "expected_max_continuous_exceeded_distance_m": 19.624163333333332,
+    "expected_min_traction_margin": -0.029680441711019075,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09949611254260136,
+    "p95_max_combined_utilization": 1.7601426380645757,
+    "route_exceedance_rate": 0.7266666666666667,
+    "traction_exceedance_rate": 0.7066666666666667
+   },
+   "trials": [
+    "6071668abe170f775d33b19bdeae4cd9f07c0e923702eea7a501b46c12dcb4cd"
+   ]
+  },
+  "integrated/map-exp1/v2_dynamic-sv00003-c1": {
+   "digest": "02eddff65ac1a2f4b65750bbefc1f38ebb9de49dcc9ac21f47d4c2cda6fb7d5b",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 576.8886397038243,
+    "expected_exceeded_distance_ratio": 0.4654827832560265,
+    "expected_max_combined_utilization": 1.6411683576552418,
+    "expected_max_continuous_exceeded_distance_m": 576.8886397038243,
+    "expected_min_traction_margin": 0.049163117614357515,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07208381985364348,
+    "p95_max_combined_utilization": 2.890997017017286,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "d50181969ab3bae9492b4ad0214cf71cd7e74256d90051b2da043b3bc28bdec1"
+   ]
+  },
+  "integrated/map-exp1/v2_dynamic-sv00003-c3": {
+   "digest": "8f67b0e109f41d5d914583cb3266a09c2797abeee01a8f4718c317dbc054b42c",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6522300452517621,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.11206142786811209,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.024634954445376264,
+    "p95_max_combined_utilization": 0.8914728246444779,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "6859185ae20fc3473f4b754d0ec01171d659e13c954d2ce55430bbf3ddd5013e"
+   ]
+  },
+  "integrated/map-exp1/v2_dynamic-sv00005-c0": {
+   "digest": "4cc6fdf6d4545d43649b108f500868949986243bfd88ef414b5f44f87c2d00c9",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.4766666666666667,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 6.066534777777779,
+    "expected_exceeded_distance_ratio": 0.009686354521541344,
+    "expected_max_combined_utilization": 1.0057389064197184,
+    "expected_max_continuous_exceeded_distance_m": 6.066534777777779,
+    "expected_min_traction_margin": 0.04199554226807506,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.10076356310770278,
+    "p95_max_combined_utilization": 1.7374275291166756,
+    "route_exceedance_rate": 0.4766666666666667,
+    "traction_exceedance_rate": 0.4766666666666667
+   },
+   "trials": [
+    "d3fb94a3c59475379b02d6f4553988b14fd197f185f94edf7455d967ee751118"
+   ]
+  },
+  "integrated/map-exp1/v2_dynamic-sv00005-c1": {
+   "digest": "3ca46b31a68b6f63045dd135672fe053152e8d09cc53aa6b32cd2ba5f5f71e59",
+   "quality": "partial",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.15723270440251572,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 18.649169811320753,
+    "expected_exceeded_distance_ratio": 0.02977687871939472,
+    "expected_max_combined_utilization": 0.7989146458783352,
+    "expected_max_continuous_exceeded_distance_m": 12.197748427672957,
+    "expected_min_traction_margin": 0.03583565302382532,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.008181642214621202,
+    "p95_max_combined_utilization": 1.0770004731019431,
+    "route_exceedance_rate": 0.15723270440251572,
+    "traction_exceedance_rate": 0.1509433962264151
+   },
+   "trials": [
+    "2f626118a2d50b4b3f497f31fd4bbf6aa481913f002c6f0db74dbf61e7141ec1"
+   ]
+  },
+  "integrated/phys-exp1+trac-sens-socks/v2_dynamic-st00000-c0": {
+   "digest": "fd789ac1be707a77a1ac6b6e14b68e2ee4a9e573c6406a0341e510c5e990b545",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 42.07336312133372,
+    "expected_exceeded_distance_ratio": 0.17944334411528207,
+    "expected_max_combined_utilization": 1.9620728312128957,
+    "expected_max_continuous_exceeded_distance_m": 26.092644304982084,
+    "expected_min_traction_margin": 0.05239479357121061,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.003586047345648369,
+    "p95_max_combined_utilization": 2.574091281955605,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.013333333333333334
+   },
+   "trials": [
+    "f49b110f0cecca27da700631aed9c2777fc58760f70aa87dcf27cc36a05ccee0"
+   ]
+  },
+  "integrated/phys-exp1+trac-sens-socks/v2_dynamic-st00001-c0": {
+   "digest": "ba937b8b44b767af314a2a1a52550a2c6f5522ed7ca596b50ec861a752f4436e",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.13333333333333333,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.8333333333333334,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 118.6709014672436,
+    "expected_exceeded_distance_ratio": 0.3307779828668051,
+    "expected_max_combined_utilization": 1.253038227138587,
+    "expected_max_continuous_exceeded_distance_m": 117.10420813391026,
+    "expected_min_traction_margin": -0.05696967563016621,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.12904160601432854,
+    "p95_max_combined_utilization": 1.6582003555059242,
+    "route_exceedance_rate": 0.8333333333333334,
+    "traction_exceedance_rate": 0.8333333333333334
+   },
+   "trials": [
+    "9d25e8a4ebae289e9a9d2a3fdd1dc59efbd422b51603c2c28562bdf3d6eed57d"
+   ]
+  },
+  "integrated/phys-exp1+trac-sens-socks/v2_dynamic-sv00000-c2": {
+   "digest": "95e81c5a6ff3497eac5575517f0267b68a15bc11fd3ec68c7cdb4f652fd49c7c",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.9233333333333333,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 34.498623333333335,
+    "expected_exceeded_distance_ratio": 0.11165495363096851,
+    "expected_max_combined_utilization": 1.3065137011338288,
+    "expected_max_continuous_exceeded_distance_m": 24.04862333333333,
+    "expected_min_traction_margin": -0.045713213931782924,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.102255369278094,
+    "p95_max_combined_utilization": 1.7861259944958787,
+    "route_exceedance_rate": 0.9233333333333333,
+    "traction_exceedance_rate": 0.9033333333333333
+   },
+   "trials": [
+    "647c79f54a80cb0e9c036627f8bdc6b1355799ed9c1d9b811985cb6c2684d0b7"
+   ]
+  },
+  "integrated/phys-exp1+trac-sens-socks/v2_dynamic-sv00003-c1": {
+   "digest": "382d9e2cda7906b8b1e7a89f4afa95f07fc8d714b5abe47369df5bab617afd7c",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.6633333333333333,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 572.7828138088275,
+    "expected_exceeded_distance_ratio": 0.4621698539770777,
+    "expected_max_combined_utilization": 1.966789705181165,
+    "expected_max_continuous_exceeded_distance_m": 572.7828138088275,
+    "expected_min_traction_margin": 0.08389060001759918,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09060273215002951,
+    "p95_max_combined_utilization": 4.299102769421962,
+    "route_exceedance_rate": 0.6633333333333333,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "fa9190acd1d731341e20c1f130dcf61c5570d6a3b1c7a2bb8afe6a002a64feb9"
+   ]
+  },
+  "integrated/phys-exp1+trac-sens-socks/v2_dynamic-sv00003-c3": {
+   "digest": "ac9621b89f4f9c5bc58aab06b20c8ca5af0df03ab7e17fe55fdc10b77ed6e531",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6952640349140167,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.09015096418927812,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.016275226066178372,
+    "p95_max_combined_utilization": 0.9323741379413002,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "3a1267dd5466cdded24d0408ef76153a9b9e2de9e47aa96a6ba9d39180905f36"
+   ]
+  },
+  "integrated/phys-exp1+trac-sens-socks/v2_dynamic-sv00005-c0": {
+   "digest": "0d9fb5cbacc1d8ce8f8630e86036f741dbf1f74fc220610466966325e6b3e949",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.17666666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.27,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "964dfc3aed819bbd374b76be0b5668f3227795d2c128a6787c2963db2b0796de"
+   ]
+  },
+  "integrated/phys-exp1+trac-sens-socks/v2_dynamic-sv00005-c1": {
+   "digest": "c24d53fe7ca9f35be5ad3be40d398d1bcb28781f741fe13df55626b025f2e9b8",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 1.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "e20f17c1613af9d0408de64a4c5c18d95ded8413c268bc4817d470813152fed0"
+   ]
+  },
+  "integrated/phys-exp1/v2_dynamic-st00000-c0": {
+   "digest": "598ca775927913cfaa7d04a7ee19d7fba5a86c92f8d47bafdbfa1dc849f659bf",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 42.07336312133372,
+    "expected_exceeded_distance_ratio": 0.17944334411528207,
+    "expected_max_combined_utilization": 1.9620728312128957,
+    "expected_max_continuous_exceeded_distance_m": 26.092644304982084,
+    "expected_min_traction_margin": 0.05239479357121061,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.003586047345648369,
+    "p95_max_combined_utilization": 2.574091281955605,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.013333333333333334
+   },
+   "trials": [
+    "f49b110f0cecca27da700631aed9c2777fc58760f70aa87dcf27cc36a05ccee0"
+   ]
+  },
+  "integrated/phys-exp1/v2_dynamic-st00001-c0": {
+   "digest": "4b82ed3affeaf004259399d6169bb341284e2c32e7c4a65a0bde452f3fd5ec83",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.13333333333333333,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.8333333333333334,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 118.6709014672436,
+    "expected_exceeded_distance_ratio": 0.3307779828668051,
+    "expected_max_combined_utilization": 1.253038227138587,
+    "expected_max_continuous_exceeded_distance_m": 117.10420813391026,
+    "expected_min_traction_margin": -0.05696967563016621,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.12904160601432854,
+    "p95_max_combined_utilization": 1.6582003555059242,
+    "route_exceedance_rate": 0.8333333333333334,
+    "traction_exceedance_rate": 0.8333333333333334
+   },
+   "trials": [
+    "9d25e8a4ebae289e9a9d2a3fdd1dc59efbd422b51603c2c28562bdf3d6eed57d"
+   ]
+  },
+  "integrated/phys-exp1/v2_dynamic-sv00000-c2": {
+   "digest": "ecac893b300a00c06513f55e443c6d012d3312e5f1790d904ef3df21d3fa8a66",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.9233333333333333,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 34.498623333333335,
+    "expected_exceeded_distance_ratio": 0.11165495363096851,
+    "expected_max_combined_utilization": 1.3065137011338288,
+    "expected_max_continuous_exceeded_distance_m": 24.04862333333333,
+    "expected_min_traction_margin": -0.045713213931782924,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.102255369278094,
+    "p95_max_combined_utilization": 1.7861259944958787,
+    "route_exceedance_rate": 0.9233333333333333,
+    "traction_exceedance_rate": 0.9033333333333333
+   },
+   "trials": [
+    "647c79f54a80cb0e9c036627f8bdc6b1355799ed9c1d9b811985cb6c2684d0b7"
+   ]
+  },
+  "integrated/phys-exp1/v2_dynamic-sv00003-c1": {
+   "digest": "78a925e6e9fcfebb47bb7d830c20595f0c9e7539532de6e410fa57673c44b128",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.6633333333333333,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 572.7828138088275,
+    "expected_exceeded_distance_ratio": 0.4621698539770777,
+    "expected_max_combined_utilization": 1.966789705181165,
+    "expected_max_continuous_exceeded_distance_m": 572.7828138088275,
+    "expected_min_traction_margin": 0.08389060001759918,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09060273215002951,
+    "p95_max_combined_utilization": 4.299102769421962,
+    "route_exceedance_rate": 0.6633333333333333,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "fa9190acd1d731341e20c1f130dcf61c5570d6a3b1c7a2bb8afe6a002a64feb9"
+   ]
+  },
+  "integrated/phys-exp1/v2_dynamic-sv00003-c3": {
+   "digest": "e5d7028622ae6dded45d8c0e1b5ca5ac1eb70dfe0c0d14401ea3cfd002cbf242",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6952640349140167,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.09015096418927812,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.016275226066178372,
+    "p95_max_combined_utilization": 0.9323741379413002,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "3a1267dd5466cdded24d0408ef76153a9b9e2de9e47aa96a6ba9d39180905f36"
+   ]
+  },
+  "integrated/phys-exp1/v2_dynamic-sv00005-c0": {
+   "digest": "e8b4abc87807aceb7993080975b4e803d2b117f45fd8c904a35a15211b0478ac",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.17666666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.27,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "964dfc3aed819bbd374b76be0b5668f3227795d2c128a6787c2963db2b0796de"
+   ]
+  },
+  "integrated/phys-exp1/v2_dynamic-sv00005-c1": {
+   "digest": "7117c5a92b74f3f2628cf073c9747261ac7b6ce41aaa5f1a943b98c2b9f11eb8",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 1.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "e20f17c1613af9d0408de64a4c5c18d95ded8413c268bc4817d470813152fed0"
+   ]
+  },
+  "integrated/phys-exp2/7D/v2_dynamic-st00000-c0": {
+   "digest": "7ef26da3f56a903d57fa69bf4b98c5a876a56079add6cc58fe87a2b34d04cdc7",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 42.07336312133372,
+    "expected_exceeded_distance_ratio": 0.17944334411528207,
+    "expected_max_combined_utilization": 1.9620728312128957,
+    "expected_max_continuous_exceeded_distance_m": 26.092644304982084,
+    "expected_min_traction_margin": 0.05239479357121061,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.003586047345648369,
+    "p95_max_combined_utilization": 2.574091281955605,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.013333333333333334
+   },
+   "trials": [
+    "f49b110f0cecca27da700631aed9c2777fc58760f70aa87dcf27cc36a05ccee0"
+   ]
+  },
+  "integrated/phys-exp2/7D/v2_dynamic-st00001-c0": {
+   "digest": "058d8e2dae8a634002880f15a58302dd6a4cb6036a00a99cdac7cb6af07cf02c",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.13333333333333333,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.8333333333333334,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 118.6709014672436,
+    "expected_exceeded_distance_ratio": 0.3307779828668051,
+    "expected_max_combined_utilization": 1.253038227138587,
+    "expected_max_continuous_exceeded_distance_m": 117.10420813391026,
+    "expected_min_traction_margin": -0.05696967563016621,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.12904160601432854,
+    "p95_max_combined_utilization": 1.6582003555059242,
+    "route_exceedance_rate": 0.8333333333333334,
+    "traction_exceedance_rate": 0.8333333333333334
+   },
+   "trials": [
+    "a08250cba855b76812a456b9b66793e86120f1c3313224bc902adc85669df84e"
+   ]
+  },
+  "integrated/phys-exp2/7D/v2_dynamic-sv00000-c2": {
+   "digest": "c83461d54861c33ef363a6b0cacc7fd6c86607adb6806389446945c0073d9d64",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.9233333333333333,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 34.498623333333335,
+    "expected_exceeded_distance_ratio": 0.11165495363096851,
+    "expected_max_combined_utilization": 1.3065137011338288,
+    "expected_max_continuous_exceeded_distance_m": 24.04862333333333,
+    "expected_min_traction_margin": -0.045713213931782924,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.102255369278094,
+    "p95_max_combined_utilization": 1.7861259944958787,
+    "route_exceedance_rate": 0.9233333333333333,
+    "traction_exceedance_rate": 0.9033333333333333
+   },
+   "trials": [
+    "2f48ae6e20d0ac6e2eccbf7936fa259a82a1ad2d033bca86c8b401488167ab4a"
+   ]
+  },
+  "integrated/phys-exp2/7D/v2_dynamic-sv00003-c1": {
+   "digest": "df550c533afed45cf44d56ac921e08a42656cf1baef232ce053c6850b5b71406",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.6633333333333333,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 572.7828138088275,
+    "expected_exceeded_distance_ratio": 0.4621698539770777,
+    "expected_max_combined_utilization": 1.966789705181165,
+    "expected_max_continuous_exceeded_distance_m": 572.7828138088275,
+    "expected_min_traction_margin": 0.08389060001759918,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09060273215002951,
+    "p95_max_combined_utilization": 4.299102769421962,
+    "route_exceedance_rate": 0.6633333333333333,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "9506d54d6501602db81e49f8202591f0c5653de045d884621e3613ac40d0bff3"
+   ]
+  },
+  "integrated/phys-exp2/7D/v2_dynamic-sv00003-c3": {
+   "digest": "3f60e410e8b15bd1a3e5654376f53cf802626a2b670123d872c38c674fb37924",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6952640349140167,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.09015096418927812,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.016275226066178372,
+    "p95_max_combined_utilization": 0.9323741379413002,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "126bfb773db8f6216f0821553cd94d6e9812334f504dcefb611f487503397b1a"
+   ]
+  },
+  "integrated/phys-exp2/7D/v2_dynamic-sv00005-c0": {
+   "digest": "b3cdca4e70bfadb8df319f040d3c1e6087b04f55bba68526e047ac78ed9fee39",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.17666666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 27.36569577777777,
+    "expected_exceeded_distance_ratio": 0.04369443854557464,
+    "expected_max_combined_utilization": 1.4412545121791005,
+    "expected_max_continuous_exceeded_distance_m": 14.392493333333329,
+    "expected_min_traction_margin": -0.06708697383190132,
+    "hill_start_exceedance_rate": 0.27,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.11138094350929593,
+    "p95_max_combined_utilization": 1.883062839961813,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "a1710b93c215a87388b8669906e8163b6ff5c0499c995cbb91a8ffd9a157f28e"
+   ]
+  },
+  "integrated/phys-exp2/7D/v2_dynamic-sv00005-c1": {
+   "digest": "f269554d27bae416d1335d58d491310ab0f32abe8253ce4809e4de4227ed8c14",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 1.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 129.61075333333326,
+    "expected_exceeded_distance_ratio": 0.20694774736799526,
+    "expected_max_combined_utilization": 1.7348277345509466,
+    "expected_max_continuous_exceeded_distance_m": 79.89044666666669,
+    "expected_min_traction_margin": -0.03033338158384078,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.06142343840612516,
+    "p95_max_combined_utilization": 2.6075656267528937,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.9933333333333333
+   },
+   "trials": [
+    "56216100774863126cf9e2290cf676ed2358bd7e95980a941adf98813fa71a30"
+   ]
+  },
+  "integrated/phys-exp2/v2_dynamic-st00000-c0": {
+   "digest": "0de4c6a7a9c5b2baac1d6e31d25a5e7e233fac426950bd32c3023ebc86d2419b",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 42.07336312133372,
+    "expected_exceeded_distance_ratio": 0.17944334411528207,
+    "expected_max_combined_utilization": 1.9620728312128957,
+    "expected_max_continuous_exceeded_distance_m": 26.092644304982084,
+    "expected_min_traction_margin": 0.05239479357121061,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.003586047345648369,
+    "p95_max_combined_utilization": 2.574091281955605,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.013333333333333334
+   },
+   "trials": [
+    "f49b110f0cecca27da700631aed9c2777fc58760f70aa87dcf27cc36a05ccee0"
+   ]
+  },
+  "integrated/phys-exp2/v2_dynamic-st00001-c0": {
+   "digest": "95594d927e91c5872a9f3fc6d8fb6a4526f04bcdd0a4b5ca25f3a21a3ec5fd49",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.13333333333333333,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.8333333333333334,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 118.6709014672436,
+    "expected_exceeded_distance_ratio": 0.3307779828668051,
+    "expected_max_combined_utilization": 1.253038227138587,
+    "expected_max_continuous_exceeded_distance_m": 117.10420813391026,
+    "expected_min_traction_margin": -0.05696967563016621,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.12904160601432854,
+    "p95_max_combined_utilization": 1.6582003555059242,
+    "route_exceedance_rate": 0.8333333333333334,
+    "traction_exceedance_rate": 0.8333333333333334
+   },
+   "trials": [
+    "a08250cba855b76812a456b9b66793e86120f1c3313224bc902adc85669df84e"
+   ]
+  },
+  "integrated/phys-exp2/v2_dynamic-sv00000-c2": {
+   "digest": "1ee0edfba1bc6cb405052001f1d5243518082646dc18bb3031a22672a33dd5b3",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.9233333333333333,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 34.498623333333335,
+    "expected_exceeded_distance_ratio": 0.11165495363096851,
+    "expected_max_combined_utilization": 1.3065137011338288,
+    "expected_max_continuous_exceeded_distance_m": 24.04862333333333,
+    "expected_min_traction_margin": -0.045713213931782924,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.102255369278094,
+    "p95_max_combined_utilization": 1.7861259944958787,
+    "route_exceedance_rate": 0.9233333333333333,
+    "traction_exceedance_rate": 0.9033333333333333
+   },
+   "trials": [
+    "2f48ae6e20d0ac6e2eccbf7936fa259a82a1ad2d033bca86c8b401488167ab4a"
+   ]
+  },
+  "integrated/phys-exp2/v2_dynamic-sv00003-c1": {
+   "digest": "a9c1dab8e583d17671a238a74481f00f080976279c75f411aec7590062a0a1d8",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.6633333333333333,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 572.7828138088275,
+    "expected_exceeded_distance_ratio": 0.4621698539770777,
+    "expected_max_combined_utilization": 1.966789705181165,
+    "expected_max_continuous_exceeded_distance_m": 572.7828138088275,
+    "expected_min_traction_margin": 0.08389060001759918,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09060273215002951,
+    "p95_max_combined_utilization": 4.299102769421962,
+    "route_exceedance_rate": 0.6633333333333333,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "9506d54d6501602db81e49f8202591f0c5653de045d884621e3613ac40d0bff3"
+   ]
+  },
+  "integrated/phys-exp2/v2_dynamic-sv00003-c3": {
+   "digest": "cb48fb58b5ef9de247bd9a1b8a9fe26f40373e1ffc61173ff1aaadbe6f82a9fd",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6952640349140167,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.09015096418927812,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.016275226066178372,
+    "p95_max_combined_utilization": 0.9323741379413002,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "126bfb773db8f6216f0821553cd94d6e9812334f504dcefb611f487503397b1a"
+   ]
+  },
+  "integrated/phys-exp2/v2_dynamic-sv00005-c0": {
+   "digest": "abeff0c84868c25dee2b07695afa47baf806cf0d862a6f58e8a9399fd35134a2",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.17666666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 27.36569577777777,
+    "expected_exceeded_distance_ratio": 0.04369443854557464,
+    "expected_max_combined_utilization": 1.4412545121791005,
+    "expected_max_continuous_exceeded_distance_m": 14.392493333333329,
+    "expected_min_traction_margin": -0.06708697383190132,
+    "hill_start_exceedance_rate": 0.27,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.11138094350929593,
+    "p95_max_combined_utilization": 1.883062839961813,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "a1710b93c215a87388b8669906e8163b6ff5c0499c995cbb91a8ffd9a157f28e"
+   ]
+  },
+  "integrated/phys-exp2/v2_dynamic-sv00005-c1": {
+   "digest": "ae638178c0f6e22e7ecc051f1a80fb073a30419b079b8fc6cd6a283261f0445c",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 1.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 129.61075333333326,
+    "expected_exceeded_distance_ratio": 0.20694774736799526,
+    "expected_max_combined_utilization": 1.7348277345509466,
+    "expected_max_continuous_exceeded_distance_m": 79.89044666666669,
+    "expected_min_traction_margin": -0.03033338158384078,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.06142343840612516,
+    "p95_max_combined_utilization": 2.6075656267528937,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.9933333333333333
+   },
+   "trials": [
+    "56216100774863126cf9e2290cf676ed2358bd7e95980a941adf98813fa71a30"
+   ]
+  },
+  "integrated/sig-exp1/7D/v2_dynamic-st00000-c0": {
+   "digest": "257f6964134550eabc13700b6f53ba77e3facbe9c5b0d4ac88e2ad77e12d7abe",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.77333516981477,
+    "expected_exceeded_distance_ratio": 0.2208138287419701,
+    "expected_max_combined_utilization": 1.9634503173394455,
+    "expected_max_continuous_exceeded_distance_m": 33.62050716108278,
+    "expected_min_traction_margin": 0.014539606031256222,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.02627131866261665,
+    "p95_max_combined_utilization": 2.575175711480007,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.35
+   },
+   "trials": [
+    "354c38537b8f2b36787ae79c4b232326a580bb2cbbab44d1ac7004e1edc29005"
+   ]
+  },
+  "integrated/sig-exp1/7D/v2_dynamic-st00001-c0": {
+   "digest": "80a04a468ad8abb33133ff5ca5a8dace3ed7715e43a51e5eec42669bf81a95dd",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 149.25920509402565,
+    "expected_exceeded_distance_ratio": 0.41603845740509926,
+    "expected_max_combined_utilization": 1.6008789373978591,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.115068671136823,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.18057966088700989,
+    "p95_max_combined_utilization": 2.207639253268034,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "dfd59842fb7cd664cfb234bb7d0a8a95df1437db4d3abd75c6f7e363302466a9"
+   ]
+  },
+  "integrated/sig-exp1/7D/v2_dynamic-sv00000-c2": {
+   "digest": "e7b955b0ea419bd615085e5db1e242bd5bd78216a68877b85c76fb4529223bb3",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7266666666666667,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 28.09083,
+    "expected_exceeded_distance_ratio": 0.09091610093539249,
+    "expected_max_combined_utilization": 1.2131371008220297,
+    "expected_max_continuous_exceeded_distance_m": 19.624163333333332,
+    "expected_min_traction_margin": -0.029680441711019075,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09949611254260136,
+    "p95_max_combined_utilization": 1.7601426380645757,
+    "route_exceedance_rate": 0.7266666666666667,
+    "traction_exceedance_rate": 0.7066666666666667
+   },
+   "trials": [
+    "6071668abe170f775d33b19bdeae4cd9f07c0e923702eea7a501b46c12dcb4cd"
+   ]
+  },
+  "integrated/sig-exp1/7D/v2_dynamic-sv00003-c1": {
+   "digest": "2077405465591bce10f47e4db45462a3cfd4e6681e248b7bc6a8da2ef05c0095",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 576.8886397038243,
+    "expected_exceeded_distance_ratio": 0.4654827832560265,
+    "expected_max_combined_utilization": 1.6411683576552418,
+    "expected_max_continuous_exceeded_distance_m": 576.8886397038243,
+    "expected_min_traction_margin": 0.049163117614357515,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07208381985364348,
+    "p95_max_combined_utilization": 2.890997017017286,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "d50181969ab3bae9492b4ad0214cf71cd7e74256d90051b2da043b3bc28bdec1"
+   ]
+  },
+  "integrated/sig-exp1/7D/v2_dynamic-sv00003-c3": {
+   "digest": "e41f3563a44deaeb6b951a074e4c65fb8f004fa60cb8b5dde1263757a2269ec0",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6522300452517621,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.11206142786811209,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.024634954445376264,
+    "p95_max_combined_utilization": 0.8914728246444779,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "6859185ae20fc3473f4b754d0ec01171d659e13c954d2ce55430bbf3ddd5013e"
+   ]
+  },
+  "integrated/sig-exp1/7D/v2_dynamic-sv00005-c0": {
+   "digest": "80aa74b416241e670cd4377b6f3fdd08a7f441d06c7cf631a6f4a38ab96b0839",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "db9aff37b40ac5a003cad7bb7e83468fac7eaabca95f567674a9f25f8863feb1"
+   ]
+  },
+  "integrated/sig-exp1/7D/v2_dynamic-sv00005-c1": {
+   "digest": "c1c715f6b3185555c0c5eafb8f133469ca2f4287ad32f2bb4017e3b043ae2792",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "integrated/v2/v2_dynamic-st00000-c0": {
+   "digest": "824ab11eb911d4edddc5a27f067767e22f7091db4ff74c42d7721cdcf6cf559c",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.77333516981477,
+    "expected_exceeded_distance_ratio": 0.2208138287419701,
+    "expected_max_combined_utilization": 1.9634503173394455,
+    "expected_max_continuous_exceeded_distance_m": 33.62050716108278,
+    "expected_min_traction_margin": 0.014539606031256222,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.02627131866261665,
+    "p95_max_combined_utilization": 2.575175711480007,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.35
+   },
+   "trials": [
+    "354c38537b8f2b36787ae79c4b232326a580bb2cbbab44d1ac7004e1edc29005"
+   ]
+  },
+  "integrated/v2/v2_dynamic-st00001-c0": {
+   "digest": "3863ddf84b5902d19e68f2298a123822dc68557940c2dcb6288f07c8eaf990d3",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 149.25920509402565,
+    "expected_exceeded_distance_ratio": 0.41603845740509926,
+    "expected_max_combined_utilization": 1.6008789373978591,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.115068671136823,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.18057966088700989,
+    "p95_max_combined_utilization": 2.207639253268034,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "dfd59842fb7cd664cfb234bb7d0a8a95df1437db4d3abd75c6f7e363302466a9"
+   ]
+  },
+  "integrated/v2/v2_dynamic-sv00000-c2": {
+   "digest": "6b8452a6770e95001ae69f130375538abddfae4659570c214e9acb61d8d706d0",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7266666666666667,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 28.09083,
+    "expected_exceeded_distance_ratio": 0.09091610093539249,
+    "expected_max_combined_utilization": 1.2131371008220297,
+    "expected_max_continuous_exceeded_distance_m": 19.624163333333332,
+    "expected_min_traction_margin": -0.029680441711019075,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09949611254260136,
+    "p95_max_combined_utilization": 1.7601426380645757,
+    "route_exceedance_rate": 0.7266666666666667,
+    "traction_exceedance_rate": 0.7066666666666667
+   },
+   "trials": [
+    "6071668abe170f775d33b19bdeae4cd9f07c0e923702eea7a501b46c12dcb4cd"
+   ]
+  },
+  "integrated/v2/v2_dynamic-sv00003-c1": {
+   "digest": "c0f6e66222430eec077ee8c4b230f8f6829a71cbff2b3de9fef67c203606774b",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 576.8886397038243,
+    "expected_exceeded_distance_ratio": 0.4654827832560265,
+    "expected_max_combined_utilization": 1.6411683576552418,
+    "expected_max_continuous_exceeded_distance_m": 576.8886397038243,
+    "expected_min_traction_margin": 0.049163117614357515,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07208381985364348,
+    "p95_max_combined_utilization": 2.890997017017286,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "d50181969ab3bae9492b4ad0214cf71cd7e74256d90051b2da043b3bc28bdec1"
+   ]
+  },
+  "integrated/v2/v2_dynamic-sv00003-c3": {
+   "digest": "4a589ebfd9f0213830bc070d8f43ad0d61f88aa9ee64d0712f93a88f37db8595",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6522300452517621,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.11206142786811209,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.024634954445376264,
+    "p95_max_combined_utilization": 0.8914728246444779,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "6859185ae20fc3473f4b754d0ec01171d659e13c954d2ce55430bbf3ddd5013e"
+   ]
+  },
+  "integrated/v2/v2_dynamic-sv00005-c0": {
+   "digest": "a92b2e20b5ecdb3f783269929334d0b9f811736c460fed04ddea909b3e45cece",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "8849f6495c1f2d5319fa313f0397ccf87373f540f5182d47c5d3abb8b4b290c4"
+   ]
+  },
+  "integrated/v2/v2_dynamic-sv00005-c1": {
+   "digest": "0744d9ee5418a9a1dd7b57cca2581d33a454a6ea144bf874352548a78fd66e6c",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "label_candidates/compaction/v2_dynamic-st00000-c0": {
+   "digest": "6a42bf28c8b3fdef9f43b93ab404ffd924f12b660478541b2ca52b4cb57807c5",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 1.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 66.15304416686845,
+    "expected_exceeded_distance_ratio": 0.2821434415517322,
+    "expected_max_combined_utilization": 2.4196164719926876,
+    "expected_max_continuous_exceeded_distance_m": 48.821336417824,
+    "expected_min_traction_margin": -0.016951347177455885,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.04905937657325662,
+    "p95_max_combined_utilization": 3.169666792138692,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.75
+   },
+   "trials": [
+    "0b850651ae66aede63992b9a9cf8b4a4a0353d428f4836d45e65b2b3fa4a2a85"
+   ]
+  },
+  "label_candidates/compaction/v2_dynamic-st00001-c0": {
+   "digest": "7bf50b4b322c0339e18a4ee3a8e3ae0c169408753f7be1ee80cb13df2b2ba0e9",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "c8a90954d5700908d1c43aa5b79a9fb7bad5b7f83bdd8a2c69a0912bc4abda57"
+   ]
+  },
+  "label_candidates/compaction/v2_dynamic-sv00000-c2": {
+   "digest": "92398c8eecd208b9c8bea79fcbdd1a7c7da9c23444befcfe6a6b12751128bfde",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "ac3204865d190ca3d79dc72ac09409c14f4436eff5ce6ec690ff70b7d83893fa"
+   ]
+  },
+  "label_candidates/compaction/v2_dynamic-sv00003-c1": {
+   "digest": "22b8a98484b567170d4a399b74a45612bd1d24806d7968d25b130bf408914601",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.68,
+    "cornering_exceedance_rate": 0.45666666666666667,
+    "expected_exceeded_distance_m": 356.108868728981,
+    "expected_exceeded_distance_ratio": 0.2873389003521093,
+    "expected_max_combined_utilization": 1.4207449895484898,
+    "expected_max_continuous_exceeded_distance_m": 356.108868728981,
+    "expected_min_traction_margin": 0.07767185582802766,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.06520133765125766,
+    "p95_max_combined_utilization": 2.763965173602374,
+    "route_exceedance_rate": 0.68,
+    "traction_exceedance_rate": 0.2633333333333333
+   },
+   "trials": [
+    "5a7eb4aa98a24f86a61ec354ae171627b097ddc976d0e85d995c44cb78890e19"
+   ]
+  },
+  "label_candidates/compaction/v2_dynamic-sv00003-c3": {
+   "digest": "d855024e925bcf61657c5fe329f175a9f0547292a4cf46ad7a13a67d72ca8c88",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.02666666666666667,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 17.46554055753816,
+    "expected_exceeded_distance_ratio": 0.014092682487156942,
+    "expected_max_combined_utilization": 0.6951010951535153,
+    "expected_max_continuous_exceeded_distance_m": 17.46554055753816,
+    "expected_min_traction_margin": 0.09178814346206905,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.011967728971293523,
+    "p95_max_combined_utilization": 0.9527817708148891,
+    "route_exceedance_rate": 0.02666666666666667,
+    "traction_exceedance_rate": 0.013333333333333334
+   },
+   "trials": [
+    "62ddb41fba51ab96437d4d00c79130ad8b42a363ecee238574ed51d9abf12e94"
+   ]
+  },
+  "label_candidates/compaction/v2_dynamic-sv00005-c0": {
+   "digest": "8119d735142b326698811fbf9046cb8affa011b66bef4353ee88a668f2e0d587",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.8233333333333334,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.8466666666666667,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "e85a85500aebf46f9d56d2178e45483923934da420ea925d7394a1365877622c"
+   ]
+  },
+  "label_candidates/compaction/v2_dynamic-sv00005-c1": {
+   "digest": "5bda7cde82fbd5500ddd7c470712f295baff4ff0ecd0ff631c7efbb885b3fb87",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 1.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "5162dbd087679062ca541e8647af90acd8544fb92738e46185673bc36f223df7"
+   ]
+  },
+  "label_rules/v3-exp1/v2_dynamic-st00000-c0": {
+   "digest": "5a982dee4306300765ebb88a18de06476fcb6d6a2fe9ad1dc966f1ea16350474",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.77333516981477,
+    "expected_exceeded_distance_ratio": 0.2208138287419701,
+    "expected_max_combined_utilization": 1.9634503173394455,
+    "expected_max_continuous_exceeded_distance_m": 33.62050716108278,
+    "expected_min_traction_margin": 0.014539606031256222,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.02627131866261665,
+    "p95_max_combined_utilization": 2.575175711480007,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.35
+   },
+   "trials": [
+    "354c38537b8f2b36787ae79c4b232326a580bb2cbbab44d1ac7004e1edc29005"
+   ]
+  },
+  "label_rules/v3-exp1/v2_dynamic-st00001-c0": {
+   "digest": "017ec7aa336dee8bedccaa3b7d9dd58d5f4f1130317333054fa38cba7b6ee123",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 149.25920509402565,
+    "expected_exceeded_distance_ratio": 0.41603845740509926,
+    "expected_max_combined_utilization": 1.6008789373978591,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.115068671136823,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.18057966088700989,
+    "p95_max_combined_utilization": 2.207639253268034,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "dfd59842fb7cd664cfb234bb7d0a8a95df1437db4d3abd75c6f7e363302466a9"
+   ]
+  },
+  "label_rules/v3-exp1/v2_dynamic-sv00000-c2": {
+   "digest": "993c56383e8afa650c20b0283744a3155f379c45df9d11fe0f35806608239e99",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7266666666666667,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 28.09083,
+    "expected_exceeded_distance_ratio": 0.09091610093539249,
+    "expected_max_combined_utilization": 1.2131371008220297,
+    "expected_max_continuous_exceeded_distance_m": 19.624163333333332,
+    "expected_min_traction_margin": -0.029680441711019075,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09949611254260136,
+    "p95_max_combined_utilization": 1.7601426380645757,
+    "route_exceedance_rate": 0.7266666666666667,
+    "traction_exceedance_rate": 0.7066666666666667
+   },
+   "trials": [
+    "6071668abe170f775d33b19bdeae4cd9f07c0e923702eea7a501b46c12dcb4cd"
+   ]
+  },
+  "label_rules/v3-exp1/v2_dynamic-sv00003-c1": {
+   "digest": "98f395c2113bd1cbe987044e69156e1b42c9b945f675310c930dbb35f36b1762",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 576.8886397038243,
+    "expected_exceeded_distance_ratio": 0.4654827832560265,
+    "expected_max_combined_utilization": 1.6411683576552418,
+    "expected_max_continuous_exceeded_distance_m": 576.8886397038243,
+    "expected_min_traction_margin": 0.049163117614357515,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07208381985364348,
+    "p95_max_combined_utilization": 2.890997017017286,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "d50181969ab3bae9492b4ad0214cf71cd7e74256d90051b2da043b3bc28bdec1"
+   ]
+  },
+  "label_rules/v3-exp1/v2_dynamic-sv00003-c3": {
+   "digest": "76ceb43014c10aaa45e98ef31971f9cdb1fd2f00eed549eebb6b681108942ef3",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6522300452517621,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.11206142786811209,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.024634954445376264,
+    "p95_max_combined_utilization": 0.8914728246444779,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "6859185ae20fc3473f4b754d0ec01171d659e13c954d2ce55430bbf3ddd5013e"
+   ]
+  },
+  "label_rules/v3-exp1/v2_dynamic-sv00005-c0": {
+   "digest": "b94c5dd6909d01673c84a9101db2ff72cb123537feab60981ded1fbdc778a38d",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "c19c8c82db5516a5fd833f31f12a8bc73e1f08a98f01303421d4c127866125a2"
+   ]
+  },
+  "label_rules/v3-exp1/v2_dynamic-sv00005-c1": {
+   "digest": "b63a0678ba56058fa738a00098dd87870b73432a2bf9f86f40c5812fdd3f80f6",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.06,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "e40bfec2f216c0658ae769478dc902eafa132a7c055152a181586c88659db1bf"
+   ]
+  },
+  "snow_resistance/snow-exp1-drag/v2_dynamic-st00000-c0": {
+   "digest": "707aee91d75e64833b8b673d3883d1ec1d11fe945806c6c82948ce85aef83067",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.67654647688553,
+    "expected_exceeded_distance_ratio": 0.2204010239304868,
+    "expected_max_combined_utilization": 1.9633767450981956,
+    "expected_max_continuous_exceeded_distance_m": 33.54954069864024,
+    "expected_min_traction_margin": 0.014642983959226167,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.026375295286227982,
+    "p95_max_combined_utilization": 2.5752671752990954,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.3466666666666667
+   },
+   "trials": [
+    "f6f6c323f08ee9069b2dd4cb59e9e2c71263c37cc4e078b61d72a65a839d51a3"
+   ]
+  },
+  "snow_resistance/snow-exp1-drag/v2_dynamic-st00001-c0": {
+   "digest": "e3caa3c0a7a6b2c9f7908d9e3242f04f6e0a2fed94935c19ad3753281414676d",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.13333333333333333,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 148.36421709402566,
+    "expected_exceeded_distance_ratio": 0.41354380773386784,
+    "expected_max_combined_utilization": 1.5840406598860095,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.11158323807445024,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.1778084455688915,
+    "p95_max_combined_utilization": 2.1938100886058445,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "055e8b607040563cf3e751752085701d4780f3cbbc17f7fba381dfd8284a41af"
+   ]
+  },
+  "snow_resistance/snow-exp1-drag/v2_dynamic-sv00000-c2": {
+   "digest": "84e7da2aa58c6cac1d6588133ba5077e0fc5f761507c1d695903c4ca405bf543",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.71,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 26.578059999999997,
+    "expected_exceeded_distance_ratio": 0.08602001384889366,
+    "expected_max_combined_utilization": 1.2003742530531751,
+    "expected_max_continuous_exceeded_distance_m": 18.694726666666664,
+    "expected_min_traction_margin": -0.027182828464039067,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09694619694872424,
+    "p95_max_combined_utilization": 1.7451694223778607,
+    "route_exceedance_rate": 0.71,
+    "traction_exceedance_rate": 0.6933333333333334
+   },
+   "trials": [
+    "4f65ab2942b376cbdc36d4409c8cfa48e04f05da356d6958b1776c1eb94adbec"
+   ]
+  },
+  "snow_resistance/snow-exp1-drag/v2_dynamic-sv00003-c1": {
+   "digest": "78175c8d22f46e082c0e13bfdd190101fe896c8148385540842efc5739ad5510",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 557.4914443201284,
+    "expected_exceeded_distance_ratio": 0.4498314774872055,
+    "expected_max_combined_utilization": 1.6331903067929845,
+    "expected_max_continuous_exceeded_distance_m": 557.4914443201284,
+    "expected_min_traction_margin": 0.05178828167997969,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07016880031247576,
+    "p95_max_combined_utilization": 2.8738821854547028,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.43333333333333335
+   },
+   "trials": [
+    "98e25cae3b6a4163e2125f48c143c9e11984e1411b6287e0229c9b2842744c2b"
+   ]
+  },
+  "snow_resistance/snow-exp1-drag/v2_dynamic-sv00003-c3": {
+   "digest": "61cba1557db2e6e92732449d2263083e6a656f3374991285522425e43bcbd925",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6441780108422438,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.1143536081701488,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.027589327214647446,
+    "p95_max_combined_utilization": 0.8747046579308219,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "2555c6e733c30b2a8545c48f9576128cd007a03e8c0c5c567a1c4800e3a14068"
+   ]
+  },
+  "snow_resistance/snow-exp1-drag/v2_dynamic-sv00005-c0": {
+   "digest": "cf2d27ae7ee1c66f1b0137bb747d2dd2b78438c4b86207af5e10b7036eb14c17",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "8849f6495c1f2d5319fa313f0397ccf87373f540f5182d47c5d3abb8b4b290c4"
+   ]
+  },
+  "snow_resistance/snow-exp1-drag/v2_dynamic-sv00005-c1": {
+   "digest": "7f085edf1fbf3a9c63e28a20888363d67c70c8afc67bf37deb752f79ea10bab4",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "snow_resistance/snow-exp1-trials/v2_dynamic-st00000-c0": {
+   "digest": "a64597e91c0d48da9e96b08f673ea37dcf227a350afea9b38e1160bf337a9dc9",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.77333516981477,
+    "expected_exceeded_distance_ratio": 0.2208138287419701,
+    "expected_max_combined_utilization": 1.9634503173394455,
+    "expected_max_continuous_exceeded_distance_m": 33.62050716108278,
+    "expected_min_traction_margin": 0.014539606031256222,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.02627131866261665,
+    "p95_max_combined_utilization": 2.575175711480007,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.35
+   },
+   "trials": [
+    "354c38537b8f2b36787ae79c4b232326a580bb2cbbab44d1ac7004e1edc29005"
+   ]
+  },
+  "snow_resistance/snow-exp1-trials/v2_dynamic-st00001-c0": {
+   "digest": "ababa02dcd546137cf46b96cc1db151d1c09ff2ad6a281d90c265224e68cb933",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 149.25920509402565,
+    "expected_exceeded_distance_ratio": 0.41603845740509926,
+    "expected_max_combined_utilization": 1.6008789373978591,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.115068671136823,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.18057966088700989,
+    "p95_max_combined_utilization": 2.207639253268034,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "dfd59842fb7cd664cfb234bb7d0a8a95df1437db4d3abd75c6f7e363302466a9"
+   ]
+  },
+  "snow_resistance/snow-exp1-trials/v2_dynamic-sv00000-c2": {
+   "digest": "185f1614ade67e8ed60995332cf50bee8dbc4e053465aee4588415ce720a1c42",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7266666666666667,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 28.09083,
+    "expected_exceeded_distance_ratio": 0.09091610093539249,
+    "expected_max_combined_utilization": 1.2131371008220297,
+    "expected_max_continuous_exceeded_distance_m": 19.624163333333332,
+    "expected_min_traction_margin": -0.029680441711019075,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09949611254260136,
+    "p95_max_combined_utilization": 1.7601426380645757,
+    "route_exceedance_rate": 0.7266666666666667,
+    "traction_exceedance_rate": 0.7066666666666667
+   },
+   "trials": [
+    "6071668abe170f775d33b19bdeae4cd9f07c0e923702eea7a501b46c12dcb4cd"
+   ]
+  },
+  "snow_resistance/snow-exp1-trials/v2_dynamic-sv00003-c1": {
+   "digest": "253c09499aebf331b825c20106401ab9afe7d35e0e266f1bba3f51a63ebaa420",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 576.8886397038243,
+    "expected_exceeded_distance_ratio": 0.4654827832560265,
+    "expected_max_combined_utilization": 1.6411683576552418,
+    "expected_max_continuous_exceeded_distance_m": 576.8886397038243,
+    "expected_min_traction_margin": 0.049163117614357515,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07208381985364348,
+    "p95_max_combined_utilization": 2.890997017017286,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "d50181969ab3bae9492b4ad0214cf71cd7e74256d90051b2da043b3bc28bdec1"
+   ]
+  },
+  "snow_resistance/snow-exp1-trials/v2_dynamic-sv00003-c3": {
+   "digest": "8c548eab201c20bca6af5df0968a1a02df07aaa304e0936b95f385850c4cb737",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6522300452517621,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.11206142786811209,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.024634954445376264,
+    "p95_max_combined_utilization": 0.8914728246444779,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "6859185ae20fc3473f4b754d0ec01171d659e13c954d2ce55430bbf3ddd5013e"
+   ]
+  },
+  "snow_resistance/snow-exp1-trials/v2_dynamic-sv00005-c0": {
+   "digest": "d49ef36a070716f662f48bfe23f77ab4e22992a2746ca1e0f16baaa47dbcf7b1",
+   "quality": "partial",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "8849f6495c1f2d5319fa313f0397ccf87373f540f5182d47c5d3abb8b4b290c4"
+   ]
+  },
+  "snow_resistance/snow-exp1-trials/v2_dynamic-sv00005-c1": {
+   "digest": "01e0a7bc307c66e42f16eb8ab03416336ba1a2600470f5ed7b2a9b64a0b0fef3",
+   "quality": "partial",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "snow_resistance/snow-exp1-unbounded/v2_dynamic-st00000-c0": {
+   "digest": "f840809d1d50d4839458978ab65ef45f023e6d33a1cba59d54b7e411bc848202",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.67654647688553,
+    "expected_exceeded_distance_ratio": 0.2204010239304868,
+    "expected_max_combined_utilization": 1.9633767450981956,
+    "expected_max_continuous_exceeded_distance_m": 33.54954069864024,
+    "expected_min_traction_margin": 0.014642983959226167,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.026375295286227982,
+    "p95_max_combined_utilization": 2.5752671752990954,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.3466666666666667
+   },
+   "trials": [
+    "f6f6c323f08ee9069b2dd4cb59e9e2c71263c37cc4e078b61d72a65a839d51a3"
+   ]
+  },
+  "snow_resistance/snow-exp1-unbounded/v2_dynamic-st00001-c0": {
+   "digest": "a09cfe59d052bc543bdb01588063c22a9f1ff583c6ac14b4b90052ad8d09c3e0",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.13333333333333333,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 148.36421709402566,
+    "expected_exceeded_distance_ratio": 0.41354380773386784,
+    "expected_max_combined_utilization": 1.5840406598860095,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.11158323807445024,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.1778084455688915,
+    "p95_max_combined_utilization": 2.1938100886058445,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "055e8b607040563cf3e751752085701d4780f3cbbc17f7fba381dfd8284a41af"
+   ]
+  },
+  "snow_resistance/snow-exp1-unbounded/v2_dynamic-sv00000-c2": {
+   "digest": "b52020e5afd281816705fc9920990f3201c8f61d4604d80d4fb0235bfa11918a",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.71,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 26.578059999999997,
+    "expected_exceeded_distance_ratio": 0.08602001384889366,
+    "expected_max_combined_utilization": 1.2003742530531751,
+    "expected_max_continuous_exceeded_distance_m": 18.694726666666664,
+    "expected_min_traction_margin": -0.027182828464039067,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09694619694872424,
+    "p95_max_combined_utilization": 1.7451694223778607,
+    "route_exceedance_rate": 0.71,
+    "traction_exceedance_rate": 0.6933333333333334
+   },
+   "trials": [
+    "4f65ab2942b376cbdc36d4409c8cfa48e04f05da356d6958b1776c1eb94adbec"
+   ]
+  },
+  "snow_resistance/snow-exp1-unbounded/v2_dynamic-sv00003-c1": {
+   "digest": "baca2386ea11fe8f246a5758e8607daedf98394e34c36801189b78f705ff6339",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 557.4914443201284,
+    "expected_exceeded_distance_ratio": 0.4498314774872055,
+    "expected_max_combined_utilization": 1.6331903067929845,
+    "expected_max_continuous_exceeded_distance_m": 557.4914443201284,
+    "expected_min_traction_margin": 0.05178828167997969,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07016880031247576,
+    "p95_max_combined_utilization": 2.8738821854547028,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.43333333333333335
+   },
+   "trials": [
+    "98e25cae3b6a4163e2125f48c143c9e11984e1411b6287e0229c9b2842744c2b"
+   ]
+  },
+  "snow_resistance/snow-exp1-unbounded/v2_dynamic-sv00003-c3": {
+   "digest": "3ab5e30755db346ffdb95ab6db976aeede2b3826d446957b629ba9f9b579491c",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6441780108422438,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.1143536081701488,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.027589327214647446,
+    "p95_max_combined_utilization": 0.8747046579308219,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "2555c6e733c30b2a8545c48f9576128cd007a03e8c0c5c567a1c4800e3a14068"
+   ]
+  },
+  "snow_resistance/snow-exp1-unbounded/v2_dynamic-sv00005-c0": {
+   "digest": "6091eb1b9f8d6b61bed58e9d44bbc206dab05e904d6bab70b63b5df7e681290a",
+   "quality": "partial",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "8849f6495c1f2d5319fa313f0397ccf87373f540f5182d47c5d3abb8b4b290c4"
+   ]
+  },
+  "snow_resistance/snow-exp1-unbounded/v2_dynamic-sv00005-c1": {
+   "digest": "2104d86831e7345dc37edc0e242ffcef118c9965147bce0c44ba23df4a9612dd",
+   "quality": "partial",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "snow_resistance/snow-exp1/v2_dynamic-st00000-c0": {
+   "digest": "098d4f6fec2f053acd9380ab1ac6c092d74374a78f240ab67a82445ea5af0bb4",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.67654647688553,
+    "expected_exceeded_distance_ratio": 0.2204010239304868,
+    "expected_max_combined_utilization": 1.9633767450981956,
+    "expected_max_continuous_exceeded_distance_m": 33.54954069864024,
+    "expected_min_traction_margin": 0.014642983959226167,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.026375295286227982,
+    "p95_max_combined_utilization": 2.5752671752990954,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.3466666666666667
+   },
+   "trials": [
+    "f6f6c323f08ee9069b2dd4cb59e9e2c71263c37cc4e078b61d72a65a839d51a3"
+   ]
+  },
+  "snow_resistance/snow-exp1/v2_dynamic-st00001-c0": {
+   "digest": "b34ff8103cda43b580cbd0c3dc8cf98eb9082899cbc8ba1f432f3278395b5eb4",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.13333333333333333,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 148.36421709402566,
+    "expected_exceeded_distance_ratio": 0.41354380773386784,
+    "expected_max_combined_utilization": 1.5840406598860095,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.11158323807445024,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.1778084455688915,
+    "p95_max_combined_utilization": 2.1938100886058445,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "055e8b607040563cf3e751752085701d4780f3cbbc17f7fba381dfd8284a41af"
+   ]
+  },
+  "snow_resistance/snow-exp1/v2_dynamic-sv00000-c2": {
+   "digest": "0fddafe5a0c8054c78dd42212ff112222c59adbb4788fc14775dca4a1465f8b4",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.71,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 26.578059999999997,
+    "expected_exceeded_distance_ratio": 0.08602001384889366,
+    "expected_max_combined_utilization": 1.2003742530531751,
+    "expected_max_continuous_exceeded_distance_m": 18.694726666666664,
+    "expected_min_traction_margin": -0.027182828464039067,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09694619694872424,
+    "p95_max_combined_utilization": 1.7451694223778607,
+    "route_exceedance_rate": 0.71,
+    "traction_exceedance_rate": 0.6933333333333334
+   },
+   "trials": [
+    "4f65ab2942b376cbdc36d4409c8cfa48e04f05da356d6958b1776c1eb94adbec"
+   ]
+  },
+  "snow_resistance/snow-exp1/v2_dynamic-sv00003-c1": {
+   "digest": "f269a49123c87e56687315b77f99281c6b63d341febd2cc54e6c0aaa3222c9c0",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 557.4914443201284,
+    "expected_exceeded_distance_ratio": 0.4498314774872055,
+    "expected_max_combined_utilization": 1.6331903067929845,
+    "expected_max_continuous_exceeded_distance_m": 557.4914443201284,
+    "expected_min_traction_margin": 0.05178828167997969,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07016880031247576,
+    "p95_max_combined_utilization": 2.8738821854547028,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.43333333333333335
+   },
+   "trials": [
+    "98e25cae3b6a4163e2125f48c143c9e11984e1411b6287e0229c9b2842744c2b"
+   ]
+  },
+  "snow_resistance/snow-exp1/v2_dynamic-sv00003-c3": {
+   "digest": "4b5e8de5dba3964bf0e3f4f193d9e36dfbc11fafdc01cf35df9b53535925b4f6",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6441780108422438,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.1143536081701488,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.027589327214647446,
+    "p95_max_combined_utilization": 0.8747046579308219,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "2555c6e733c30b2a8545c48f9576128cd007a03e8c0c5c567a1c4800e3a14068"
+   ]
+  },
+  "snow_resistance/snow-exp1/v2_dynamic-sv00005-c0": {
+   "digest": "d17e73fb78880aeb7163ac4e7c4549c68356beb00a2a1b5fada8a23e4797b209",
+   "quality": "partial",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "8849f6495c1f2d5319fa313f0397ccf87373f540f5182d47c5d3abb8b4b290c4"
+   ]
+  },
+  "snow_resistance/snow-exp1/v2_dynamic-sv00005-c1": {
+   "digest": "4fc24779b53a689337a5b562288827ccf24b2596042c6f4fcfbcbc84cdc644fa",
+   "quality": "partial",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "snow_resistance/snow-exp2/v2_dynamic-st00000-c0": {
+   "digest": "c79f9d81eab0a8ac770db30e926c5d4fb7a49a7868f01efc246afbae3cfe9c7e",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.67654647688553,
+    "expected_exceeded_distance_ratio": 0.2204010239304868,
+    "expected_max_combined_utilization": 1.9633767450981956,
+    "expected_max_continuous_exceeded_distance_m": 33.54954069864024,
+    "expected_min_traction_margin": 0.014642983959226167,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.026375295286227982,
+    "p95_max_combined_utilization": 2.5752671752990954,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.3466666666666667
+   },
+   "trials": [
+    "f6f6c323f08ee9069b2dd4cb59e9e2c71263c37cc4e078b61d72a65a839d51a3"
+   ]
+  },
+  "snow_resistance/snow-exp2/v2_dynamic-st00001-c0": {
+   "digest": "b5bda1aab9ea1ddd1aaa017b69f74ecbca446aaa9201bad2a361c42f57c8986a",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.13333333333333333,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 148.36421709402566,
+    "expected_exceeded_distance_ratio": 0.41354380773386784,
+    "expected_max_combined_utilization": 1.5840406598860095,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.11158323807445024,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.1778084455688915,
+    "p95_max_combined_utilization": 2.193810088605845,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "0a874eeaaaffe7c06277906f708662182bf859317b3d78d57ea1380d96b2eb86"
+   ]
+  },
+  "snow_resistance/snow-exp2/v2_dynamic-sv00000-c2": {
+   "digest": "1dea1d6d864f39832efee3037e08b2382e6012513c397f4c35228b14c40d9873",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.71,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 26.578059999999997,
+    "expected_exceeded_distance_ratio": 0.08602001384889366,
+    "expected_max_combined_utilization": 1.2003742530531751,
+    "expected_max_continuous_exceeded_distance_m": 18.694726666666664,
+    "expected_min_traction_margin": -0.027182828464039067,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09694619694872424,
+    "p95_max_combined_utilization": 1.7451694223778607,
+    "route_exceedance_rate": 0.71,
+    "traction_exceedance_rate": 0.6933333333333334
+   },
+   "trials": [
+    "3ac1c6265849cffd0248fae9ec30c36b5df908ce9e660422fda9650cb5b62d9e"
+   ]
+  },
+  "snow_resistance/snow-exp2/v2_dynamic-sv00003-c1": {
+   "digest": "e83a05d04c8e5a6ea2fbe7036fbce490d7815f9e90bc7b2afec0dfd09fa5aef2",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 557.4914443201284,
+    "expected_exceeded_distance_ratio": 0.4498314774872055,
+    "expected_max_combined_utilization": 1.6331903067929845,
+    "expected_max_continuous_exceeded_distance_m": 557.4914443201284,
+    "expected_min_traction_margin": 0.05178828167997969,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07016880031247576,
+    "p95_max_combined_utilization": 2.8738821854547028,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.43333333333333335
+   },
+   "trials": [
+    "ed07c1d967456fea55eb9da1f13a21df8ca21536417eaa24f84b90bbb532d2dd"
+   ]
+  },
+  "snow_resistance/snow-exp2/v2_dynamic-sv00003-c3": {
+   "digest": "8f45404b0e7c508ef5d2aa8b2ece3dd9c9337ffa31a63453bb6b17a892eed9e1",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6441780108422438,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.1143536081701488,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.027589327214647446,
+    "p95_max_combined_utilization": 0.8747046579308219,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "9dba312dfc2b65ed16bb13fb7034576042d01c5deada13bf43f1d5b20da71e47"
+   ]
+  },
+  "snow_resistance/snow-exp2/v2_dynamic-sv00005-c0": {
+   "digest": "72a6cbafdb058828d1ab68100ed9b1e19628ae0a417a79d53f76fc91e96f8dc2",
+   "quality": "partial",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "8849f6495c1f2d5319fa313f0397ccf87373f540f5182d47c5d3abb8b4b290c4"
+   ]
+  },
+  "snow_resistance/snow-exp2/v2_dynamic-sv00005-c1": {
+   "digest": "dc67a089f1becafb0c0c373283c5f4c85113b0ebc4574e85dcbf2f1c3ef0bf9e",
+   "quality": "partial",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "snow_traction/trac-sens-high/v2_dynamic-st00000-c0": {
+   "digest": "be6a528067385150149fce247875123fa9e7a7ca943a0524640beef774919ed3",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 45.595312286989355,
+    "expected_exceeded_distance_ratio": 0.1944644950098921,
+    "expected_max_combined_utilization": 1.9623064230373608,
+    "expected_max_continuous_exceeded_distance_m": 29.007919812051224,
+    "expected_min_traction_margin": 0.03946867003648075,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.008485970365635115,
+    "p95_max_combined_utilization": 2.574286443113072,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.13666666666666666
+   },
+   "trials": [
+    "f50a90f1fe4b7b7492f2967d5e41efca0498cd94655f33ba26344446d51f92a8"
+   ]
+  },
+  "snow_traction/trac-sens-high/v2_dynamic-st00001-c0": {
+   "digest": "ab863ab930b3efa2720bc7c6e985ec43e4227b7142ef23613defed3a7c7306f8",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 0.9433333333333334,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 134.3803142742531,
+    "expected_exceeded_distance_ratio": 0.37456570012585766,
+    "expected_max_combined_utilization": 1.3721819463410219,
+    "expected_max_continuous_exceeded_distance_m": 132.56196360758642,
+    "expected_min_traction_margin": -0.07938813417089388,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.15596962212323875,
+    "p95_max_combined_utilization": 1.892262217086886,
+    "route_exceedance_rate": 0.9433333333333334,
+    "traction_exceedance_rate": 0.9433333333333334
+   },
+   "trials": [
+    "39a5601e73779fce77137d91f9bac8bcde68c879e4bcef59e9fd7a986d9812ca"
+   ]
+  },
+  "snow_traction/trac-sens-high/v2_dynamic-sv00000-c2": {
+   "digest": "de6c31a3d2cd06761ddbdc8f7f0d43a33e791554411db57e2006accc7a686136",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.5033333333333333,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 13.75288,
+    "expected_exceeded_distance_ratio": 0.044511259590134584,
+    "expected_max_combined_utilization": 1.0440055681119063,
+    "expected_max_continuous_exceeded_distance_m": 10.669546666666665,
+    "expected_min_traction_margin": 0.004063209773779413,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07720694615764023,
+    "p95_max_combined_utilization": 1.513092971738397,
+    "route_exceedance_rate": 0.5033333333333333,
+    "traction_exceedance_rate": 0.48333333333333334
+   },
+   "trials": [
+    "ec946fba73bfcb950cdfae51768b900856bdbc3f3a0cd9595aaa4d803608a5f6"
+   ]
+  },
+  "snow_traction/trac-sens-high/v2_dynamic-sv00003-c1": {
+   "digest": "be82366de1cfb53de557472e26f9743d7653c6e773da833d706b6555ae93da7a",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.6733333333333333,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 573.6575735673877,
+    "expected_exceeded_distance_ratio": 0.4628756844945654,
+    "expected_max_combined_utilization": 1.6176482533817262,
+    "expected_max_continuous_exceeded_distance_m": 573.6575735673877,
+    "expected_min_traction_margin": 0.07548194671031455,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07208381985364348,
+    "p95_max_combined_utilization": 2.890997017017286,
+    "route_exceedance_rate": 0.6733333333333333,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "ea51f8eff9083067921edd7e0ac6963f2c2ee1d9d434fb9bea3d4af186d8d9b3"
+   ]
+  },
+  "snow_traction/trac-sens-high/v2_dynamic-sv00003-c3": {
+   "digest": "adef51c5af2c48b53fb027c5dc18fabec2290b7aca74f7447921f675fb10b72d",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 0.0,
+    "expected_exceeded_distance_ratio": 0.0,
+    "expected_max_combined_utilization": 0.5631835730530816,
+    "expected_max_continuous_exceeded_distance_m": 0.0,
+    "expected_min_traction_margin": 0.16045298099998181,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.058096443907365077,
+    "p95_max_combined_utilization": 0.7682796226246885,
+    "route_exceedance_rate": 0.0,
+    "traction_exceedance_rate": 0.0
+   },
+   "trials": [
+    "ce00d50e6ed131c6f0704cc7893854c7633ee5e0ff080a95e68705f724fd6c7d"
+   ]
+  },
+  "snow_traction/trac-sens-high/v2_dynamic-sv00005-c0": {
+   "digest": "b0260fb367dffc976aa713d3336670eb2af9a64bf1dc31379c161a1eb301c341",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "8849f6495c1f2d5319fa313f0397ccf87373f540f5182d47c5d3abb8b4b290c4"
+   ]
+  },
+  "snow_traction/trac-sens-high/v2_dynamic-sv00005-c1": {
+   "digest": "e0219682b0c3fda34819c18425f046f27cf05c3cb702ce8cc4319a5b276b0e63",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "snow_traction/trac-sens-low/v2_dynamic-st00000-c0": {
+   "digest": "cd4ff54b7bc69ee482597710926dbd29739635c3c1d4f35bf9ff32eb40d0cdd9",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 70.4036190142533,
+    "expected_exceeded_distance_ratio": 0.3002721887789841,
+    "expected_max_combined_utilization": 2.3219637622328233,
+    "expected_max_continuous_exceeded_distance_m": 44.94495154647107,
+    "expected_min_traction_margin": -0.048185135659308716,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07206471994950081,
+    "p95_max_combined_utilization": 3.0593666107029134,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "dd830824ca7af9f46276d2995df23864eff948394de9eeb6b0749bd084792ff0"
+   ]
+  },
+  "snow_traction/trac-sens-low/v2_dynamic-st00001-c0": {
+   "digest": "c3c27e490433f01fe3cec95e465fc2be22dc028dcecd1d3d36c60255281c83fd",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 189.86040653847007,
+    "expected_exceeded_distance_ratio": 0.5292084371534135,
+    "expected_max_combined_utilization": 2.757069281074091,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.20484550608335425,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.24292502422882253,
+    "p95_max_combined_utilization": 3.8020453806282806,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "20ca34b0a087818bcc44215b04dfca3261952e84494749550a99b88e9ae6a254"
+   ]
+  },
+  "snow_traction/trac-sens-low/v2_dynamic-sv00000-c2": {
+   "digest": "26448ae66326668565bfe3a6e5a724b9fe756818d77a31f33195d3004d95658d",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 118.86666666666666,
+    "expected_exceeded_distance_ratio": 0.38471251524146205,
+    "expected_max_combined_utilization": 2.073806321502233,
+    "expected_max_continuous_exceeded_distance_m": 62.88333333333333,
+    "expected_min_traction_margin": -0.1145838228663185,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.15446387377951032,
+    "p95_max_combined_utilization": 3.015063780823607,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "8aa8999031c20a8f7355436ec75ac3f6e668f36b9d81d637e5b72d5051279e1b"
+   ]
+  },
+  "snow_traction/trac-sens-low/v2_dynamic-sv00003-c1": {
+   "digest": "6248ff2dd7e3eac045d333fe5943274363e134ef2e857ba5358dd4c41d534acd",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.9566666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 886.6334134574503,
+    "expected_exceeded_distance_ratio": 0.7154111913797655,
+    "expected_max_combined_utilization": 1.7890143828079257,
+    "expected_max_continuous_exceeded_distance_m": 886.6334134574503,
+    "expected_min_traction_margin": -0.01705845236901828,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07208381985364348,
+    "p95_max_combined_utilization": 2.890997017017286,
+    "route_exceedance_rate": 0.9566666666666667,
+    "traction_exceedance_rate": 0.7
+   },
+   "trials": [
+    "985d0dd3b06652c16fe66e94d2cbe485cee51e699b2565dbafb355a78cdeef14"
+   ]
+  },
+  "snow_traction/trac-sens-low/v2_dynamic-sv00003-c3": {
+   "digest": "516340e0879e415c600d695ff490fb14e03226b7fc8c1ae3ce1a1213e7d9b253",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.62,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 748.8921875765193,
+    "expected_exceeded_distance_ratio": 0.6042698639563825,
+    "expected_max_combined_utilization": 1.1078880300833513,
+    "expected_max_continuous_exceeded_distance_m": 748.8921875765193,
+    "expected_min_traction_margin": -0.009697963883043961,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.059097781413453815,
+    "p95_max_combined_utilization": 1.5198090411770064,
+    "route_exceedance_rate": 0.62,
+    "traction_exceedance_rate": 0.6033333333333334
+   },
+   "trials": [
+    "48f5686b257952c32b4e4d9f1ca181c602ef7026ad46abdea41346279e241941"
+   ]
+  },
+  "snow_traction/trac-sens-low/v2_dynamic-sv00005-c0": {
+   "digest": "ba53035bbb74c0dec3b6a556ee760d4282cb68a99ab378c0be366c46b5668e7c",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "8849f6495c1f2d5319fa313f0397ccf87373f540f5182d47c5d3abb8b4b290c4"
+   ]
+  },
+  "snow_traction/trac-sens-low/v2_dynamic-sv00005-c1": {
+   "digest": "689ba2fce82e0722baad675bd34007cb5f9a5e0ced58ff7c0049302f93bbc9a2",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "snow_traction/trac-sens-socks/v2_dynamic-st00000-c0": {
+   "digest": "66f197780280a1565a0f92da2e520c98ca9beab652c5f73c843470297a33d5fb",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 51.77333516981477,
+    "expected_exceeded_distance_ratio": 0.2208138287419701,
+    "expected_max_combined_utilization": 1.9634503173394455,
+    "expected_max_continuous_exceeded_distance_m": 33.62050716108278,
+    "expected_min_traction_margin": 0.014539606031256222,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.02627131866261665,
+    "p95_max_combined_utilization": 2.575175711480007,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.35
+   },
+   "trials": [
+    "354c38537b8f2b36787ae79c4b232326a580bb2cbbab44d1ac7004e1edc29005"
+   ]
+  },
+  "snow_traction/trac-sens-socks/v2_dynamic-st00001-c0": {
+   "digest": "c68052512cc46baf604387aabbf5e24c42a4ac0474aaf81ac2e31520cf1978f9",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 149.25920509402565,
+    "expected_exceeded_distance_ratio": 0.41603845740509926,
+    "expected_max_combined_utilization": 1.6008789373978591,
+    "expected_max_continuous_exceeded_distance_m": 140.52504976069233,
+    "expected_min_traction_margin": -0.115068671136823,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.18057966088700989,
+    "p95_max_combined_utilization": 2.207639253268034,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 1.0
+   },
+   "trials": [
+    "dfd59842fb7cd664cfb234bb7d0a8a95df1437db4d3abd75c6f7e363302466a9"
+   ]
+  },
+  "snow_traction/trac-sens-socks/v2_dynamic-sv00000-c2": {
+   "digest": "3de4ead623f55a7e958c593022238cf9c412c66809acc513b1d4ae7443803713",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7266666666666667,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 28.09083,
+    "expected_exceeded_distance_ratio": 0.09091610093539249,
+    "expected_max_combined_utilization": 1.2131371008220297,
+    "expected_max_continuous_exceeded_distance_m": 19.624163333333332,
+    "expected_min_traction_margin": -0.029680441711019075,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.09949611254260136,
+    "p95_max_combined_utilization": 1.7601426380645757,
+    "route_exceedance_rate": 0.7266666666666667,
+    "traction_exceedance_rate": 0.7066666666666667
+   },
+   "trials": [
+    "6071668abe170f775d33b19bdeae4cd9f07c0e923702eea7a501b46c12dcb4cd"
+   ]
+  },
+  "snow_traction/trac-sens-socks/v2_dynamic-sv00003-c1": {
+   "digest": "7637bcc205c7aa90e133eb873a1b46c817d0acf3a7872d8ae86ed3291782be69",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.7166666666666667,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 576.8886397038243,
+    "expected_exceeded_distance_ratio": 0.4654827832560265,
+    "expected_max_combined_utilization": 1.6411683576552418,
+    "expected_max_continuous_exceeded_distance_m": 576.8886397038243,
+    "expected_min_traction_margin": 0.049163117614357515,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.07208381985364348,
+    "p95_max_combined_utilization": 2.890997017017286,
+    "route_exceedance_rate": 0.7166666666666667,
+    "traction_exceedance_rate": 0.45
+   },
+   "trials": [
+    "d50181969ab3bae9492b4ad0214cf71cd7e74256d90051b2da043b3bc28bdec1"
+   ]
+  },
+  "snow_traction/trac-sens-socks/v2_dynamic-sv00003-c3": {
+   "digest": "d2563f879ec3bbf5f07bb52e0c8e9a507b093cf4fa1982575aee84d58af4ff02",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.6522300452517621,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.11206142786811209,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.024634954445376264,
+    "p95_max_combined_utilization": 0.8914728246444779,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "6859185ae20fc3473f4b754d0ec01171d659e13c954d2ce55430bbf3ddd5013e"
+   ]
+  },
+  "snow_traction/trac-sens-socks/v2_dynamic-sv00005-c0": {
+   "digest": "1ccfc36b5bb4db494a2d36926b680a38e6c405d31a2d840127261d6889a1ba00",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "8849f6495c1f2d5319fa313f0397ccf87373f540f5182d47c5d3abb8b4b290c4"
+   ]
+  },
+  "snow_traction/trac-sens-socks/v2_dynamic-sv00005-c1": {
+   "digest": "8b28ddb450663c94f5e03b213ef16640d11c4cc326a9d4ce7d93811442a5a5e5",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "e6dfa751bf082f12a0182f337b20fe430cf3661ad6663364c31308836ea97f5b"
+   ]
+  },
+  "validation/phys-exp1/sedan/packed_snow": {
+   "digest": "887b5add0c3067df1f45ca427a57793da116fac52a9f6a94c1275c12a11c4f48",
+   "rates": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.43,
+    "cornering_exceedance_rate": "nan",
+    "hill_start_exceedance_rate": 0.795,
+    "no_finite_stop_rate": 0.0,
+    "route_exceedance_rate": 0.795,
+    "traction_exceedance_rate": 0.43
+   }
+  },
+  "validation/phys-exp1/sedan/wet_ice": {
+   "digest": "fedac2a4edebedda7df952b43930fdf0df08d83f6c0448607b7af8f2c6d0627f",
+   "rates": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.975,
+    "cornering_exceedance_rate": "nan",
+    "hill_start_exceedance_rate": 1.0,
+    "no_finite_stop_rate": 0.0,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.975
+   }
+  },
+  "validation/phys-exp1/suv/fresh_snow": {
+   "digest": "64cb4fdbf8b0f341d1d1b528d8999de11d0e8eb291838c24788774313506408f",
+   "rates": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0,
+    "cornering_exceedance_rate": "nan",
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "route_exceedance_rate": 0.0,
+    "traction_exceedance_rate": 0.0
+   }
+  },
+  "validation/phys-exp2/sedan/packed_snow": {
+   "digest": "887b5add0c3067df1f45ca427a57793da116fac52a9f6a94c1275c12a11c4f48",
+   "rates": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.43,
+    "cornering_exceedance_rate": "nan",
+    "hill_start_exceedance_rate": 0.795,
+    "no_finite_stop_rate": 0.0,
+    "route_exceedance_rate": 0.795,
+    "traction_exceedance_rate": 0.43
+   }
+  },
+  "validation/phys-exp2/sedan/wet_ice": {
+   "digest": "fedac2a4edebedda7df952b43930fdf0df08d83f6c0448607b7af8f2c6d0627f",
+   "rates": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.975,
+    "cornering_exceedance_rate": "nan",
+    "hill_start_exceedance_rate": 1.0,
+    "no_finite_stop_rate": 0.0,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.975
+   }
+  },
+  "validation/phys-exp2/suv/fresh_snow": {
+   "digest": "64cb4fdbf8b0f341d1d1b528d8999de11d0e8eb291838c24788774313506408f",
+   "rates": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0,
+    "cornering_exceedance_rate": "nan",
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "route_exceedance_rate": 0.0,
+    "traction_exceedance_rate": 0.0
+   }
+  },
+  "vehicle_dynamics/dyn-exp1/v2_dynamic-st00000-c0": {
+   "digest": "310955c5398ce2e2b585fca0582760e9a7de507b20d1f7d2e1739ab0bf000a01",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.8766666666666667,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 1.0,
+    "cornering_exceedance_rate": 1.0,
+    "expected_exceeded_distance_m": 42.07336312133372,
+    "expected_exceeded_distance_ratio": 0.17944334411528207,
+    "expected_max_combined_utilization": 1.9620923699590178,
+    "expected_max_continuous_exceeded_distance_m": 26.092644304982084,
+    "expected_min_traction_margin": 0.05229141564324067,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.0036163226464366958,
+    "p95_max_combined_utilization": 2.5740707956555133,
+    "route_exceedance_rate": 1.0,
+    "traction_exceedance_rate": 0.013333333333333334
+   },
+   "trials": [
+    "ea7fac1ff94503aa36247cb1e5830266c681a192b1ff6c133b3d9c92af7d3341"
+   ]
+  },
+  "vehicle_dynamics/dyn-exp1/v2_dynamic-st00001-c0": {
+   "digest": "6ca5c380fa2d4ce4d1b101e154eede900286a15627c02f7a5acaeb3adf0164e4",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.1,
+    "clearance_exposure_rate": 0.16666666666666666,
+    "combined_exceedance_rate": 0.85,
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": 120.62131229658848,
+    "expected_exceeded_distance_ratio": 0.3362144711037327,
+    "expected_max_combined_utilization": 1.2663655838226855,
+    "expected_max_continuous_exceeded_distance_m": 119.44629229658845,
+    "expected_min_traction_margin": -0.06045510869253897,
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.13274498262323448,
+    "p95_max_combined_utilization": 1.6760354223368303,
+    "route_exceedance_rate": 0.85,
+    "traction_exceedance_rate": 0.85
+   },
+   "trials": [
+    "a5b84e0d2e3e6f7dc8c75c646ef6b34aa046efead936e0172991ccf50b9e5a22"
+   ]
+  },
+  "vehicle_dynamics/dyn-exp1/v2_dynamic-sv00000-c2": {
+   "digest": "d77f5c9fff79d444dc2858bc6fa6c823b3e59a95f891e7b36109ee56be9b12d9",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.94,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 36.644726666666664,
+    "expected_exceeded_distance_ratio": 0.11860082697366134,
+    "expected_max_combined_utilization": 1.3204384622574536,
+    "expected_max_continuous_exceeded_distance_m": 25.378059999999998,
+    "expected_min_traction_margin": -0.04821082717876294,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.10353514908901855,
+    "p95_max_combined_utilization": 1.7982975524215568,
+    "route_exceedance_rate": 0.94,
+    "traction_exceedance_rate": 0.9333333333333333
+   },
+   "trials": [
+    "6fb60d3fa2d8e059c0b8d58a4f3258d372dceed59bede7e05221af517827bdb6"
+   ]
+  },
+  "vehicle_dynamics/dyn-exp1/v2_dynamic-sv00003-c1": {
+   "digest": "7c1649b0b738fa2af2131a23bec7e4a069189a64feda2a3898b2cc14f3cf0d21",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.6633333333333333,
+    "cornering_exceedance_rate": 0.56,
+    "expected_exceeded_distance_m": 367.43298017298997,
+    "expected_exceeded_distance_ratio": 0.29647615588129594,
+    "expected_max_combined_utilization": 1.5368554023298626,
+    "expected_max_continuous_exceeded_distance_m": 367.43298017298997,
+    "expected_min_traction_margin": 0.10455427790633813,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": -0.04544297036999772,
+    "p95_max_combined_utilization": 2.7531113882736937,
+    "route_exceedance_rate": 0.6633333333333333,
+    "traction_exceedance_rate": 0.2733333333333333
+   },
+   "trials": [
+    "4c8dd51822694dc2e3cc765fc2a3143469bfd1dfa68f74afa362e7876e162ff9"
+   ]
+  },
+  "vehicle_dynamics/dyn-exp1/v2_dynamic-sv00003-c3": {
+   "digest": "3d32a62dda08b25e75f9588a802cf1d6e60fbf79a7ac1571a5bd738e8a36667e",
+   "quality": "eligible",
+   "targets": {
+    "braking_exceedance_rate": "nan",
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": 0.0033333333333333335,
+    "cornering_exceedance_rate": 0.0,
+    "expected_exceeded_distance_m": 4.131113333333333,
+    "expected_exceeded_distance_ratio": 0.0033333333333333335,
+    "expected_max_combined_utilization": 0.7040061872683905,
+    "expected_max_continuous_exceeded_distance_m": 4.131113333333333,
+    "expected_min_traction_margin": 0.08785878388724143,
+    "hill_start_exceedance_rate": "nan",
+    "no_finite_stop_rate": 0.0,
+    "p05_min_traction_margin": 0.014245068836899287,
+    "p95_max_combined_utilization": 0.9432700989002165,
+    "route_exceedance_rate": 0.0033333333333333335,
+    "traction_exceedance_rate": 0.0033333333333333335
+   },
+   "trials": [
+    "e0bec99e40b49b571fd74c02c83361226c43f35abcb05b14f3125163eacb04f6"
+   ]
+  },
+  "vehicle_dynamics/dyn-exp1/v2_dynamic-sv00005-c0": {
+   "digest": "27411287262e58b2ae252eee71dbbea7b47c2bd7391fa4633bb6d09e470b5d55",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.0,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "362468ae5f86b4d7d8f20b595a8975b127e92927689284ec9b2b86e763c08e47"
+   ]
+  },
+  "vehicle_dynamics/dyn-exp1/v2_dynamic-sv00005-c1": {
+   "digest": "03cbe9a8c28b29461a9680dd81a5c63a21639a2f849f06d888555826645ff3c2",
+   "quality": "unresolved",
+   "targets": {
+    "braking_exceedance_rate": 0.03,
+    "clearance_exposure_rate": 0.0,
+    "combined_exceedance_rate": "nan",
+    "cornering_exceedance_rate": "nan",
+    "expected_exceeded_distance_m": "nan",
+    "expected_exceeded_distance_ratio": "nan",
+    "expected_max_combined_utilization": "nan",
+    "expected_max_continuous_exceeded_distance_m": "nan",
+    "expected_min_traction_margin": "nan",
+    "hill_start_exceedance_rate": 0.0,
+    "no_finite_stop_rate": "nan",
+    "p05_min_traction_margin": "nan",
+    "p95_max_combined_utilization": "nan",
+    "route_exceedance_rate": "nan",
+    "traction_exceedance_rate": "nan"
+   },
+   "trials": [
+    "5d76b962023193f32b2d8b29ebd5fc6d0696efa1c70d82fdff16a477364654b3"
+   ]
+  },
+  "windows/fresh_snow/0/0": {
+   "digest": "1f63faaf430d704e9b5265fa96df27763da462fd578670a8bd45cf2755aa5d93",
+   "quality": "eligible",
+   "rates": {
+    "braking": null,
+    "clearance": 0.008,
+    "combined": 0.026,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": 0.0,
+    "route": 0.026,
+    "traction": 0.026
+   }
+  },
+  "windows/fresh_snow/0/1": {
+   "digest": "1f5148118fbefbba291598c0cf513bb38a659e29690313b8a8022b928416f8ca",
+   "quality": "eligible",
+   "rates": {
+    "braking": null,
+    "clearance": 0.0,
+    "combined": 0.0,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": 0.0,
+    "route": 0.0,
+    "traction": 0.0
+   }
+  },
+  "windows/fresh_snow/1/0": {
+   "digest": "e13b2c299aef8e73356844bfdf3eb86ed918708ad1b026f682df3612e01c3092",
+   "quality": "partial",
+   "rates": {
+    "braking": null,
+    "clearance": 0.008,
+    "combined": 1.0,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": null,
+    "route": 1.0,
+    "traction": 1.0
+   }
+  },
+  "windows/fresh_snow/1/1": {
+   "digest": "4a48714ca9db676b6f494a47d3a818c10e3c8024a28c899c94d91fa0a9d5e44d",
+   "quality": "unresolved",
+   "rates": {
+    "braking": null,
+    "clearance": 0.0,
+    "combined": null,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": null,
+    "route": null,
+    "traction": null
+   }
+  },
+  "windows/ice/0/0": {
+   "digest": "db536119362b823f45daa84604f65d0ae4ad5fe69ef272bad6c39a6406cab561",
+   "quality": "eligible",
+   "rates": {
+    "braking": null,
+    "clearance": 0.0,
+    "combined": 0.4,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": 0.0,
+    "route": 0.4,
+    "traction": 0.4
+   }
+  },
+  "windows/ice/0/1": {
+   "digest": "1f5148118fbefbba291598c0cf513bb38a659e29690313b8a8022b928416f8ca",
+   "quality": "eligible",
+   "rates": {
+    "braking": null,
+    "clearance": 0.0,
+    "combined": 0.0,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": 0.0,
+    "route": 0.0,
+    "traction": 0.0
+   }
+  },
+  "windows/ice/1/0": {
+   "digest": "5a475655e08952fc18d0d6bca3071c8dba32e049e6e5158f6d757f9019369e14",
+   "quality": "partial",
+   "rates": {
+    "braking": null,
+    "clearance": 0.0,
+    "combined": 1.0,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": null,
+    "route": 1.0,
+    "traction": 1.0
+   }
+  },
+  "windows/ice/1/1": {
+   "digest": "4a48714ca9db676b6f494a47d3a818c10e3c8024a28c899c94d91fa0a9d5e44d",
+   "quality": "unresolved",
+   "rates": {
+    "braking": null,
+    "clearance": 0.0,
+    "combined": null,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": null,
+    "route": null,
+    "traction": null
+   }
+  },
+  "windows/reconstructed/0/0": {
+   "digest": "ff69f6ed0b0e9f22be01f2c4ca788c8ad493a1c8774838703f4881c457ed9fb5",
+   "quality": "eligible",
+   "rates": {
+    "braking": null,
+    "clearance": 0.0,
+    "combined": 0.498,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": 0.0,
+    "route": 0.498,
+    "traction": 0.498
+   }
+  },
+  "windows/reconstructed/0/1": {
+   "digest": "1f5148118fbefbba291598c0cf513bb38a659e29690313b8a8022b928416f8ca",
+   "quality": "eligible",
+   "rates": {
+    "braking": null,
+    "clearance": 0.0,
+    "combined": 0.0,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": 0.0,
+    "route": 0.0,
+    "traction": 0.0
+   }
+  },
+  "windows/reconstructed/1/0": {
+   "digest": "147c3c702fbcf8f6d66131c4e48e0345dd7c5fd9989153506857f1949cf90878",
+   "quality": "partial",
+   "rates": {
+    "braking": null,
+    "clearance": 0.0,
+    "combined": 1.0,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": null,
+    "route": 1.0,
+    "traction": 1.0
+   }
+  },
+  "windows/reconstructed/1/1": {
+   "digest": "e510840c9b98e1b2d424dbe01b9e6325876cd3ea3d9be6ce5852750718dcaf29",
+   "quality": "unresolved",
+   "rates": {
+    "braking": null,
+    "clearance": 0.0,
+    "combined": null,
+    "cornering": null,
+    "hill_start": null,
+    "no_finite_stop": null,
+    "route": null,
+    "traction": null
+   }
+  }
+ },
+ "platform": "Darwin-arm64"
+}
