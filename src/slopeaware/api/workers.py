@@ -1,10 +1,25 @@
 """The worker processes that analyses share."""
 
 import logging
+import os
 import threading
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
-from multiprocessing import get_context
+from multiprocessing import get_context, parent_process
+
+
+def end_with_server():
+    """Runs first in a worker: makes it exit when the server is gone, whatever ended that.
+
+    A pool tells its workers to stop from a thread of the server, which a signal can end first:
+    uvicorn raises SIGTERM again as soon as the application has shut down.
+    """
+
+    def watch():
+        parent_process().join()
+        os._exit(1)
+
+    threading.Thread(target=watch, name="end-with-server", daemon=True).start()
 
 
 def _ready():
@@ -40,7 +55,9 @@ class Workers:
         self.pool = self._new()
 
     def _new(self):
-        return ProcessPoolExecutor(self.count, mp_context=get_context("spawn"))
+        return ProcessPoolExecutor(
+            self.count, mp_context=get_context("spawn"), initializer=end_with_server
+        )
 
     def submit(self, fn, *args):
         with self.lock:

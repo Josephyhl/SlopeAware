@@ -254,7 +254,10 @@ analysis reports as before, and one weather request timed out, so mountain_12 to
 - With 15 % of requests timing out, after each outage, after expiry and with every third cache entry
   damaged, the result is the undisturbed one.
 - 80 analyses in a row: the server stays at 652 MB from the 30th on, with constant threads and open
-  files. No worker process or partial file remains after shutdown.
+  files. No partial file remains after shutdown.
+- No worker process outlives the server, whether it ends by Ctrl-C, `kill`, `kill -9` or a crash. This was
+  corrected after Phase 12: the first version of this report said so too, but it held for Ctrl-C only. `kill`
+  left the analysis workers running, as it did before Phase 12, with about 125 MB each.
 - A killed worker is replaced, and the next analysis is correct.
 
 ## Number of workers

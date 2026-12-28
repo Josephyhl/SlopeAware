@@ -11,6 +11,7 @@ from multiprocessing import get_context
 
 from ..experimental import route_simulation as rs
 from .jobs import now_iso
+from .workers import end_with_server
 
 KEEP_JOBS = 64
 KEEP_WINDOWS = 20000
@@ -112,7 +113,9 @@ class SimulationStore:
         self._discard_pool(kill=True)
 
     def _new_pool(self):
-        return ProcessPoolExecutor(self.workers, mp_context=get_context("spawn"))
+        return ProcessPoolExecutor(
+            self.workers, mp_context=get_context("spawn"), initializer=end_with_server
+        )
 
     def _executor(self):
         if self.workers > 1 and self.pool is None:
