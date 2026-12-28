@@ -45,13 +45,18 @@ def _basic_road(a, b):
 
 
 def _decimate(t, limit=MAX_SAMPLES):
-    """Keep at most `limit` samples, each block's steepest, so grade peaks survive."""
+    """Keep the steepest sample of at most `limit` blocks, and the tightest of each sharp curve,
+    so that neither peaks nor curves get lost."""
     n = len(t["distanceM"])
     k = int(np.ceil(n / limit))
     if k <= 1:
         return t
     g = np.abs(np.nan_to_num(np.array(t["gradePct"], float)))
-    keep = [i + int(np.argmax(g[i : i + k])) for i in range(0, n, k)]
+    r = np.abs(np.array(t["radiusM"], float))
+    r = np.where(r < approach.SHARP_RADIUS_M, r, np.inf)
+    blocks = [slice(i, i + k) for i in range(0, n, k)]
+    keep = [b.start + int(np.argmax(g[b])) for b in blocks]
+    keep += [b.start + int(np.argmin(r[b])) for b in blocks if np.isfinite(r[b]).any()]
     keep = sorted({0, *keep, n - 1})
     return t | {key: [t[key][i] for i in keep] for key in
                 ("distanceM", "elevationM", "rawElevationM", "gradePct", "radiusM")}  # fmt: skip

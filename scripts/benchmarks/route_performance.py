@@ -21,6 +21,7 @@ import argparse
 import dataclasses
 import hashlib
 import json
+import math
 import os
 import platform
 import resource
@@ -215,11 +216,14 @@ class Session:
         import requests
 
         path = recorded(self.folder / "http", url, params or {})
-        if not path.exists():
+        if path.exists():
+            body = json.loads(path.read_text())["body"]
+        else:
+            body = nearest_forecast(self.folder / "http", url, params or {})
+        if body is None:
             raise requests.ConnectionError(f"Not recorded: {url}")
         if self.latency:
             time.sleep(self.meta["latency_s"].get(urlsplit(url).hostname, 0.1))
-        body = json.loads(path.read_text())["body"]
         if self.condition:
             body = with_weather(url, body, self.condition, pd.Timestamp(self.meta["departure"]))
         return Response(body)
@@ -228,6 +232,36 @@ class Session:
 def recorded(folder, url, params):
     key = json.dumps([url, sorted(params.items())], separators=(",", ":"))
     return Path(folder) / f"{hashlib.sha256(key.encode()).hexdigest()[:32]}.json"
+
+
+def nearest_forecast(folder, url, params):
+    """The recorded forecast nearest to each requested point, or None. Better terrain data can
+    move the places on a route a forecast is asked for, such as its steepest climb."""
+
+    def split(url, params):
+        """What is asked for, and the points it is asked at."""
+        if "/points/" in url:
+            base, at = url.rsplit("/", 1)
+            return (base, params), [tuple(map(float, at.split(",")))]
+        if "latitude" not in params:
+            return (url, params), []
+        per_point = ("latitude", "longitude", "elevation")
+        rest = {k: v for k, v in params.items() if k not in per_point}
+        axes = (map(float, str(params[k]).split(",")) for k in ("latitude", "longitude"))
+        return (url, rest), list(zip(*axes))
+
+    wanted, points = split(url, params)
+    known = []
+    for path in Path(folder).glob("*.json") if points else ():
+        call = json.loads(path.read_text())
+        asked, at = split(call["url"], call["params"] or {})
+        if asked == wanted:
+            bodies = call["body"] if isinstance(call["body"], list) else [call["body"]]
+            known += zip(at, bodies, strict=True)
+    if not known:
+        return None
+    found = [min(known, key=lambda k: math.dist(k[0], p))[1] for p in points]
+    return found if len(found) > 1 else found[0]
 
 
 def replay(name, cache, latency=False, condition=None):

@@ -116,6 +116,19 @@ def detect_dips(d, z, max_step_grade_pct=25.0, max_length_m=80.0, min_depth_m=1.
     return spans
 
 
+def reach_steps(d, z, spans, reach_m=20.0, max_step_grade_pct=25.0):
+    """The spans, each end moved past implausible steps up to reach_m outside it. The DEM's cut
+    for a bridge can begin before the mapped bridge, and would leave a wall at its end."""
+    steps, _ = discontinuities(d, z, max_step_grade_pct)
+    out = []
+    for s in spans:
+        a, b = s["start_m"], s["end_m"]
+        before = [float(d[i]) for i in steps if 0 <= a - d[i + 1] <= reach_m]
+        after = [float(d[i + 1]) for i in steps if 0 <= d[i] - b <= reach_m]
+        out.append(s | {"start_m": min([a, *before]), "end_m": max([b, *after])})
+    return out
+
+
 def apply_spans(d, z, spans, pad_m=5.0):
     """Replace each span, widened by pad_m, with a straight line between the samples outside it."""
     out, flagged = np.array(z, float), np.zeros(len(d), bool)
@@ -140,13 +153,16 @@ def process_profile(
     spike_threshold_m=1.0,
     max_step_grade_pct=25.0,
     structure_pad_m=5.0,
+    structure_reach_m=20.0,
 ):
     """structures are known bridge or tunnel spans in route distance, e.g. from OSM."""
     d = check_distance(d)
     filled, missing = fill_gaps(d, z_raw, max_gap_m)
     despiked, spikes = despike(d, filled, threshold_m=spike_threshold_m)
-    dips = detect_dips(d, despiked, max_step_grade_pct)
-    spans = merge_spans([*structures, *dips], gap_m=2 * structure_pad_m)
+    # Repaired spikes can hide part of a dip, so look for dips with and without them.
+    dips = [s for v in (filled, despiked) for s in detect_dips(d, v, max_step_grade_pct)]
+    known = reach_steps(d, despiked, structures, structure_reach_m, max_step_grade_pct)
+    spans = merge_spans([*known, *dips], gap_m=2 * structure_pad_m)
     corrected, bridged = apply_spans(d, despiked, spans, structure_pad_m)
     z = smooth(d, corrected, smoothing_sigma_m)
     return {
@@ -170,6 +186,7 @@ def process_profile(
             "spike_threshold_m": spike_threshold_m,
             "max_step_grade_pct": max_step_grade_pct,
             "structure_pad_m": structure_pad_m,
+            "structure_reach_m": structure_reach_m,
         },
     }
 

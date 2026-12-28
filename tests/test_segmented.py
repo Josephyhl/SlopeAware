@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from slopeaware.ml import frozen
-from slopeaware.pipeline import Context, section_estimates, sections
+from slopeaware.pipeline import Context, merging, section_estimates, sections
 from slopeaware.pipeline import segmented as sg
 from slopeaware.pipeline.wording import describe
 from tests.test_model_integration import STRAIGHT, VEHICLE, needs_release
@@ -152,3 +152,13 @@ def sg_driver():
     from slopeaware.vehicle.speed_profile import DRIVERS
 
     return DRIVERS["typical"]
+
+
+def test_long_profiles_keep_grade_peaks_and_sharp_curves():
+    n = 1000
+    t = {"distanceM": [5.0 * i for i in range(n)], "elevationM": [0.0] * n,
+         "rawElevationM": [0.0] * n, "gradePct": [1.0] * n, "radiusM": [None] * n}  # fmt: skip
+    t["gradePct"][501], t["radiusM"][503], t["radiusM"][705] = -12.0, -14.0, 300.0
+    out = merging._decimate(t, limit=100)
+    assert -12.0 in out["gradePct"] and -14.0 in out["radiusM"]
+    assert 300.0 not in out["radiusM"] and len(out["distanceM"]) <= 102

@@ -1,6 +1,6 @@
 import { AlertTriangle, RotateCw } from "lucide-react";
 import type { RequestState } from "../hooks/useRequest";
-import { label, pct, span as routeSpan } from "../lib/format";
+import { label, pct, rate, span as routeSpan } from "../lib/format";
 import type { Applicability, ModelEstimate, ModelPartial, ModelReason, ModelScenario, SpeedMode } from "../services/types";
 import { SimBadge, Skeleton } from "./ui";
 
@@ -32,7 +32,7 @@ export const scenarioLabel = (s: string) => SCENARIO_LABEL[s] ?? s;
 const ORDER: Applicability[] = ["supported", "limited", "insufficient", "outside"];
 export const worst = (xs: Applicability[]) => xs.reduce<Applicability>((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a), "supported");
 
-const span = (lower: number, upper: number) => (pct(lower) === pct(upper) ? pct(lower) : `${pct(lower)}–${pct(upper)}`);
+const span = (lower: number, upper: number) => (rate(lower) === rate(upper) ? rate(lower) : `${rate(lower)}–${rate(upper)}`);
 export const bounds = (s: ModelScenario) => (s.lower === null || s.upper === null ? null : span(s.lower, s.upper));
 /** The largest single-window value: shown instead of route bounds until those are validated. */
 export const largest = (s: ModelScenario) => (s.lower === null ? null : pct(s.lower));

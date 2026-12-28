@@ -95,6 +95,8 @@ def test_turn_at_intersection_switches_only_to_the_connected_road():
     assert [r[2] for r in runs] == ["way/1", "way/2"]
     assert runs[0][1] == pytest.approx(200, abs=10)
     assert "way/3" not in matched_ids(m, feats) and "way/4" not in matched_ids(m, feats)
+    # The corner itself is on both roads, not on none.
+    assert (m.feature >= 0).all() and not m.ambiguous.any()
 
 
 def test_unconnected_neighbour_does_not_steal_a_short_stretch():
