@@ -13,6 +13,7 @@ from scipy.ndimage import gaussian_filter1d
 
 from ..dataset.features import SPATIAL, extract, pilot_inputs
 from ..dataset.kinematics import geometry_features, kinematic_features
+from ..memo import Memo
 from ..roads.access import ownership
 from ..roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
 from ..roads.maintenance import MaintenanceObservation, MaintenancePolicy
@@ -221,16 +222,19 @@ def physical(points, frame, z, wins, unit_inputs, end, events):
     shapes = {
         s: smoothed(frame.x_m.to_numpy(), frame.y_m.to_numpy(), spacing, s) for s in SMOOTHING_M
     }
+    scenarios = {s for u in unit_inputs.values() for p in u.values() for s in p["states"]}
+    observed = {s: observation(s, end, events) for s in scenarios}
     for w in wins:
         i, j = np.searchsorted(d, [w.start_m, w.end_m])
         idx = window_index(d, i, j, spacing)
         dw = d[idx] - d[i]
         profile = RoadProfile(dw, z[idx])
+        shapes_here = {s: geometry(dw, x[idx], y[idx]) for s, (x, y) in shapes.items()}
         main_unit = max(set(w.units), key=w.units.count)
         for provider in ("open_meteo", "nws"):
             weather = unit_inputs[main_unit][provider]["weather"]
             for scenario in unit_inputs[main_unit][provider]["states"]:
-                obs = observation(scenario, end, events)
+                obs = observed[scenario]
                 parts = [
                     _interval(r, p - w.start_m, q - w.start_m, obs)
                     for p, q, r in zip(w.cuts, w.cuts[1:], w.rows)
@@ -246,8 +250,7 @@ def physical(points, frame, z, wins, unit_inputs, end, events):
                     if states[p.start_distance_m] is None
                 ) / float(dw[-1])
                 states = {k: v for k, v in states.items() if v is not None}
-                for sigma, (x, y) in shapes.items():
-                    geo = geometry(dw, x[idx], y[idx])
+                for sigma, geo in shapes_here.items():
                     yield (
                         (provider, scenario, sigma, w.index),
                         Physical(geo, profile, surface, states, weather, end, unknown),
@@ -256,13 +259,21 @@ def physical(points, frame, z, wins, unit_inputs, end, events):
 
 def inputs(items, end):
     """Model inputs for (key, Physical) pairs, indexed by key."""
-    records, index = [], []
+    return _frame(*_records(items, end))
+
+
+def _records(items, end):
+    records, index, once = [], [], Memo()
     for key, ph in items:
         road = (ph.geometry, ph.profile, None)
-        f = extract(PLACEHOLDER, road, ph.surface, ph.weather, end, ph.states)
+        f = extract(PLACEHOLDER, road, ph.surface, ph.weather, end, ph.states, once)
         f["_unknown_state_share"] = ph.unknown_state_share
         records.append(f)
         index.append(key)
+    return records, index
+
+
+def _frame(records, index):
     raw = pd.DataFrame(records)
     extra = [*SPATIAL, "_unknown_state_share"]
     x = pilot_inputs(raw.drop(columns=extra)).join(raw[extra])

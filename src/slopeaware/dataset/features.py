@@ -2,6 +2,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from ..memo import direct
 from ..risk.diagnostics import DEFAULT_FEATURES, deployment_features
 from ..roads.features import _stops, surface_route_features
 from ..roads.maintenance import MaintenanceObservation
@@ -33,8 +34,9 @@ def model_inputs(frame):
     return x
 
 
-def extract(row, road, surface, weather, end, states):
-    features, _ = _collect(row, road, surface, weather, end, states)
+def extract(row, road, surface, weather, end, states, once=direct):
+    """Version 7C features. `once` may be a Memo when many rows share roads and weather."""
+    features, _ = _collect(row, road, surface, weather, end, states, once)
     return deployment_features({k: features[k] for k in FULL_SCHEMA})
 
 
@@ -57,7 +59,11 @@ def extract_7d(row, road, surface, weather, end, states, signals):
     return deployment_features({k: features[k] for k in SCHEMA_7D})
 
 
-def _collect(row, road, surface, weather, end, states):
+def _snowfall_since_plowing(weather, end, observation):
+    return maintenance_features(weather, end, observation)["snowfall_since_plowing_cm"]
+
+
+def _collect(row, road, surface, weather, end, states, once=direct):
     geometry, profile, _ = road
     sections = []
     accum = []
@@ -68,12 +74,14 @@ def _collect(row, road, surface, weather, end, states):
             o = MaintenanceObservation()
         sections.append(replace(section, observation=o))
         if o.hours_since_plowing is not None:
-            accum.append(maintenance_features(weather, end, o)["snowfall_since_plowing_cm"])
+            accum.append(once(_snowfall_since_plowing, weather, end, o))
             lengths.append(section.end_distance_m - section.start_distance_m)
     if any(s.timestamp != end for s in states.values()):
         raise ValueError("Surface cutoff mismatch")
     surface = replace(surface, intervals=tuple(sections))
-    features = surface_route_features(surface, profile, geometry) | weather_features(weather, end)
+    features = surface_route_features(surface, profile, geometry, once=once) | once(
+        weather_features, weather, end
+    )
     features["snowfall_since_plowing_cm"] = np.average(accum, weights=lengths) if accum else np.nan
     features["is_straight"] = int(features["max_abs_curvature_per_m"] == 0)
     if features["is_straight"]:

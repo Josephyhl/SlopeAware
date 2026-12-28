@@ -108,6 +108,17 @@ def parse_nws_grid(body, retrieved):
     index = pd.date_range(
         pd.Timestamp(start).tz_convert("UTC"), periods=int(iso_duration_h(span)), freq="h"
     )
+    row_of = {t: i for i, t in enumerate(index)}
+    spans = {}
+
+    def covered(valid_time):
+        """Index row and duration (h) of a period; layers repeat the same periods."""
+        if valid_time not in spans:
+            t, d = valid_time.split("/")
+            when = pd.Timestamp(t).tz_convert("UTC")
+            spans[valid_time] = row_of.get(when, -1), iso_duration_h(d)
+        return spans[valid_time]
+
     data = {}
     periods = {}
     for layer, (name, accumulated) in GRID_LAYERS.items():
@@ -116,9 +127,7 @@ def parse_nws_grid(body, retrieved):
         for item in p.get(layer, {}).get("values", []):
             if item["value"] is None:
                 continue
-            t, d = item["validTime"].split("/")
-            hours = iso_duration_h(d)
-            i = index.get_indexer([pd.Timestamp(t).tz_convert("UTC")])[0]
+            i, hours = covered(item["validTime"])
             if i < 0:
                 continue
             n = int(np.ceil(hours))
@@ -134,10 +143,9 @@ def parse_nws_grid(body, retrieved):
         data[name] = values
     types = np.full(len(index), "unknown", dtype=object)
     for item in p.get("weather", {}).get("values", []):
-        t, d = item["validTime"].split("/")
-        i = index.get_indexer([pd.Timestamp(t).tz_convert("UTC")])[0]
+        i, hours = covered(item["validTime"])
         if i >= 0:
-            types[i : i + int(np.ceil(iso_duration_h(d)))] = nws_types(item["value"])
+            types[i : i + int(np.ceil(hours))] = nws_types(item["value"])
     data["precipitation_type"] = types
     return frame(
         index,

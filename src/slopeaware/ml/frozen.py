@@ -7,6 +7,7 @@ probability, an accessibility guarantee or a safety recommendation.
 
 import json
 import time
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -131,8 +132,38 @@ def _fmt(v):
     return f"{v:.4g}"
 
 
-def check(row, info, dom):
-    """(status, reasons) for one window under one scenario, before the vehicle is known."""
+@dataclass(frozen=True)
+class Ranges:
+    """The training ranges as arrays, to compare every window with every input at once."""
+
+    names: tuple
+    low: np.ndarray
+    high: np.ndarray
+    p01: np.ndarray
+    p99: np.ndarray
+    complete: np.ndarray
+
+    @classmethod
+    def of(cls, dom):
+        columns = (dom[k].to_numpy(float) for k in ("min", "max", "p01", "p99"))
+        return cls(tuple(dom.index), *columns, dom.missing.to_numpy() == 0)
+
+    def noticed(self, frame):
+        """Per row, the inputs that are missing or not well inside the training range: every
+        other one gives no reason."""
+        v = frame[list(self.names)].to_numpy(float)
+        with np.errstate(invalid="ignore"):
+            inside = (v >= self.low - 1e-9) & (v <= self.high + 1e-9)
+            inside &= (v >= self.p01) & (v <= self.p99)
+        missing = np.isnan(v) & ~self.complete
+        return [np.flatnonzero(row) for row in ~(inside | missing)]
+
+
+def check(row, info, dom, noticed=None):
+    """(status, reasons) for one window under one scenario, before the vehicle is known.
+
+    `noticed` are positions in `dom` that may need a reason (`Ranges.noticed`); all by default.
+    """
     reasons = []
 
     def add(status, message, feature=None):
@@ -152,7 +183,7 @@ def check(row, info, dom):
             "training roads were asphalt, gravel or dirt",
         )
     at = info.get("at_m", {})
-    for name, r in dom.iterrows():
+    for name, r in (dom if noticed is None else dom.iloc[noticed]).iterrows():
         v = row[name]
         here = f" at km {at[name] / 1000:.1f}" if name in at else ""
         if pd.isna(v):
@@ -236,47 +267,44 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
     rows = rows.xs(provider, level="provider")
     base = rows.xs(10.0, level="smoothing_m")
     info = {w.index: w.info for w in windows}
-    checks = {k: check(r, info[k[1]], dom) for k, r in base.iterrows()}
+    noticed = Ranges.of(dom).noticed(base)
+    records = dict(zip(base.index, base.to_dict("records")))
+    checks = {k: check(r, info[k[1]], dom, seen) for (k, r), seen in zip(records.items(), noticed)}
 
-    batch = []
-    for n, v in enumerate(vehicles):
-        batch.append(rows.assign(**v, vehicle=n))
-    x = pd.concat(batch)
-    keys = x.set_index("vehicle", append=True).index
-    pred = predictor.predict_batch(
-        x.drop(columns=["vehicle", "_unknown_state_share"]).reset_index(drop=True)
-    )
-    pred.index = keys
+    inputs = rows.drop(columns=["_unknown_state_share"])
+    x = pd.concat([inputs.assign(**v) for v in vehicles], ignore_index=True)
+    pred = predictor.predict_batch(x)
+    keys = [(n, *k) for n in range(len(vehicles)) for k in rows.index]
+    # kept in the model's own precision: the route bounds are sums in that precision
+    clipped = dict(zip(keys, pred.prediction_clipped.to_numpy()))
+    complete = dict(zip(keys, pred.completeness.tolist()))
+    scenario_names = list(base.index.get_level_values("scenario").unique())
     inference_s = time.perf_counter() - start
 
     out = []
     for n, v in enumerate(vehicles):
-        p = pred.xs(n, level="vehicle")
         speed_ok = SPEED_KMH[0] <= v["speed_kmh"] <= SPEED_KMH[1]
         scenarios = []
-        for scenario in base.index.get_level_values("scenario").unique():
+        for scenario in scenario_names:
             status, reasons, blocking = [], [], []
             for w in windows:
                 s, rs = checks[(scenario, w.index)]
                 where = f"km {w.start_m / 1000:.1f}–{w.end_m / 1000:.1f}"
                 extra = [
                     {"status": a, "feature": "traction_device", "message": m}
-                    for a, m in vehicle_check(v, base.loc[(scenario, w.index)], dom)
+                    for a, m in vehicle_check(v, records[(scenario, w.index)], dom)
                 ]
                 status.append(worst([s, *(e["status"] for e in extra)]))
                 reasons += [r | {"where": where} for r in [*rs, *extra]]
                 blocking.append([r["message"] for r in [*rs, *extra] if r["status"] in BLOCKING])
             per_window = dict(zip(STATUSES, (status.count(s) for s in STATUSES)))
-            values = np.array(
-                [p.loc[(scenario, 10.0, w.index), "prediction_clipped"] for w in windows]
-            )
+            values = np.array([clipped[(n, scenario, 10.0, w.index)] for w in windows])
             spreads = np.array(
                 [
-                    max(abs(p.loc[(scenario, s, w.index), "prediction_clipped"] - values[i])
-                        for s in (5.0, 15.0))
+                    max(abs(clipped[(n, scenario, s, w.index)] - values[i]) for s in (5.0, 15.0))
                     for i, w in enumerate(windows)
                 ]
-            )  # fmt: skip
+            )
             usable = np.array([s not in BLOCKING for s in status])
             route_status = []
             if not speed_ok:
@@ -295,9 +323,7 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
                 )  # fmt: skip
             overall = worst([*status, *route_status])
             whole = overall not in BLOCKING
-            completeness = float(
-                min(p.loc[(scenario, 10.0, w.index), "completeness"] for w in windows)
-            )
+            completeness = float(min(complete[(n, scenario, 10.0, w.index)] for w in windows))
             usable &= speed_ok
             scenarios.append(
                 {
