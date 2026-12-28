@@ -5,23 +5,23 @@ The starting point and the method are in [performance_baseline_12a.md](performan
 
 | Route | km | Cold before | Cold after | | Warm before | Warm after | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| flat_5 | 5.3 | 18.8 s | 6.61 s | 2.8× | 3.88 s | 0.47 s | 8.3× |
-| mountain_12 | 12.0 | 30.2 s | 12.0 s | 2.5× | 6.95 s | 0.69 s | 10.0× |
-| flat_20 | 19.0 | 40.9 s | 16.7 s | 2.4× | 6.90 s | 0.92 s | 7.5× |
-| mountain_32 | 32.3 | 54.4 s | 18.2 s | 3.0× | 13.4 s | 1.38 s | 9.7× |
-| hills_42 | 42.3 | 75.7 s | 19.5 s | 3.9× | 14.7 s | 1.69 s | 8.7× |
-| hills_49 | 49.2 | 71.3 s | 18.7 s | 3.8× | 19.5 s | 1.99 s | 9.8× |
-| long_107 | 107.0 | 189.6 s | 49.9 s | 3.8× | 43.2 s | 4.25 s | 10.2× |
+| flat_5 | 5.3 | 18.8 s | 9.69 s | 1.9× | 3.88 s | 0.47 s | 8.3× |
+| mountain_12 | 12.0 | 30.2 s | 12.9 s | 2.3× | 6.95 s | 0.69 s | 10.0× |
+| flat_20 | 19.0 | 40.9 s | 19.7 s | 2.1× | 6.90 s | 0.92 s | 7.5× |
+| mountain_32 | 32.3 | 54.4 s | 34.0 s | 1.6× | 13.4 s | 1.38 s | 9.7× |
+| hills_42 | 42.3 | 75.7 s | 46.7 s | 1.6× | 14.7 s | 1.69 s | 8.7× |
+| hills_49 | 49.2 | 71.3 s | 30.5 s | 2.3× | 19.5 s | 1.99 s | 9.8× |
+| long_107 | 107.0 | 189.6 s | 79.5 s | 2.4× | 43.2 s | 4.25 s | 10.2× |
 
 Cold: empty caches and the recorded provider latency. Warm: the same request again. On average
-(geometric mean) a cold analysis is 3.1 times and a warm one 9.1 times as fast.
+(geometric mean) a cold analysis is 2.0 times and a warm one 9.1 times as fast.
 
 ## What changed
 
 | Step | Change | Why it helps |
 | --- | --- | --- |
 | 12B | Cache entries are written under their own name and moved into place; a damaged entry is requested again; analyses of the same road download an elevation window once; optional size limits | Safe sharing between analyses and processes. A damaged entry used to fail the analysis until it was deleted by hand |
-| 12C | Road network, elevation, Vermont roads and the weather grid are requested at the same time; several requests at once to the weather and Vermont services; elevation tiles stay open between neighbouring windows; two sections of a long route at once | A cold analysis mostly waited for one answer after another |
+| 12C | Road network, elevation, Vermont roads and the weather grid are requested at the same time; forecasts of known grid cells are fetched during the wait for elevation; elevation tiles stay open between neighbouring windows; two sections of a long route at once | A cold analysis mostly waited for one answer after another |
 | 12D | The hourly surface model runs on plain numbers instead of pandas rows; road matching and the range check compare arrays; inputs shared by windows are computed once; snow resistance draws all trials together | The reconstruction was 55 to 74 % of a repeated analysis |
 | 12E | Model inputs are shared out over the workers; a pool that lost a worker is replaced; simulated windows are summarized in route order | Second largest computation, and no restart after a crash |
 | 12F | The server starts warm; large results are compressed; the page renders only what the pointer changes; demonstration data loads in demo mode only; status requests follow the elapsed time | First request, slow connections and a responsive page |
@@ -31,15 +31,35 @@ Cold: empty caches and the recorded provider latency. Warm: the same request aga
 
 - Equations, constants, resolution, the number of trials, random seeds and the frozen v1.0 model.
 - The HTTP interface: the OpenAPI description is identical.
-- The number of requests, the retries and the configured intervals. The public OpenStreetMap services
-  (Nominatim, Overpass, OSRM), Open-Meteo and the elevation catalog stay at one request at a time.
+- How providers are asked: the same requests, one at a time per service, with a pause that begins when
+  the last answer has arrived, and the same retries.
 - Expiry: weather for an hour, road data and weather grid points for 30 days.
 
-One thing did change for two providers. The National Weather Service (up to 4 requests at once) and
-VTrans (up to 3) now get a request every 0.3 and 0.2 s; before, that pause began only after the
-previous answer had arrived. `host_overlap` in `api/providers.py` sets this, and removing an entry
-restores the old behaviour. The first request to a service runs alone, so one that is down gets as
-many attempts as before.
+## Provider limits
+
+An earlier version sent the National Weather Service up to 4 and VTrans up to 3 requests at once.
+Their official pages do not show that this is acceptable, so it was taken back.
+
+| Service | Published (read 2026-12-28) | Setting |
+| --- | --- | --- |
+| [National Weather Service](https://www.weather.gov/documentation/services-web-api) | There is a rate limit, but its value is not public. Nothing about parallel requests. A limited request can be repeated, typically within 5 s. The User-Agent should name the application and a contact | 1 at a time, 0.3 s pause, repeated after 2 and 4 s |
+| [VTrans road data](https://maps.vtrans.vermont.gov/arcgis/rest/services/Master/General/FeatureServer?f=pjson) | 4,000 records per query. No request limit or terms found | 1 at a time, 0.2 s pause |
+
+What this costs in a cold analysis, in seconds:
+
+| Route | Before Phase 12 | One at a time (now) | 4 and 3 at once |
+| --- | --- | --- | --- |
+| flat_5 | 18.8 | 9.69 | 6.61 |
+| mountain_12 | 30.2 | 12.9 | 12.0 |
+| flat_20 | 40.9 | 19.7 | 16.7 |
+| mountain_32 | 54.4 | 34.0 | 18.2 |
+| hills_42 | 75.7 | 46.7 | 19.5 |
+| hills_49 | 71.3 | 30.5 | 18.7 |
+| long_107 | 189.6 | 79.5 | 49.9 |
+
+`host_overlap` in `api/providers.py` holds the setting, should a provider confirm that more is
+welcome. The first request to a service still runs before the others are handed over, so one that is
+down gets as many attempts as before. The User-Agent names the application but has no contact yet.
 
 ## Correctness
 
@@ -60,7 +80,7 @@ numbers first and differed in the last digit, so it was corrected.
 
 | Check | Result |
 | --- | --- |
-| Backend tests | 1,207 passed, 1 expected failure |
+| Backend tests | 1,208 passed, 1 expected failure |
 | 165 bit-exact physics baselines | passed, not regenerated |
 | Frontend tests, type check, production build | 70 passed, clean |
 | Release v1.0 checksums | 9 of 9 files unchanged |
@@ -78,11 +98,11 @@ by the order of calls and now uses their arrival time, because they run at once.
 
 | Route | Mode | Before, median / p95 | After, median / p95 | Speedup | CPU before | CPU after |
 | --- | --- | --- | --- | --- | --- | --- |
-| flat_5 | cold | 18.8 / 18.8 | 6.61 / 6.61 | 2.8× | 8.69 | 0.86 |
+| flat_5 | cold | 18.8 / 18.8 | 9.69 / 9.69 | 1.9× | 8.69 | 1.07 |
 | flat_5 | cold local | 4.32 / 4.44 | 0.51 / 0.55 | 8.5× | 9.13 | 0.85 |
 | flat_5 | new hour | 4.26 / 4.29 | 0.48 / 0.48 | 8.9× | 8.72 | 0.79 |
 | flat_5 | warm | 3.88 / 4.64 | 0.47 / 0.64 | 8.3× | 8.31 | 0.80 |
-| mountain_12 | cold | 30.2 / 30.2 | 12.0 / 12.0 | 2.5× | 18.4 | 1.66 |
+| mountain_12 | cold | 30.2 / 30.2 | 12.9 / 12.9 | 2.3× | 18.4 | 1.86 |
 | mountain_12 | cold local | 8.07 / 9.51 | 0.91 / 0.94 | 8.9× | 17.5 | 1.69 |
 | mountain_12 | new hour | 6.46 / 6.97 | 0.69 / 0.70 | 9.3× | 16.4 | 1.48 |
 | mountain_12 | warm | 6.95 / 8.38 | 0.69 / 0.71 | 10.0× | 17.7 | 1.45 |
@@ -90,23 +110,23 @@ by the order of calls and now uses their arrival time, because they run at once.
 | mountain_12 | warm, snow | 5.93 / 5.99 | 0.61 / 0.68 | 9.7× | 15.4 | 1.38 |
 | mountain_12 | warm, ice | 7.91 / 10.4 | 0.62 / 0.69 | 12.8× | 18.8 | 1.44 |
 | mountain_12 | warm, mixed | 6.88 / 7.33 | 0.63 / 0.67 | 11.0× | 17.6 | 1.42 |
-| flat_20 | cold | 40.9 / 40.9 | 16.7 / 16.7 | 2.4× | 19.1 | 2.22 |
+| flat_20 | cold | 40.9 / 40.9 | 19.7 / 19.7 | 2.1× | 19.1 | 2.41 |
 | flat_20 | cold local | 7.74 / 7.91 | 1.01 / 1.08 | 7.6× | 21.0 | 2.08 |
 | flat_20 | new hour | 7.80 / 7.98 | 0.90 / 0.91 | 8.7× | 21.6 | 1.96 |
 | flat_20 | warm | 6.90 / 7.47 | 0.92 / 0.95 | 7.5× | 19.7 | 2.01 |
-| mountain_32 | cold | 54.4 / 54.4 | 18.2 / 18.2 | 3.0× | 34.3 | 3.40 |
+| mountain_32 | cold | 54.4 / 54.4 | 34.0 / 34.0 | 1.6× | 34.3 | 3.82 |
 | mountain_32 | cold local | 13.9 / 16.3 | 1.57 / 1.65 | 8.9× | 35.4 | 3.53 |
 | mountain_32 | new hour | 11.4 / 11.8 | 1.34 / 1.35 | 8.5× | 31.9 | 3.16 |
 | mountain_32 | warm | 13.4 / 18.0 | 1.38 / 1.47 | 9.7× | 34.0 | 3.17 |
-| hills_42 | cold | 75.7 / 75.7 | 19.5 / 19.5 | 3.9× | 36.2 | 4.05 |
+| hills_42 | cold | 75.7 / 75.7 | 46.7 / 46.7 | 1.6× | 36.2 | 4.57 |
 | hills_42 | cold local | 15.2 / 16.9 | 1.74 / 1.75 | 8.7× | 37.6 | 4.00 |
 | hills_42 | new hour | 14.8 / 16.0 | 1.66 / 1.67 | 8.9× | 37.6 | 3.91 |
 | hills_42 | warm | 14.7 / 16.3 | 1.69 / 1.73 | 8.7× | 37.8 | 3.83 |
-| hills_49 | cold | 71.3 / 71.3 | 18.7 / 18.7 | 3.8× | 52.3 | 4.86 |
+| hills_49 | cold | 71.3 / 71.3 | 30.5 / 30.5 | 2.3× | 52.3 | 5.72 |
 | hills_49 | cold local | 24.8 / 29.5 | 2.31 / 2.33 | 10.7× | 51.0 | 4.86 |
 | hills_49 | new hour | 20.5 / 21.8 | 2.00 / 2.02 | 10.3× | 47.1 | 4.60 |
 | hills_49 | warm | 19.5 / 24.7 | 1.99 / 2.04 | 9.8× | 47.0 | 4.55 |
-| long_107 | cold | 189.6 / 189.6 | 49.9 / 49.9 | 3.8× | 117.7 | 11.7 |
+| long_107 | cold | 189.6 / 189.6 | 79.5 / 79.5 | 2.4× | 117.7 | 11.8 |
 | long_107 | cold local | 44.1 / 44.3 | 4.78 / 4.86 | 9.2× | 112.7 | 12.3 |
 | long_107 | new hour | 43.2 / 45.0 | 4.55 / 4.82 | 9.5× | 110.8 | 12.0 |
 | long_107 | warm | 43.2 / 47.6 | 4.25 / 4.29 | 10.2× | 111.8 | 11.4 |
@@ -119,13 +139,13 @@ alternating runs of old and new code afterwards gave the same picture (flat_5 3.
 
 | Distance | Cold target | Cold | Warm target | Warm |
 | --- | --- | --- | --- | --- |
-| 5 km | 3 s | 6.61 s, missed | 0.5 s | 0.47 s, met (p95 0.64 s, missed) |
-| 20 km | 5 s | 16.7 s, missed | 1 s | 0.92 s, met |
-| 50 km | 10 s | 18.7 s, missed | 2 s | 1.99 s, met (p95 2.04 s, missed) |
-| 100 km | 20 s | 49.9 s, missed | 3 s | 4.25 s, missed |
+| 5 km | 3 s | 9.69 s, missed | 0.5 s | 0.47 s, met (p95 0.64 s, missed) |
+| 20 km | 5 s | 19.7 s, missed | 1 s | 0.92 s, met |
+| 50 km | 10 s | 30.5 s, missed | 2 s | 1.99 s, met (p95 2.04 s, missed) |
+| 100 km | 20 s | 79.5 s, missed | 3 s | 4.25 s, missed |
 
 No cold target is met. Local work with empty caches takes 0.51, 1.01, 2.31 and 4.78 s;
-the rest is waiting for providers at the pace they ask for.
+the rest is waiting for providers, which are asked for one thing at a time.
 
 ### By stage, warm (seconds)
 
@@ -196,14 +216,14 @@ and not a comparison under equal conditions.
 
 | Route | Before, cold | After, cold | After, warm |
 | --- | --- | --- | --- |
-| flat_5 | 22.3 s | failed, then 17.8 s | |
-| mountain_12 | 29.0 s | 10.0 s | 0.58 s |
-| flat_20 | 44.4 s | 12.5 s | 0.87 s |
-| hills_42 | 157.3 s | 18.1 s | 1.58 s |
+| flat_5 | 22.3 s | 23.7 s | 0.44 s |
+| mountain_12 | 29.0 s | 16.7 s | 0.63 s |
+| flat_20 | 44.4 s | 20.3 s | 0.88 s |
+| hills_42 | 157.3 s | 31.8 s | 1.45 s |
 
-The elevation catalog answered flat_5 with HTTP 502 three times, which the analysis reports as
-before; the next attempt took two retries. hills_42 had waited for a weather timeout before. In a
-browser test one station request timed out, and mountain_12 took 33 s.
+flat_5 was not faster live: this time the elevation catalog alone took most of 14.7 s. hills_42 had
+waited for a weather timeout before. In other live runs the catalog answered with HTTP 502, which the
+analysis reports as before, and one weather request timed out, so mountain_12 took 33 s.
 
 ## Page (headless Chromium)
 
@@ -257,8 +277,8 @@ Four stays the default. Each worker takes about 125 MB, so two are reasonable on
 1. **The elevation catalog** answers in 2 to 12 s, once per section, and is the longest single wait of
    a cold analysis. A local index of the tile outlines would remove it. It would need its own updates
    and a decision about provenance, so it is not part of this phase.
-2. **The weather service's interval** of 0.3 s: most of the 20 to 68 requests of a new route up to
-   50 km go there.
+2. **The weather service** gets one request at a time, and most of the 20 to 68 requests of a new
+   route up to 50 km go there. Asking the provider what it accepts is the way to more speed.
 3. **Long routes** (over 50 km): the model inputs are the largest local part.
 4. **Queue length.** Requests are limited per client but the queue is not, so a public server needs a
    limit in front of it.

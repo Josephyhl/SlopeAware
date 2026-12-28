@@ -26,8 +26,9 @@ def make_client(settings: Settings):
             "geocoding.geo.census.gov": 0.2,
             "photon.komoot.io": 0.2,
         },
-        # The weather and road services answer independent requests about small areas. The public
-        # OpenStreetMap services and the 3DEP catalog stay at one request at a time.
-        host_overlap={"api.weather.gov": 4, "maps.vtrans.vermont.gov": 3},
+        # One request at a time everywhere, each after a pause that begins with the last answer. The
+        # weather service has a rate limit but does not publish it, and VTrans publishes no request
+        # rules (read 2026-12-28), so nothing shows that more at once would be acceptable.
+        host_overlap={"api.weather.gov": 1, "maps.vtrans.vermont.gov": 1},
         **({"session": Offline()} if settings.offline else {}),
     )

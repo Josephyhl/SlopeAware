@@ -87,10 +87,16 @@ def test_a_retry_waits_and_counts_as_before():
     assert waits == [2.0, 4.0] and client.stats["retries"] == 2
 
 
-def test_public_osm_and_catalog_services_never_overlap(tmp_path):
+@pytest.mark.parametrize("host", ["api.weather.gov", "maps.vtrans.vermont.gov"])
+def test_the_application_asks_every_service_for_one_thing_at_a_time(tmp_path, host):
     client = make_client(Settings(cache_dir=tmp_path))
-    assert set(client.host_overlap) == {"api.weather.gov", "maps.vtrans.vermont.gov"}
-    assert client.min_interval_s >= 1
+    assert set(client.host_overlap.values()) == {1} and client.min_interval_s >= 1
+    pause, latency = client.host_min_interval_s[host], 0.05
+    client.session = slow = Slow(latency)
+    _ask(client, host, 4)
+    assert slow.most[host] == 1
+    # The pause begins with the answer, not with the request.
+    assert np.diff([t for _, t in slow.starts]).min() > pause + latency - 0.01
 
 
 # ------------------------------------------------------------- waiting and cancelling

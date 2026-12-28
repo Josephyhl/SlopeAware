@@ -3,8 +3,8 @@
 import threading
 from concurrent.futures import ThreadPoolExecutor, wait
 
-# Requests to one service in progress at once. The client has the last word: it spaces requests
-# and keeps most services at one at a time.
+# Requests handed to the client at once. The client has the last word: it spaces them and sends one
+# at a time to every service that is not allowed more.
 OVERLAP = 4
 POLL_S = 0.1
 
