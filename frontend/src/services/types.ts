@@ -503,6 +503,81 @@ export interface ModelService {
   speedProfile?(analysisId: string, cruiseKmh: number): Promise<SpeedProfile>;
 }
 
+/* ---- Experimental phys-exp2 physics simulator (Phase 10C.6E) ---- */
+
+export type SimCondition = "dry" | "wet" | "fresh_snow" | "packed_snow" | "ice" | "wet_ice" | "slush";
+export type SimDensity = "light" | "typical" | "dense";
+export type SimSurface =
+  | { mode: "reconstructed"; scenario: string; provider: ForecastProvider; density: SimDensity }
+  | { mode: "manual"; condition: SimCondition; depthCm: number; densityKgM3: number };
+export type SimTrials = 500 | 2000;
+export type SimCategory = "traction" | "braking" | "cornering" | "combined" | "hill_start" | "clearance" | "no_finite_stop" | "route";
+
+export interface SimRate {
+  rate: number | null;
+  low: number | null;
+  high: number | null;
+  evaluable: number;
+  unknown: number;
+  coverage: number | null;
+  applicable: boolean;
+  /** Bounds when some trials stay unresolved: all of them non-exceeded, or all exceeded. */
+  lower: number | null;
+  upper: number | null;
+}
+
+export interface SimCritical {
+  kind: "traction" | "braking" | "cornering" | "combined" | "hill_start";
+  rate: number;
+  startM: number;
+  endM: number;
+  peakM: number;
+}
+
+export interface SimSection {
+  startM: number;
+  endM: number;
+  status: "simulated" | "unsupported";
+  reasons: string[];
+}
+
+export interface SimVehicleResult {
+  vehicle: Vehicle;
+  route: Record<SimCategory, SimRate | null>;
+  largest: Record<SimCategory, { value: number; startM: number; endM: number } | null>;
+  critical: SimCritical[];
+  /** Expected simulated distance over any limit and its share of the simulated road. */
+  length: { exceededM: number; share: number | null } | null;
+  coverage: { simulatedM: number; share: number; sections: SimSection[] };
+  windows: { startM: number; endM: number; status: string; reason: string | null; rate: number | null }[];
+  mappedShare: number | null;
+  signalStops: number;
+  computeS: number;
+}
+
+export interface SimulationResult {
+  id: string;
+  physics: string;
+  trials: SimTrials;
+  distanceM: number;
+  results: SimVehicleResult[];
+  limitations: string[];
+  windows: number;
+  cachedWindows: number;
+  runtimeS: number;
+}
+
+export interface SimProgress {
+  status: string;
+  stage: string | null;
+  progress: number;
+  windows: number;
+}
+
+export interface PhysicsService {
+  simulate(analysisId: string, vehicles: Vehicle[], surface: SimSurface, trials: SimTrials, onProgress: (p: SimProgress) => void, signal?: AbortSignal): Promise<SimulationResult>;
+}
+
 export interface Services {
   mode: "demo" | "live";
   routes: RouteService;
@@ -511,4 +586,6 @@ export interface Services {
   estimates: EstimateService | null;
   /** The frozen v1.0 model through the backend; null in the offline demo. */
   model: ModelService | null;
+  /** Experimental phys-exp2 simulator through the backend; absent in the offline demo. */
+  physics?: PhysicsService | null;
 }

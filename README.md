@@ -712,6 +712,24 @@ The report is [docs/dataset_readiness_10c6d.md](docs/dataset_readiness_10c6d.md)
 - **Pilot** (4,077 weighted configurations): eligibility 72.8 % (v2) → 75.9 % (phys-exp1) → 95.6 % (phys-exp2); phys-exp2 vs phys-exp1 +0.015 (CI 0.010–0.020), almost all from ice-exp1.1. 7C features equal the 50k in every row.
 - **100k.** 26.6 configurations/s on 7 workers: about 1.1–1.5 h, 2.3 GiB peak, about 2 GiB on disk. Decided after review: compaction stays off and the ice-exp1.1 coefficients are kept with their documented uncertainty. Generation is paused.
 
+### Interactive physics simulator demo (Phase 10C.6E)
+
+The report is [docs/physics_simulator_demo_10c6e.md](docs/physics_simulator_demo_10c6e.md). Experimental and optional: the ML model stays the default, and production defaults, frozen artifacts and datasets are unchanged. No model was retrained, the 100k dataset was not generated, compaction stays off and the ice-exp1.1 coefficients are kept.
+
+- **Selector.** After a live analysis, "ML model" or "Physics simulator (Experimental)". The simulator runs phys-exp2 Monte Carlo on the route's real windows (elevation, geometry, materials, signals, weather).
+- **Surface.** The reconstructed surface with a maintenance scenario and snow density, or a chosen condition for the whole route: dry, wet, fresh snow (depth, density), packed snow, ice, wet ice or slush.
+- **Vehicles.** The planner's vehicle plus up to three more, compared on the same road and random draws, and only where every vehicle could be simulated.
+- **Results.** Any limit exceeded (95 % interval), expected length over a limit, traction, hill start, braking, cornering, combined grip, snow clearance, critical sections on the map, and the sections not simulated with the reason.
+- **Long routes.** Uses the existing full / mountain / last-mile segmentation; parts not analysed in detail are marked "Not simulated".
+- **Execution.** Background job, spawn process pool, progress, cancel, request and window caches. Quick 500 or detailed 2,000 trials (`POST /api/analysis/{id}/simulate`, `GET`/`DELETE /api/simulation/{sid}`).
+- **Runtime** (simulation only, Apple M1 Pro, 4 workers):
+  - Stowe access 0.3–0.7 s; the driveway approach 0.3–1.0 s.
+  - Boston–Stowe mountain sections: 2.0 s quick, 5.8 s detailed or for three vehicles.
+  - Boston–Stowe full: 4.2 s quick, 12–13 s detailed or for three vehicles.
+
+  Repeats come from cache. The route analysis before it takes 3 s to 13 min.
+- **Meaning.** Values are simulated constraint exceedance under assumed physics, not crash, accident or accessibility probabilities.
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.

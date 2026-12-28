@@ -114,7 +114,7 @@ export function vehicleSummary(v: Vehicle, withSpeed = false) {
   return `${label(v.vehicleType)} · ${label(v.drivetrain)} · ${label(v.tireType)} tires · ${device}${withSpeed ? ` · ${v.speedKmh} km/h` : ""}`;
 }
 
-function VehicleSelect<K extends keyof Vehicle>({ field, vehicle, options, format = label, onVehicle }: { field: K; vehicle: Vehicle; options: Vehicle[K][]; format?: (v: string) => string; onVehicle: (v: Vehicle) => void }) {
+export function VehicleSelect<K extends keyof Vehicle>({ field, vehicle, options, format = label, onVehicle }: { field: K; vehicle: Vehicle; options: Vehicle[K][]; format?: (v: string) => string; onVehicle: (v: Vehicle) => void }) {
   return (
     <label className="min-w-0">
       <span className="mb-1 block text-[11px] font-medium text-slate-500">{FIELD_LABELS[field]}</span>

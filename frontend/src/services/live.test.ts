@@ -120,4 +120,38 @@ describe("live services", () => {
     expect(routes[0].reversed).toBe(false);
     expect(bodies[0]).toMatchObject({ alternatives: true, origin: { lat: route.origin.requested[1] } });
   });
+  it("simulates through the physics endpoints, reading a cached result", async () => {
+    const rate = { rate: 0.4, low: 0.36, high: 0.44, evaluable: 500, unknown: 0, coverage: 1, applicable: true, lower: 0.4, upper: 0.4 };
+    const done = {
+      id: "s1", status: "completed", stage: "done", progress: 1, message: null, windows: 7, cached_windows: 7, runtime_s: 0.1,
+      result: {
+        physics: "phys-exp2", trials: 500, distance_m: 12000, limitations: ["not a crash probability"],
+        results: [{
+          vehicle: { vehicle_type: "suv", drivetrain: "awd", tire_type: "winter", traction_device: "none", transmission: "automatic", speed_kmh: 30 },
+          route: { route: rate }, largest: { route: { value: 0.4, start_m: 0, end_m: 2000 } },
+          critical: [{ kind: "braking", rate: 0.4, start_m: 100, end_m: 200, peak_m: 150 }],
+          length: { exceeded_m: 120, share: 0.01 },
+          coverage: { simulated_m: 12000, share: 1, sections: [{ start_m: 0, end_m: 12000, status: "simulated", reasons: [] }] },
+          windows: [], mapped_share: 0, signal_stops: 1, compute_s: 0.5,
+        }],
+      },
+    };
+    const calls = mockFetch((_url, init) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        expect(body.surface).toEqual({ mode: "manual", condition: "fresh_snow", depth_cm: 12, density_kg_m3: 150 });
+        expect(body.vehicles[0]).toMatchObject({ vehicleType: "suv", speedKmh: 30 });
+        return { ...done, result: null };
+      }
+      return done;
+    });
+    const live = createLiveServices();
+    const vehicle = { vehicleType: "suv", drivetrain: "awd", tireType: "winter", tractionDevice: "none", transmission: "automatic", speedKmh: 30 } as const;
+    const out = await live.physics!.simulate("a1", [vehicle], { mode: "manual", condition: "fresh_snow", depthCm: 12, densityKgM3: 150 }, 500, () => undefined);
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(["POST /api/analysis/a1/simulate", "GET /api/simulation/s1"]);
+    expect(out.results[0].critical[0]).toEqual({ kind: "braking", rate: 0.4, startM: 100, endM: 200, peakM: 150 });
+    expect(out.results[0].length).toEqual({ exceededM: 120, share: 0.01 });
+    expect(out.results[0].vehicle.tireType).toBe("winter");
+    expect(out.cachedWindows).toBe(7);
+  });
 });

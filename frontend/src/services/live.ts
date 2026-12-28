@@ -10,11 +10,19 @@ import type {
   ModelEstimate,
   ModelService,
   ModeChoice,
+  PhysicsService,
   RouteSections,
   Progress,
   RouteService,
   RoadFixture,
   Services,
+  SimCritical,
+  SimRate,
+  SimSection,
+  SimTrials,
+  SimulationResult,
+  SimVehicleResult,
+  SimSurface,
   SurfacePlace,
   SurfaceSnapshot,
   TerrainFixture,
@@ -429,5 +437,95 @@ export function createLiveServices(base = ""): Services {
     },
   };
 
-  return { mode: "live", routes, data, estimates: null, model };
+  const physics: PhysicsService = {
+    async simulate(analysisId, vehicles, surface, trials, onProgress, signal) {
+      const job = await call<ApiSimulation>(base, `/api/analysis/${analysisId}/simulate`, {
+        method: "POST",
+        signal,
+        body: JSON.stringify({ vehicles: vehicles.map(simVehicle), surface: simSurface(surface), trials }),
+      });
+      const cancel = () => void call(base, `/api/simulation/${job.id}`, { method: "DELETE" }).catch(() => undefined);
+      signal?.addEventListener("abort", cancel);
+      let status = job;
+      // A cached simulation may already be complete; its result comes with the next read.
+      while (status.status === "queued" || status.status === "running" || (status.status === "completed" && !status.result)) {
+        onProgress({ status: status.status, stage: status.stage, progress: status.progress, windows: status.windows });
+        if (status.status !== "completed") await sleep(POLL_MS / 2, signal);
+        status = await call<ApiSimulation>(base, `/api/simulation/${job.id}`, { signal });
+      }
+      signal?.removeEventListener("abort", cancel);
+      if (status.status !== "completed" || !status.result) throw new ApiError(status.message ?? `The simulation ${status.status}.`, 500, status.status);
+      return toSimulation(status);
+    },
+  };
+
+  return { mode: "live", routes, data, estimates: null, model, physics };
+}
+
+interface ApiSimulation {
+  id: string;
+  status: string;
+  stage: string | null;
+  progress: number;
+  message: string | null;
+  windows: number;
+  cached_windows: number;
+  runtime_s: number | null;
+  result: null | {
+    physics: string;
+    trials: SimTrials;
+    distance_m: number;
+    limitations: string[];
+    results: {
+      vehicle: Record<string, string | number>;
+      route: Record<string, SimRate | null>;
+      largest: Record<string, { value: number; start_m: number; end_m: number } | null>;
+      critical: { kind: SimCritical["kind"]; rate: number; start_m: number; end_m: number; peak_m: number }[];
+      length: { exceeded_m: number; share: number | null } | null;
+      coverage: { simulated_m: number; share: number; sections: { start_m: number; end_m: number; status: SimSection["status"]; reasons: string[] }[] };
+      windows: { start_m: number; end_m: number; status: string; reason: string | null; rate: number | null }[];
+      mapped_share: number | null;
+      signal_stops: number;
+      compute_s: number;
+    }[];
+  };
+}
+
+const simVehicle = (v: Vehicle) => ({ vehicleType: v.vehicleType, drivetrain: v.drivetrain, tireType: v.tireType, tractionDevice: v.tractionDevice, transmission: v.transmission, speedKmh: v.speedKmh });
+
+const simSurface = (s: SimSurface) =>
+  s.mode === "reconstructed" ? s : { mode: "manual", condition: s.condition, depth_cm: s.depthCm, density_kg_m3: s.densityKgM3 };
+
+function toSimulation(s: ApiSimulation): SimulationResult {
+  const r = s.result!;
+  const span = <T extends { start_m: number; end_m: number }>(x: T) => ({ startM: x.start_m, endM: x.end_m });
+  return {
+    id: s.id,
+    physics: r.physics,
+    trials: r.trials,
+    distanceM: r.distance_m,
+    limitations: r.limitations,
+    windows: s.windows,
+    cachedWindows: s.cached_windows,
+    runtimeS: s.runtime_s ?? 0,
+    results: r.results.map((v) => ({
+      vehicle: {
+        vehicleType: v.vehicle.vehicle_type,
+        drivetrain: v.vehicle.drivetrain,
+        tireType: v.vehicle.tire_type,
+        tractionDevice: v.vehicle.traction_device,
+        transmission: v.vehicle.transmission,
+        speedKmh: Number(v.vehicle.speed_kmh),
+      } as Vehicle,
+      route: v.route as SimVehicleResult["route"],
+      largest: Object.fromEntries(Object.entries(v.largest).map(([k, x]) => [k, x && { value: x.value, ...span(x) }])) as SimVehicleResult["largest"],
+      critical: v.critical.map((c) => ({ kind: c.kind, rate: c.rate, ...span(c), peakM: c.peak_m })),
+      length: v.length && { exceededM: v.length.exceeded_m, share: v.length.share },
+      coverage: { simulatedM: v.coverage.simulated_m, share: v.coverage.share, sections: v.coverage.sections.map((x) => ({ ...span(x), status: x.status, reasons: x.reasons })) },
+      windows: v.windows.map((w) => ({ ...span(w), status: w.status, reason: w.reason, rate: w.rate })),
+      mappedShare: v.mapped_share,
+      signalStops: v.signal_stops,
+      computeS: v.compute_s,
+    })),
+  };
 }

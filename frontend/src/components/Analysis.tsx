@@ -222,7 +222,13 @@ export function AnalysisBody({
   onRetryModel = () => undefined,
   onFocusRange,
   sources,
+  engineSwitch,
+  physics,
 }: {
+  /** Live mode: the ML model / physics simulator choice, shown above the summary. */
+  engineSwitch?: ReactNode;
+  /** The experimental physics simulator panel; replaces the model section when given. */
+  physics?: ReactNode;
   /** Show a stretch of the route on the map. */
   onFocusRange?: (startM: number, endM: number) => void;
   speedMode?: SpeedMode;
@@ -296,6 +302,8 @@ export function AnalysisBody({
         </p>
       )}
       <AccessAlert analysis={analysis} />
+      {engineSwitch}
+      {physics}
       <TripSummary analysis={analysis} model={model && speedMode === "dynamic" ? { status: "idle" } : model} coverage={coverage} onSelectSegment={onSelectSegment} />
 
       <h3 className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Details</h3>

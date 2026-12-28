@@ -4,6 +4,7 @@ import { coverageGaps, modelCoverage } from "./lib/coverage";
 import { sliceLine } from "./lib/geo";
 import { AnalysisBody, type AnalysisState, type ModelState, RouteHeader } from "./components/Analysis";
 import Compare from "./components/Compare";
+import PhysicsPanel from "./components/Physics";
 import DataSources from "./components/DataSources";
 import Planner from "./components/Planner";
 import Profile, { type Metric, type SpeedState } from "./components/Profile";
@@ -14,7 +15,7 @@ import { useMediaQuery } from "./hooks/useMediaQuery";
 import RouteMap from "./map/RouteMap";
 import { analyzeRoute } from "./services/analysis";
 import { DEFAULT_ASSUMPTIONS } from "./services/surface";
-import type { CustomEventInput, ForecastProvider, MaintenanceAssumptions, ModeChoice, Services, SpeedMode } from "./services/types";
+import type { CustomEventInput, ForecastProvider, MaintenanceAssumptions, ModeChoice, Services, SimVehicleResult, SpeedMode } from "./services/types";
 import { DEFAULT_DEPARTURE, STOWE_TZ } from "./services/weather";
 import type { LonLat, Place, Route, Vehicle } from "./types";
 import { duration, km } from "./lib/format";
@@ -116,6 +117,8 @@ export default function App({ services, onMode }: { services: Services; onMode?:
   const [routeLoading, setRouteLoading] = useState(false);
   const [state, setState] = useState<AnalysisState>({ status: "idle" });
   const [model, setModel] = useState<ModelState>({ status: "idle" });
+  const [engine, setEngine] = useState<"ml" | "physics">("ml");
+  const [physicsResult, setPhysicsResult] = useState<SimVehicleResult | null>(null);
   const [modelRetry, setModelRetry] = useState(0);
   const [analyzedKey, setAnalyzedKey] = useState("");
   const [hoverDistance, setHoverDistance] = useState<number | null>(null);
@@ -293,7 +296,42 @@ export default function App({ services, onMode }: { services: Services; onMode?:
     setFocus({ coordinates: sliceLine(route.coordinates, route.distanceAlongM, startM, endM), nonce: Date.now() });
     if (!desktop) setSheetOpen(false);
   };
-  const gaps = useMemo(() => (analysis && !stale ? coverageGaps(analysis, modelCoverage(model.status === "ready" ? model.data : null)) : null), [analysis, stale, model]);
+  const physicsOn = engine === "physics" && !!services.physics;
+  const mlGaps = useMemo(() => (analysis && !stale ? coverageGaps(analysis, modelCoverage(model.status === "ready" ? model.data : null)) : null), [analysis, stale, model]);
+  const physicsGaps = useMemo(
+    () => (physicsResult && !stale ? physicsResult.coverage.sections.filter((s) => s.status === "unsupported").map((s) => ({ startM: s.startM, endM: s.endM, label: s.reasons[0] ?? "Not simulated" })) : null),
+    [physicsResult, stale],
+  );
+  const gaps = physicsOn ? physicsGaps : mlGaps;
+  const hotspots = physicsOn && physicsResult && !stale ? physicsResult.critical : null;
+  const engineSwitch =
+    services.physics && analysisId ? (
+      <Segmented
+        label="Analysis model"
+        stretch
+        size="md"
+        value={engine}
+        onChange={setEngine}
+        options={[
+          { value: "ml", label: "ML model" },
+          {
+            value: "physics",
+            label: (
+              <>
+                Physics simulator <span className="rounded-full bg-amber-50 px-1.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200">Experimental</span>
+              </>
+            ),
+          },
+        ]}
+      />
+    ) : undefined;
+  // Kept mounted while the ML model is shown, so its settings and results survive a switch.
+  const physicsPanel =
+    services.physics && analysisId && !stale ? (
+      <div hidden={!physicsOn}>
+        <PhysicsPanel key={analysisId} service={services.physics} analysisId={analysisId} vehicle={vehicle} provider={provider} customEvents={events.length > 0} onResult={setPhysicsResult} onFocusRange={focusRange} />
+      </div>
+    ) : undefined;
 
   const planContent = (
     <div className="space-y-5">
@@ -333,7 +371,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
           <Profile profile={analysis.profile} segments={segments} structures={analysis.terrain.structures} selectedSegment={selectedSegment} metric={metric} hoverDistance={hoverDistance} onMetric={setMetric} onHoverDistance={setHoverDistance} {...speedProps} />
         </div>
       )}
-      {route && <AnalysisBody state={state.status === "ready" ? { ...state, stale } : state} onSelectSegment={selectFromList} onRetry={() => void analyze()} onCancel={() => abort.current?.abort()} withEstimate={!!services.estimates || !!services.model} model={services.model ? model : undefined} speedMode={speedMode} onRetryModel={() => setModelRetry((n) => n + 1)} onAssumptions={(a) => resurface(a, provider)} onProvider={(p) => resurface(assumptions, p)} onFocusRange={focusRange} sources={<DataSources route={route} analysis={analysis} mode={services.mode} />} />}
+      {route && <AnalysisBody state={state.status === "ready" ? { ...state, stale } : state} onSelectSegment={selectFromList} onRetry={() => void analyze()} onCancel={() => abort.current?.abort()} withEstimate={!!services.estimates || !!services.model} model={services.model && !physicsOn ? model : undefined} engineSwitch={engineSwitch} physics={physicsPanel} speedMode={speedMode} onRetryModel={() => setModelRetry((n) => n + 1)} onAssumptions={(a) => resurface(a, provider)} onProvider={(p) => resurface(assumptions, p)} onFocusRange={focusRange} sources={<DataSources route={route} analysis={analysis} mode={services.mode} />} />}
     </div>
   );
   const content =
@@ -361,6 +399,8 @@ export default function App({ services, onMode }: { services: Services; onMode?:
         onSelectSegment={setSelectedSegment}
         demand={!!services.estimates}
         gaps={gaps}
+        gapLabel={physicsOn ? "Not simulated" : undefined}
+        hotspots={hotspots}
         onView={setMapCenter}
       />
 

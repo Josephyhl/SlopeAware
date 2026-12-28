@@ -55,6 +55,8 @@ class Settings:
     request_timeout_s: float = field(default_factory=lambda: float(_env("REQUEST_TIMEOUT_S", 30)))
     max_jobs: int = field(default_factory=lambda: int(_env("MAX_JOBS", 2)))
     workers: int = field(default_factory=lambda: int(_env("WORKERS", 4)))
+    sim_workers: int = field(default_factory=lambda: int(_env("SIM_WORKERS", 4)))
+    sim_timeout_s: float = field(default_factory=lambda: float(_env("SIM_TIMEOUT_S", 900)))
     weather_max_age_s: float = field(default_factory=lambda: float(_env("WEATHER_MAX_AGE_S", 3600)))
     cors_origins: tuple = field(
         default_factory=lambda: tuple(
