@@ -1,6 +1,7 @@
 import { label } from "../lib/format";
 import { classCategory, materialCategory } from "../lib/road";
 import { CONDITION, MAINTENANCE_LABEL } from "../lib/surface";
+import { coveringAt } from "../services/surface";
 import type { RoadData } from "../services/types";
 import type { ProfileSample, Segment, Severity } from "../types";
 
@@ -71,7 +72,7 @@ export function hoverInfo(d: number, profile: ProfileSample[], segments: Segment
     reasons.push({ label: "Curve", value: `${Math.round(s.radiusM)} m radius`, concern: s.radiusM < 60 ? (slippery ? 2 : 1) : slippery ? 1 : 0 });
   }
 
-  const interval = road?.intervals.find((r) => d >= r.startM && d < r.endM) ?? null;
+  const interval = road?.intervals.length ? coveringAt(road.intervals, d) : null;
   if (interval?.pavement === "unpaved") reasons.push({ label: "Unpaved road", value: materialCategory(interval).label, concern: 1 });
 
   const ahead = road?.controls

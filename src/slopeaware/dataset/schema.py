@@ -134,6 +134,13 @@ SPATIAL_SURFACE = {
     "steep_uphill_snow_stop_count": "Stops on estimated snow with forward grade at least 8%",
 }
 DERIVED = tuple(name for group, fields in GROUPS.items() if group != "vehicle" for name in fields)
+# Phase 10C.6D: experimental feature version "7D" = 7C plus these (not in SCHEMA or FULL_SCHEMA).
+EXTENSION_7D = {
+    "estimated_fresh_snow_depth_cm": "Length-weighted mean estimated loose (fresh-store) depth",
+    "estimated_packed_snow_depth_cm": "Length-weighted mean estimated packed-store depth",
+    "traffic_signal_count": "OSM traffic signals strictly inside the route (potential stops)",
+    "max_uphill_grade_at_signal_pct": "Largest forward grade at a traffic signal",
+}
 UNITS = {
     "_per_m": "1/m",
     "_wh_m2": "Wh/m²",
@@ -150,9 +157,10 @@ UNITS = {
 }
 
 
-def feature_schema(spatial=False):
+def feature_schema(spatial=False, extension=False):
     result = {}
     groups = GROUPS | ({"spatial_surface": SPATIAL_SURFACE} if spatial else {})
+    groups |= {"extension_7d": EXTENSION_7D} if extension else {}
     for group, fields in groups.items():
         for key, definition in fields.items():
             unit = next((u for suffix, u in UNITS.items() if key.endswith(suffix)), "1")

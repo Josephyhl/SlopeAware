@@ -1,0 +1,18 @@
+{
+  "generator": "igen-1",
+  "base": "configs/dataset_v2_dynamic_50k.json",
+  "physics": "phys-exp2",
+  "feature_version": "7D",
+  "output_dir": "data/experiments/dataset_readiness_10c6d/pilot",
+  "signal_positions": "data/experiments/dataset_readiness_10c6d/signal_positions.json",
+  "screening_cache": ["data/datasets/v2_dynamic_20k", "data/datasets/v2_dynamic_50k"],
+  "subset": {
+    "seed": 20367,
+    "per_priority": 35,
+    "per_other": 12,
+    "priority": ["mountain_access", "hairpin", "climb", "long_climb", "driveway", "private",
+                 "unpaved", "gravel", "uphill_stop"]
+  },
+  "status": "experimental pilot (Phase 10C.6D); simulated labels, not observations",
+  "description": "Stratified 4,077-row pilot of the 50k plan under phys-exp2 with 7D features."
+}

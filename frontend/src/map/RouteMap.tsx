@@ -34,6 +34,12 @@ interface Props {
   onSelectSegment: (id: number | null) => void;
   /** False in live analyses, where no demand estimate exists. */
   demand?: boolean;
+  /** Stretches without a full analysis or a model value, dashed on top of any overlay. */
+  gaps?: { startM: number; endM: number; label: string }[] | null;
+  /** Legend text for the dashed gaps. */
+  gapLabel?: string;
+  /** Experimental simulator: stretches exceeded in many trials, drawn over the route. */
+  hotspots?: { startM: number; endM: number; rate: number }[] | null;
   /** The map centre after each move, so address suggestions can prefer what is on screen. */
   onView?: (center: LonLat) => void;
 }
@@ -121,6 +127,20 @@ export default function RouteMap(props: Props) {
     };
   }, []);
 
+  const gapData = useCallback(() => {
+    const { route: r, gaps } = latest.current;
+    if (!r || !gaps?.length) return empty;
+    return { type: "FeatureCollection" as const, features: gaps.map((g) => lineFeature(sliceLine(r.coordinates, r.distanceAlongM, g.startM, g.endM), { label: g.label })) };
+  }, []);
+
+  const hotspotData = useCallback(() => {
+    const { route: r, hotspots } = latest.current;
+    if (!r || !hotspots?.length) return empty;
+    // A stop is a point: draw 30 m around it so it shows as a short bar.
+    const span = (h: { startM: number; endM: number }) => (h.endM - h.startM < 30 ? [Math.max(0, h.startM - 15), h.endM + 15] : [h.startM, h.endM]);
+    return { type: "FeatureCollection" as const, features: hotspots.map((h) => lineFeature(sliceLine(r.coordinates, r.distanceAlongM, span(h)[0], span(h)[1]), { high: h.rate >= 0.5 })) };
+  }, []);
+
   const showOverlay = useCallback((m: MlMap) => {
     const demand = overlayRef.current === "demand";
     m.setLayoutProperty("segments", "visibility", demand ? "visible" : "none");
@@ -132,6 +152,8 @@ export default function RouteMap(props: Props) {
       m.addSource("route", { type: "geojson", data: routeData() });
       m.addSource("segments", { type: "geojson", data: segmentData() });
       m.addSource("road", { type: "geojson", data: roadData() });
+      m.addSource("gaps", { type: "geojson", data: gapData() });
+      m.addSource("hotspots", { type: "geojson", data: hotspotData() });
       m.addSource("cursor", { type: "geojson", data: empty });
       m.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 7, 16, 13] } });
       m.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#2563EB", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 4, 16, 8] } });
@@ -150,12 +172,14 @@ export default function RouteMap(props: Props) {
       m.addLayer({ id: "road-known", type: "line", source: "road", filter: ["==", ["get", "unknown"], false], layout: { "line-join": "round", "line-cap": "butt" }, paint: { "line-color": ["get", "color"], "line-width": width } });
       m.addLayer({ id: "road-unknown-base", type: "line", source: "road", filter: ["==", ["get", "unknown"], true], paint: { "line-color": "#F1F5F9", "line-width": width } });
       m.addLayer({ id: "road-unknown", type: "line", source: "road", filter: ["==", ["get", "unknown"], true], paint: { "line-color": ["get", "color"], "line-width": width, "line-dasharray": [1, 1] } });
+      m.addLayer({ id: "gaps", type: "line", source: "gaps", paint: { "line-color": "#0F172A", "line-opacity": 0.8, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2, 16, 3], "line-dasharray": [2, 2] } });
+      m.addLayer({ id: "hotspots", type: "line", source: "hotspots", layout: { "line-cap": "round" }, paint: { "line-color": ["case", ["get", "high"], "#DC2626", "#F59E0B"], "line-width": ["interpolate", ["linear"], ["zoom"], 10, 6, 16, 11] } });
       m.addLayer({ id: "cursor", type: "circle", source: "cursor", paint: { "circle-radius": 6, "circle-color": "#ffffff", "circle-stroke-color": "#123B68", "circle-stroke-width": 3 } });
       const sel = latest.current.selectedSegment;
       m.setFilter("segment-selected", ["==", ["get", "id"], sel ?? -1]);
       showOverlay(m);
     },
-    [routeData, segmentData, roadData, showOverlay],
+    [routeData, segmentData, roadData, gapData, hotspotData, showOverlay],
   );
 
   const fit = useCallback((animate = true) => {
@@ -305,6 +329,14 @@ export default function RouteMap(props: Props) {
   }, [overlay, road, route, props.profile, ready, showOverlay]);
 
   useEffect(() => {
+    if (ready) (map.current?.getSource("gaps") as GeoJSONSource | undefined)?.setData(gapData());
+  }, [props.gaps, route, ready, gapData]);
+
+  useEffect(() => {
+    if (ready) (map.current?.getSource("hotspots") as GeoJSONSource | undefined)?.setData(hotspotData());
+  }, [props.hotspots, route, ready, hotspotData]);
+
+  useEffect(() => {
     const m = map.current;
     if (!m || !ready || !m.getLayer("segment-selected")) return;
     m.setFilter("segment-selected", ["==", ["get", "id"], selectedSegment ?? -1]);
@@ -391,7 +423,7 @@ export default function RouteMap(props: Props) {
           </MapButton>
         </div>
       </div>
-      {segments && <Legend overlay={overlay} road={road} profile={props.profile} style={props.legend} />}
+      {segments && <Legend overlay={overlay} road={road} profile={props.profile} gaps={props.gaps?.length ? (props.gapLabel ?? "No full analysis or model value") : null} hotspots={!!props.hotspots?.length} style={props.legend} />}
       {styleError && (
         <div role="status" className="absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-white px-4 py-2 text-xs text-slate-600 shadow-float">
           {styleError}
@@ -403,7 +435,7 @@ export default function RouteMap(props: Props) {
 
 const DEMAND: Category[] = (["low", "moderate", "high"] as const).map((k) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), color: SEVERITY_COLORS[k], unknown: false }));
 
-function Legend({ overlay, road, profile, style }: { overlay: Overlay; road: RoadData | null; profile: ProfileSample[] | null; style: Props["legend"] }) {
+function Legend({ overlay, road, profile, gaps, hotspots, style }: { overlay: Overlay; road: RoadData | null; profile: ProfileSample[] | null; gaps: string | null; hotspots: boolean; style: Props["legend"] }) {
   const items =
     overlay === "demand"
       ? DEMAND
@@ -434,6 +466,23 @@ function Legend({ overlay, road, profile, style }: { overlay: Overlay; road: Roa
             {c.label}
           </li>
         ))}
+        {gaps && (
+          <li className="flex items-center gap-2 border-t border-slate-100 pt-0.5 text-xs text-slate-600">
+            <svg width="18" height="6" aria-hidden>
+              <line x1="0" y1="3" x2="18" y2="3" stroke="#0F172A" strokeWidth="2.5" strokeDasharray="4 3" />
+            </svg>
+            {gaps}
+          </li>
+        )}
+        {hotspots && (
+          <li className="flex items-center gap-2 text-xs text-slate-600">
+            <svg width="18" height="6" aria-hidden>
+              <line x1="0" y1="3" x2="9" y2="3" stroke="#F59E0B" strokeWidth="5" />
+              <line x1="9" y1="3" x2="18" y2="3" stroke="#DC2626" strokeWidth="5" />
+            </svg>
+            Simulated critical section
+          </li>
+        )}
       </ul>
     </div>
   );

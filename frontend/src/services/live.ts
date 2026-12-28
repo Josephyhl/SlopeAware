@@ -6,12 +6,23 @@ import type {
   DataService,
   DataStatus,
   ForecastProvider,
+  Coverage,
   ModelEstimate,
   ModelService,
+  ModeChoice,
+  PhysicsService,
+  RouteSections,
   Progress,
   RouteService,
   RoadFixture,
   Services,
+  SimCritical,
+  SimRate,
+  SimSection,
+  SimTrials,
+  SimulationResult,
+  SimVehicleResult,
+  SimSurface,
   SurfacePlace,
   SurfaceSnapshot,
   TerrainFixture,
@@ -72,6 +83,7 @@ interface ApiRoute {
   snapped_destination: LonLat;
   snap_m: [number, number];
   analyzable: boolean;
+  sectioned?: boolean;
   limit_reason: string | null;
   time_zone: string | null;
   source: { router: string; geocoder: string; license: string; retrieved_utc: string | null };
@@ -95,7 +107,36 @@ interface ApiResult extends ApiStatus {
     availability: Record<string, Record<string, unknown>>;
     errors: Record<string, string>;
     timings: Record<string, number>;
+    sections?: {
+      distance_m: number;
+      analysed_m: number;
+      mode?: RouteSections["mode"];
+      analysed: { start_m: number; end_m: number; eta_utc: string; ok: boolean }[];
+      basic: { start_m: number; end_m: number; failed?: boolean }[];
+    };
   } | null;
+}
+
+interface ApiCoverage {
+  distance_m: number;
+  classes: Record<string, { label: string; m: number; share: number }>;
+  sections: { start_m: number; end_m: number; class: string; label: string; reasons: string[] }[];
+}
+
+const toCoverage = (c: ApiCoverage): Coverage => ({
+  distanceM: c.distance_m,
+  classes: c.classes as Coverage["classes"],
+  sections: c.sections.map((s) => ({ startM: s.start_m, endM: s.end_m, cls: s.class as Coverage["sections"][number]["cls"], label: s.label, reasons: s.reasons })),
+});
+
+function toSections(s: NonNullable<NonNullable<ApiResult["result"]>["sections"]>): RouteSections {
+  return {
+    distanceM: s.distance_m,
+    analysedM: s.analysed_m,
+    mode: s.mode ?? "full",
+    analysed: s.analysed.map((a) => ({ startM: a.start_m, endM: a.end_m, etaUtc: a.eta_utc, ok: a.ok })),
+    basic: s.basic.map((b) => ({ startM: b.start_m, endM: b.end_m, failed: !!b.failed })),
+  };
 }
 
 export const placeId = (lat: number, lon: number) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
@@ -120,6 +161,7 @@ function toRoute(r: ApiRoute, origin: Place, destination: Place): Route {
     reversed: false,
     timeZone: r.time_zone ?? browserZone(),
     limitReason: r.analyzable ? null : r.limit_reason,
+    sectioned: !!r.sectioned,
     source: { router: r.source.router, geocoder: r.source.geocoder, license: r.source.license, retrieved: r.source.retrieved_utc ?? "" },
   };
 }
@@ -188,7 +230,19 @@ interface ApiScenario {
     covered_share: number;
     excluded: { start_m: number; end_m: number; reasons: string[] }[];
   } | null;
-  reasons: { status: ApiScenario["status"]; feature: string | null; message: string; where: string }[];
+  reasons: { status: ApiScenario["status"]; feature: string | null; message: string; text?: string; where: string }[];
+  coverage?: ApiCoverage;
+}
+
+interface ApiSpeed {
+  cruise_kmh: number;
+  driver: string;
+  speed_profile: string;
+  distance_m: number[];
+  local_kmh: number[];
+  stops_m: number[];
+  min_local_speed_mps: number;
+  slowed_distance_ratio: number;
 }
 
 interface ApiEstimate {
@@ -253,6 +307,7 @@ function toEstimate(e: ApiEstimate): ModelEstimate {
           excluded: s.partial.excluded.map((x) => ({ startM: x.start_m, endM: x.end_m, reasons: x.reasons })),
         },
         reasons: s.reasons,
+        coverage: s.coverage ? toCoverage(s.coverage) : null,
       })),
       maintenanceRange: r.maintenance_range,
     })),
@@ -313,7 +368,7 @@ export function createLiveServices(base = ""): Services {
         note: "Live analyses plan departures from the next hour to 72 h ahead.",
       };
     },
-    async prepare(route: Route, departureUtc: string, events: CustomEventInput[], onProgress: (p: Progress) => void, signal?: AbortSignal): Promise<Bundle> {
+    async prepare(route: Route, departureUtc: string, events: CustomEventInput[], onProgress: (p: Progress) => void, signal?: AbortSignal, mode?: ModeChoice): Promise<Bundle> {
       if (route.limitReason) throw new ApiError(route.limitReason, 422, "route_too_long");
       const job = await call<ApiStatus>(base, "/api/analysis", {
         method: "POST",
@@ -322,6 +377,8 @@ export function createLiveServices(base = ""): Services {
           route_id: route.id,
           departure_utc: departureUtc,
           custom_events: events.map((e) => ({ time_utc: e.timeUtc, action: e.action, note: e.note })),
+          mode: mode?.mode ?? "full",
+          last_mile_km: mode?.lastMileKm ?? 5,
         }),
       });
       const cancel = () => void call(base, `/api/analysis/${job.id}`, { method: "DELETE" }).catch(() => undefined);
@@ -352,6 +409,7 @@ export function createLiveServices(base = ""): Services {
         status: statusRows(result),
         errors: result.errors,
         timings: result.timings,
+        sections: result.sections ? toSections(result.sections) : null,
       };
     },
   };
@@ -364,7 +422,110 @@ export function createLiveServices(base = ""): Services {
       });
       return toEstimate(body);
     },
+    async speedProfile(analysisId: string, cruiseKmh: number) {
+      const b = await call<ApiSpeed>(base, `/api/analysis/${analysisId}/speed?cruise_kmh=${cruiseKmh}&driver=typical`);
+      return {
+        cruiseKmh: b.cruise_kmh,
+        driver: b.driver,
+        version: b.speed_profile,
+        distanceM: b.distance_m,
+        localKmh: b.local_kmh,
+        stopsM: b.stops_m,
+        minLocalKmh: b.min_local_speed_mps * 3.6,
+        slowedShare: b.slowed_distance_ratio,
+      };
+    },
   };
 
-  return { mode: "live", routes, data, estimates: null, model };
+  const physics: PhysicsService = {
+    async simulate(analysisId, vehicles, surface, trials, onProgress, signal) {
+      const job = await call<ApiSimulation>(base, `/api/analysis/${analysisId}/simulate`, {
+        method: "POST",
+        signal,
+        body: JSON.stringify({ vehicles: vehicles.map(simVehicle), surface: simSurface(surface), trials }),
+      });
+      const cancel = () => void call(base, `/api/simulation/${job.id}`, { method: "DELETE" }).catch(() => undefined);
+      signal?.addEventListener("abort", cancel);
+      let status = job;
+      // A cached simulation may already be complete; its result comes with the next read.
+      while (status.status === "queued" || status.status === "running" || (status.status === "completed" && !status.result)) {
+        onProgress({ status: status.status, stage: status.stage, progress: status.progress, windows: status.windows });
+        if (status.status !== "completed") await sleep(POLL_MS / 2, signal);
+        status = await call<ApiSimulation>(base, `/api/simulation/${job.id}`, { signal });
+      }
+      signal?.removeEventListener("abort", cancel);
+      if (status.status !== "completed" || !status.result) throw new ApiError(status.message ?? `The simulation ${status.status}.`, 500, status.status);
+      return toSimulation(status);
+    },
+  };
+
+  return { mode: "live", routes, data, estimates: null, model, physics };
+}
+
+interface ApiSimulation {
+  id: string;
+  status: string;
+  stage: string | null;
+  progress: number;
+  message: string | null;
+  windows: number;
+  cached_windows: number;
+  runtime_s: number | null;
+  result: null | {
+    physics: string;
+    trials: SimTrials;
+    distance_m: number;
+    limitations: string[];
+    results: {
+      vehicle: Record<string, string | number>;
+      route: Record<string, SimRate | null>;
+      largest: Record<string, { value: number; start_m: number; end_m: number } | null>;
+      critical: { kind: SimCritical["kind"]; rate: number; start_m: number; end_m: number; peak_m: number }[];
+      length: { exceeded_m: number; share: number | null } | null;
+      coverage: { simulated_m: number; share: number; sections: { start_m: number; end_m: number; status: SimSection["status"]; reasons: string[] }[] };
+      windows: { start_m: number; end_m: number; status: string; reason: string | null; rate: number | null }[];
+      mapped_share: number | null;
+      signal_stops: number;
+      compute_s: number;
+    }[];
+  };
+}
+
+const simVehicle = (v: Vehicle) => ({ vehicleType: v.vehicleType, drivetrain: v.drivetrain, tireType: v.tireType, tractionDevice: v.tractionDevice, transmission: v.transmission, speedKmh: v.speedKmh });
+
+const simSurface = (s: SimSurface) =>
+  s.mode === "reconstructed" ? s : { mode: "manual", condition: s.condition, depth_cm: s.depthCm, density_kg_m3: s.densityKgM3 };
+
+function toSimulation(s: ApiSimulation): SimulationResult {
+  const r = s.result!;
+  const span = <T extends { start_m: number; end_m: number }>(x: T) => ({ startM: x.start_m, endM: x.end_m });
+  return {
+    id: s.id,
+    physics: r.physics,
+    trials: r.trials,
+    distanceM: r.distance_m,
+    limitations: r.limitations,
+    windows: s.windows,
+    cachedWindows: s.cached_windows,
+    runtimeS: s.runtime_s ?? 0,
+    results: r.results.map((v) => ({
+      vehicle: {
+        vehicleType: v.vehicle.vehicle_type,
+        drivetrain: v.vehicle.drivetrain,
+        tireType: v.vehicle.tire_type,
+        tractionDevice: v.vehicle.traction_device,
+        transmission: v.vehicle.transmission,
+        speedKmh: Number(v.vehicle.speed_kmh),
+      } as Vehicle,
+      route: v.route as SimVehicleResult["route"],
+      largest: Object.fromEntries(Object.entries(v.largest).map(([k, x]) => [k, x && { value: x.value, ...span(x) }])) as SimVehicleResult["largest"],
+      critical: v.critical.map((c) => ({ kind: c.kind, rate: c.rate, ...span(c), peakM: c.peak_m })),
+      length: v.length && { exceededM: v.length.exceeded_m, share: v.length.share },
+      coverage: { simulatedM: v.coverage.simulated_m, share: v.coverage.share, sections: v.coverage.sections.map((x) => ({ ...span(x), status: x.status, reasons: x.reasons })) },
+      windows: v.windows.map((w) => ({ ...span(w), status: w.status, reason: w.reason, rate: w.rate })),
+      mappedShare: v.mapped_share,
+      signalStops: v.signal_stops,
+      computeS: v.compute_s,
+    })),
+  };
 }

@@ -45,6 +45,10 @@ def development_points():
         c = json.loads(Path(f).read_text())["coordinates"]
         lon += [x for x, _ in c]
         lat += [y for _, y in c]
+    for f in glob.glob(str(ROOT / "data/raw/long_routes/*.json")):
+        c = json.loads(Path(f).read_text())["coordinates"]
+        lon += [x for x, _ in c]
+        lat += [y for _, y in c]
     for feature in json.loads((ROOT / "data/raw/stowe_route.geojson").read_text())["features"]:
         xy = shapely.get_coordinates(shape(feature["geometry"]))
         lon += list(xy[:, 0])
@@ -144,10 +148,103 @@ def main(limit=None, refined=False, part=(0, 1)):
     print("elapsed", time.perf_counter() - start, dict(reasons))
 
 
+REGIONS = {
+    "ne": dict(states=rr.STATES, bounds=rr.BOUNDS, prefix="c", seed=SEED, out="v2_real_10c3b"),
+    "ny": dict(
+        states=("new-york",), bounds=rr.NY_BOUNDS, prefix="n", seed=SEED + 7, out="v2_real_ny"
+    ),
+}
+EXPANDED = {
+    "train": dict.fromkeys(rr.EXPANDED, 3),
+    "validation": {k: 1 for k in rr.EXPANDED if k not in ("parking", "private")},
+}
+FOLDERS = ("v2_real", "v2_real_refined", "v2_real_10c3b", "v2_real_ny")
+
+
+def expanded(region, split, part=(0, 1)):
+    """Phase 10C.3B windows in sub-cells of one region and split. Corridors and OSM ways of every
+    earlier build are respected; build validation before training so training avoids them."""
+    spec = REGIONS[region]
+    out = ROOT / "data/raw" / spec["out"]
+    (out / "cells").mkdir(parents=True, exist_ok=True)
+    dev = development_points()
+    cells = rr.subcells(
+        rr.cell_table(spec["seed"], dev, bounds=spec["bounds"], prefix=spec["prefix"])
+    )
+    cells.to_csv(out / "cells.csv", index=False)
+    corridors, taken, seen = {}, set(), set()
+
+    def absorb():
+        for name in FOLDERS:
+            for f in sorted((ROOT / "data/raw" / name / "cells").glob("*.pkl")):
+                for w in pd.read_pickle(f)["windows"]:
+                    corridors.update({c: w["split"] for c in w["corridors"]})
+                    taken.update(int(p["osm_id"]) for p in w["pieces"])
+                    seen.add(signature(w))
+
+    absorb()
+    start = time.perf_counter()
+    classes = rr.EXPANDED_CLASSES
+    frames = [
+        rr.read_state(ROOT / f"data/raw/osm/{s}-latest.osm.pbf", classes) for s in spec["states"]
+    ]
+    lines = pd.concat([f[0] for f in frames]).drop_duplicates("osm_id").reset_index(drop=True)
+    points = pd.concat([f[1] for f in frames]).drop_duplicates("osm_id").reset_index(drop=True)
+    mid = lines.geometry.representative_point()
+    lines = lines.assign(mx=mid.x, my=mid.y)
+    print(f"{region}: {len(lines)} ways in {time.perf_counter() - start:.0f}s", flush=True)
+    client = GeoClient(user_agent=AGENT, cache_dir=ROOT / "data/raw/api_cache", retries=2)
+    sample = cells[cells.split.eq(split)]
+    sample = sample.iloc[np.random.default_rng(spec["seed"]).permutation(len(sample))]
+    sample = sample.iloc[part[0] :: part[1]]
+    reasons = Counter()
+    for done, cell in enumerate([*sample.itertuples(), *sample.itertuples()]):
+        path = out / "cells" / f"{cell.cell}.pkl"
+        if path.exists():
+            continue
+        rng = np.random.default_rng([spec["seed"], zlib.crc32(cell.cell.encode()), 3])
+        windows, why = rr.candidates(
+            lines, points, cell, rng, EXPANDED[split], corridors, split, rr.EXPANDED, taken
+        )
+        why["duplicate of earlier build"] += sum(signature(w) in seen for w in windows)
+        windows = [w for w in windows if signature(w) not in seen]
+        if windows:
+            sources = catalog(client, cell, windows)
+            if sources is None:
+                print(f"{cell.cell}: 3DEP catalog unavailable, left for a rerun", flush=True)
+                continue
+            for w in windows:
+                try:
+                    w["z"], meta = rr.terrain(w, sources, ROOT / "data/raw/dem_v2")
+                    w["dem"] = [(s["product"], s["points"]) for s in meta["sources"]]
+                except Exception as e:
+                    w["z"], w["dem_error"] = None, f"{type(e).__name__}: {e}"
+                    why["terrain failed"] += 1
+        pd.to_pickle(dict(windows=windows, reasons=why), path)
+        for w in windows:
+            corridors.update({c: w["split"] for c in w["corridors"]})
+            taken.update(int(p["osm_id"]) for p in w["pieces"])
+        reasons.update(why)
+        print(
+            f"{done + 1}/{len(sample)} {cell.cell} {len(windows)}",
+            f"{time.perf_counter() - start:.0f}s",
+            flush=True,
+        )
+    tag = f"{region}_{split}_{part[0]}of{part[1]}"
+    (out / f"reasons_{tag}.json").write_text(json.dumps(dict(reasons), indent=1))
+    print("elapsed", round(time.perf_counter() - start), dict(reasons), flush=True)
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--limit", type=int)
     p.add_argument("--refined", action="store_true")
     p.add_argument("--part", default="0/1", help="k/n: process every n-th cell from k")
+    p.add_argument("--region", choices=sorted(REGIONS), help="Phase 10C.3B expanded build")
+    p.add_argument("--split", default="train", choices=["train", "validation"])
     a = p.parse_args()
-    main(a.limit, a.refined, tuple(int(v) for v in a.part.split("/")))
+    part = tuple(int(v) for v in a.part.split("/"))
+    if a.region:
+        expanded(a.region, a.split, part)
+    else:
+        main(a.limit, a.refined, part)

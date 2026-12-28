@@ -61,6 +61,7 @@ class RouteOut(BaseModel):
     snapped_destination: tuple[float, float]
     snap_m: tuple[float, float]
     analyzable: bool
+    sectioned: bool = False
     limit_reason: str | None
     time_zone: str | None
     source: dict[str, Any]
@@ -100,12 +101,59 @@ class EstimateRequest(BaseModel):
     provider: Literal["open_meteo", "nws"] = "open_meteo"
 
 
+class SimVehicle(Vehicle):
+    transmission: Literal["automatic", "manual"] = "automatic"
+    speedKmh: float = Field(ge=5, le=60)  # the simulator omits drag above 60 km/h
+
+
+class ReconstructedSurface(BaseModel):
+    mode: Literal["reconstructed"]
+    scenario: Literal["none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h", "custom"] = (
+        "none"
+    )
+    provider: Literal["open_meteo", "nws"] = "open_meteo"
+    density: Literal["light", "typical", "dense"] = "typical"
+
+
+class ManualSurface(BaseModel):
+    mode: Literal["manual"]
+    condition: Literal["dry", "wet", "fresh_snow", "packed_snow", "ice", "wet_ice", "slush"]
+    depth_cm: float = Field(default=10, ge=1, le=40)
+    density_kg_m3: float = Field(default=120, ge=60, le=300)
+
+
+class SimulationRequest(BaseModel):
+    """Experimental phys-exp2 simulation of a finished analysis (Phase 10C.6E)."""
+
+    vehicles: list[SimVehicle] = Field(min_length=1, max_length=4)
+    surface: ReconstructedSurface | ManualSurface = Field(discriminator="mode")
+    trials: Literal[500, 2000] = 500
+
+
+class SimulationStatus(BaseModel):
+    id: str
+    analysis_id: str
+    status: Literal["queued", "running", "completed", "failed", "cancelled", "timeout"]
+    stage: str | None
+    progress: float
+    message: str | None
+    created_utc: str
+    updated_utc: str
+    windows: int
+    cached_windows: int
+    runtime_s: float | None
+    request: dict[str, Any]
+    result: dict[str, Any] | None = None
+
+
 class AnalysisRequest(BaseModel):
     route_id: str = Field(pattern=r"^[0-9a-f]{16}$")
     departure_utc: datetime
     vehicle: Vehicle | None = None
     maintenance: dict[Literal["state", "municipal", "private", "unknown"], Maintenance] = {}
     custom_events: list[CustomEvent] = Field(default=[], max_length=50)
+    mode: Literal["full", "mountain", "last_mile"] = "full"
+    last_mile_km: Literal[1, 3, 5, 10] = 5
 
     @field_validator("departure_utc")
     @classmethod

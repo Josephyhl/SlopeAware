@@ -277,7 +277,7 @@ export interface SurfaceEstimate {
   conditions: SurfaceCondition[];
   maintenance: Maintenance;
   jurisdiction: Jurisdiction;
-  status: "estimated" | "insufficient_history" | "unknown_material" | "missing_weather";
+  status: "estimated" | "insufficient_history" | "unknown_material" | "missing_weather" | "not_analysed";
   unit: number;
 }
 
@@ -299,7 +299,8 @@ export interface SurfaceSnapshot {
   customEvents: { timeUtc: string; action: string; source: "record" | "assumed"; note: string }[];
   conditions: SurfaceCondition[];
   units: { id: number; openMeteoCell: [number, number]; nwsGrid: string; openMeteoElevationM: number; nwsElevationM: number | null; samples: string[]; nwsForecast?: boolean }[];
-  intervals: { startM: number; endM: number; unit: number; bridge: boolean }[];
+  /** `unit` −1: not analysed in this mode. `hour`: the section's arrival hour on long routes. */
+  intervals: { startM: number; endM: number; unit: number; bridge: boolean; hour?: number | null }[];
   runs: Record<string, Record<ForecastProvider, Record<string, RunSeries>>>;
   sensitivity: SensitivityRow[];
   events: SensitivityRow[];
@@ -373,6 +374,32 @@ export interface Bundle {
   status: DataStatus[];
   errors: Record<string, string>;
   timings: Record<string, number> | null;
+  /** Live analyses: which stretches had a full analysis and which only basic terrain. */
+  sections?: RouteSections | null;
+}
+
+export type AnalysisMode = "full" | "mountain" | "last_mile";
+export const LAST_MILE_KM = [1, 3, 5, 10] as const;
+export type LastMileKm = (typeof LAST_MILE_KM)[number];
+export interface ModeChoice {
+  mode: AnalysisMode;
+  lastMileKm: LastMileKm;
+}
+
+export interface RouteSections {
+  distanceM: number;
+  analysedM: number;
+  mode: AnalysisMode;
+  analysed: { startM: number; endM: number; etaUtc: string; ok: boolean }[];
+  /** Stretches with terrain at most; `failed` when the full analysis was tried and a data service failed. */
+  basic: { startM: number; endM: number; failed?: boolean }[];
+}
+
+export type CoverageClass = "supported" | "limited" | "outside" | "insufficient" | "basic";
+export interface Coverage {
+  distanceM: number;
+  classes: Record<CoverageClass, { label: string; m: number; share: number }>;
+  sections: { startM: number; endM: number; cls: CoverageClass; label: string; reasons: string[] }[];
 }
 
 export interface CustomEventInput {
@@ -390,7 +417,7 @@ export interface Progress {
 export interface DataService {
   /** Departures the service can analyse for this route, in UTC milliseconds. */
   window(route: Route | null): { minUtc: number; maxUtc: number; note: string };
-  prepare(route: Route, departureUtc: string, events: CustomEventInput[], onProgress: (p: Progress) => void, signal?: AbortSignal): Promise<Bundle>;
+  prepare(route: Route, departureUtc: string, events: CustomEventInput[], onProgress: (p: Progress) => void, signal?: AbortSignal, mode?: ModeChoice): Promise<Bundle>;
 }
 
 export type Applicability = "supported" | "limited" | "insufficient" | "outside";
@@ -399,6 +426,8 @@ export interface ModelReason {
   status: Applicability;
   feature: string | null;
   message: string;
+  /** The message in plain words, from the backend. */
+  text?: string;
   where: string;
 }
 
@@ -415,6 +444,7 @@ export interface ModelScenario {
   /** Bounds over supported windows only, when other windows stop the route estimate. */
   partial?: ModelPartial | null;
   reasons: ModelReason[];
+  coverage?: Coverage | null;
 }
 
 export interface ModelPartial {
@@ -453,8 +483,99 @@ export interface SimulatorCheck {
   orderingAgreement: number;
 }
 
+/** constant: the requested speed everywhere, as v1.0 was trained; dynamic: geometry-adjusted. */
+export type SpeedMode = "constant" | "dynamic";
+
+/** The modelled driver's assumed speed along the route: a simulation input, not advice. */
+export interface SpeedProfile {
+  cruiseKmh: number;
+  driver: string;
+  version: string;
+  distanceM: number[];
+  localKmh: number[];
+  stopsM: number[];
+  minLocalKmh: number;
+  slowedShare: number;
+}
+
 export interface ModelService {
   estimate(analysisId: string, vehicles: Vehicle[], provider: ForecastProvider): Promise<ModelEstimate>;
+  speedProfile?(analysisId: string, cruiseKmh: number): Promise<SpeedProfile>;
+}
+
+/* ---- Experimental phys-exp2 physics simulator (Phase 10C.6E) ---- */
+
+export type SimCondition = "dry" | "wet" | "fresh_snow" | "packed_snow" | "ice" | "wet_ice" | "slush";
+export type SimDensity = "light" | "typical" | "dense";
+export type SimSurface =
+  | { mode: "reconstructed"; scenario: string; provider: ForecastProvider; density: SimDensity }
+  | { mode: "manual"; condition: SimCondition; depthCm: number; densityKgM3: number };
+export type SimTrials = 500 | 2000;
+export type SimCategory = "traction" | "braking" | "cornering" | "combined" | "hill_start" | "clearance" | "no_finite_stop" | "route";
+
+export interface SimRate {
+  rate: number | null;
+  low: number | null;
+  high: number | null;
+  evaluable: number;
+  unknown: number;
+  coverage: number | null;
+  applicable: boolean;
+  /** Bounds when some trials stay unresolved: all of them non-exceeded, or all exceeded. */
+  lower: number | null;
+  upper: number | null;
+}
+
+export interface SimCritical {
+  kind: "traction" | "braking" | "cornering" | "combined" | "hill_start";
+  rate: number;
+  startM: number;
+  endM: number;
+  peakM: number;
+}
+
+export interface SimSection {
+  startM: number;
+  endM: number;
+  status: "simulated" | "unsupported";
+  reasons: string[];
+}
+
+export interface SimVehicleResult {
+  vehicle: Vehicle;
+  route: Record<SimCategory, SimRate | null>;
+  largest: Record<SimCategory, { value: number; startM: number; endM: number } | null>;
+  critical: SimCritical[];
+  /** Expected simulated distance over any limit and its share of the simulated road. */
+  length: { exceededM: number; share: number | null } | null;
+  coverage: { simulatedM: number; share: number; sections: SimSection[] };
+  windows: { startM: number; endM: number; status: string; reason: string | null; rate: number | null }[];
+  mappedShare: number | null;
+  signalStops: number;
+  computeS: number;
+}
+
+export interface SimulationResult {
+  id: string;
+  physics: string;
+  trials: SimTrials;
+  distanceM: number;
+  results: SimVehicleResult[];
+  limitations: string[];
+  windows: number;
+  cachedWindows: number;
+  runtimeS: number;
+}
+
+export interface SimProgress {
+  status: string;
+  stage: string | null;
+  progress: number;
+  windows: number;
+}
+
+export interface PhysicsService {
+  simulate(analysisId: string, vehicles: Vehicle[], surface: SimSurface, trials: SimTrials, onProgress: (p: SimProgress) => void, signal?: AbortSignal): Promise<SimulationResult>;
 }
 
 export interface Services {
@@ -465,4 +586,6 @@ export interface Services {
   estimates: EstimateService | null;
   /** The frozen v1.0 model through the backend; null in the offline demo. */
   model: ModelService | null;
+  /** Experimental phys-exp2 simulator through the backend; absent in the offline demo. */
+  physics?: PhysicsService | null;
 }

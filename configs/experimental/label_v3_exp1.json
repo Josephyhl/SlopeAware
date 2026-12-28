@@ -1,0 +1,6 @@
+{
+  "base": "configs/dataset_v2_dynamic_50k.json",
+  "label_rules": "v3-exp1",
+  "description": "Phase 10C.6A.1: wet ice uses the ice row, slush uses its own row. Same plan, seeds, coefficients and compaction (off) as the base.",
+  "status": "experimental: load with slopeaware.experimental.label_rules.load_config; production generation ignores label_rules"
+}

@@ -1,0 +1,9 @@
+{
+  "base": "configs/dataset_v2_dynamic_50k.json",
+  "label_rules": "v2",
+  "vehicle_dynamics": "v2",
+  "ice_friction": "v2",
+  "snow_resistance": "snow-exp1",
+  "status": "experimental, Phase 10C.6B.3; not used by production, the app or any dataset",
+  "description": "v2 labels with density-aware loose-snow drag, tyre sinkage, NRMM deep-snow multipliers, measured undercarriage drag when sinkage exceeds clearance, a constant packed-snow drag, lower-bound handling of trials outside the evidence range, and confirmed exceedances counted as known. Nothing else changes."
+}

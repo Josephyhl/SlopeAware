@@ -55,9 +55,20 @@ export function jurisdictionOf(responsibility: string | null | undefined): Juris
 
 const forwardOf = (route: Route, d: number, total: number) => (route.reversed ? total - d : d);
 
+/** The item covering `d` in a list sorted by distance, by bisection: long routes have thousands. */
+export function coveringAt<T extends { startM: number; endM: number }>(list: T[], d: number): T {
+  let lo = 0;
+  let hi = list.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (list[mid].startM <= d) lo = mid;
+    else hi = mid - 1;
+  }
+  return list[lo];
+}
+
 export function intervalAt(s: SurfaceSnapshot, forwardM: number) {
-  const list = s.intervals;
-  return list.find((i) => forwardM >= i.startM && forwardM < i.endM) ?? list[list.length - 1];
+  return coveringAt(s.intervals, forwardM);
 }
 
 function minmax(values: (number | null)[]): [number, number] | null {
@@ -68,7 +79,8 @@ function minmax(values: (number | null)[]): [number, number] | null {
 
 /** One unit, one hour, one maintenance choice. */
 export function estimateAt(s: SurfaceSnapshot, unit: number, hour: number, maintenance: Maintenance, provider: ForecastProvider) {
-  const runs = s.runs[String(unit)][provider];
+  const runs = s.runs[String(unit)]?.[provider];
+  if (!runs) return { snowCm: null, iceMm: null, waterMm: null, condition: "unknown" as SurfaceCondition, snowRange: null, iceRange: null, conditions: ["unknown"] as SurfaceCondition[] };
   const cond = (k: string) => s.conditions[runs[k].condition[hour]] as SurfaceCondition;
   if (maintenance !== "unknown") {
     const r = runs[RUN[maintenance]];
@@ -102,16 +114,19 @@ export function surfaceForecast(
 ): SurfaceForecast {
   const total = profile[profile.length - 1].distanceM;
   const samples: SurfaceEstimate[] = profile.map((p) => {
-    const rd = road.intervals.find((r) => p.distanceM >= r.startM && p.distanceM < r.endM) ?? road.intervals[road.intervals.length - 1];
+    const rd = coveringAt(road.intervals, p.distanceM);
     const jurisdiction = jurisdictionOf(rd.winter.responsibility);
     const maintenance = assumptions[jurisdiction];
     const unknown = { snowCm: null, iceMm: null, waterMm: null, condition: "unknown" as const, snowRange: null, iceRange: null, conditions: ["unknown" as const] };
     if (!s || hour < 0) return { ...unknown, maintenance, jurisdiction, unit: -1, status: "missing_weather" };
     const part = intervalAt(s, forwardOf(route, p.distanceM, total) * (s.intervals[s.intervals.length - 1].endM / total));
     const base = { maintenance, jurisdiction, unit: part.unit };
+    if (part.unit < 0) return { ...unknown, ...base, status: "not_analysed" };
     if (rd.material === "unknown") return { ...unknown, ...base, status: "unknown_material" };
-    const e = estimateAt(s, part.unit, hour, maintenance, provider);
-    const status = hour < s.minHistoryHours ? "insufficient_history" : e.snowCm === null ? "missing_weather" : "estimated";
+    // On long routes each section is read at its own arrival hour.
+    const at = part.hour ?? hour;
+    const e = estimateAt(s, part.unit, at, maintenance, provider);
+    const status = at < s.minHistoryHours ? "insufficient_history" : e.snowCm === null ? "missing_weather" : "estimated";
     return { ...base, ...e, status };
   });
   return { samples, provider, hourIndex: hour };

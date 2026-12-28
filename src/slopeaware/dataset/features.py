@@ -3,7 +3,7 @@ from dataclasses import replace
 import numpy as np
 
 from slopeaware.risk.diagnostics import DEFAULT_FEATURES, deployment_features
-from slopeaware.roads.features import surface_route_features
+from slopeaware.roads.features import _stops, surface_route_features
 from slopeaware.roads.maintenance import MaintenanceObservation
 from slopeaware.surface.features import surface_state_features
 from slopeaware.weather.features import maintenance_features, weather_features
@@ -12,11 +12,19 @@ from .schema import CATEGORIES, SPATIAL_SURFACE, feature_schema
 
 SCHEMA = feature_schema()
 FULL_SCHEMA = feature_schema(spatial=True)
+SCHEMA_7D = feature_schema(spatial=True, extension=True)
 SPATIAL = tuple(SPATIAL_SURFACE)
 
 
 def schema(cfg):
-    return FULL_SCHEMA if cfg.get("feature_version") == "7C" else SCHEMA
+    return {"7C": FULL_SCHEMA, "7D": SCHEMA_7D}.get(cfg.get("feature_version"), SCHEMA)
+
+
+def interior(positions, length_m):
+    """Control positions strictly inside a route, the training rule for stops and signals."""
+    if positions is None:
+        return None
+    return tuple(sorted({round(float(x), 3) for x in positions if 0 < x < length_m}))
 
 
 def model_inputs(frame):
@@ -27,6 +35,30 @@ def model_inputs(frame):
 
 
 def extract(row, road, surface, weather, end, states):
+    features, _ = _collect(row, road, surface, weather, end, states)
+    return deployment_features({k: features[k] for k in FULL_SCHEMA})
+
+
+def extract_7d(row, road, surface, weather, end, states, signals):
+    """Version 7D: 7C plus fresh/packed depth and traffic-signal features.
+
+    `signals` are signal positions (m) along the route, or None when there is no inventory.
+    """
+    features, est = _collect(row, road, surface, weather, end, states)
+    _, profile, _ = road
+    packed = est["avg_packed_snow_depth_cm"]
+    total = est["avg_snow_depth_cm"]
+    features["estimated_packed_snow_depth_cm"] = packed
+    features["estimated_fresh_snow_depth_cm"] = (
+        max(total - packed, 0.0) if np.isfinite(total) and np.isfinite(packed) else np.nan
+    )
+    at = _stops(profile, interior(signals, surface.road_length_m), 8, 10)
+    features["traffic_signal_count"] = at["stop_sign_count"]
+    features["max_uphill_grade_at_signal_pct"] = at["max_uphill_grade_at_stop_pct"]
+    return deployment_features({k: features[k] for k in SCHEMA_7D})
+
+
+def _collect(row, road, surface, weather, end, states):
     geometry, profile, _ = road
     sections = []
     accum = []
@@ -64,7 +96,7 @@ def extract(row, road, surface, weather, end, states):
     # Preset specifications are simulator inputs unless independently reported.
     for key in ("vehicle_mass_kg", "ground_clearance_mm"):
         features[key] = row.get("reported_" + key, np.nan)
-    return deployment_features({k: features[k] for k in FULL_SCHEMA})
+    return features, est
 
 
 UNAVAILABLE = ("ground_clearance_mm", "vehicle_mass_kg")

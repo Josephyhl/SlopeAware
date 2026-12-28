@@ -65,16 +65,28 @@ function rangeOf(samples: ProfileSample[], f: (e: SurfaceEstimate) => [number, n
   return [Math.min(...r.map((x) => x![0])), Math.max(...r.map((x) => x![1]))];
 }
 
+/** 250 m segments up to 50 km; longer routes use proportionally longer ones (about 200). */
+export const segmentLength = (total: number) => (total <= 50_000 ? SEGMENT_LENGTH_M : Math.ceil(total / 200 / 250) * 250);
+
 export function buildSegments(route: Route, profile: ProfileSample[], road: RoadData): Segment[] {
   const total = profile[profile.length - 1].distanceM;
+  const step = segmentLength(total);
   const segments: Segment[] = [];
-  for (let start = 0, id = 0; start < total - 1; start += SEGMENT_LENGTH_M, id++) {
-    const end = Math.min(total, start + SEGMENT_LENGTH_M);
-    const samples = profile.filter((s) => s.distanceM >= start && s.distanceM <= end);
+  let i0 = 0;
+  let r0 = 0;
+  for (let start = 0, id = 0; start < total - 1; start += step, id++) {
+    const end = Math.min(total, start + step);
+    while (i0 < profile.length - 1 && profile[i0].distanceM < start) i0++;
+    let i1 = i0;
+    while (i1 < profile.length && profile[i1].distanceM <= end) i1++;
+    const samples = profile.slice(i0, Math.max(i1, i0 + 1));
     const first = samples[0];
     const last = samples[samples.length - 1];
     const radii = samples.map((s) => s.radiusM).filter((r): r is number => r !== null).map(Math.abs);
-    const within = road.intervals.filter((r) => overlap(r, start, end) > 0);
+    while (r0 < road.intervals.length - 1 && road.intervals[r0].endM <= start) r0++;
+    const within: RoadAttributes[] = [];
+    for (let r = r0; r < road.intervals.length && road.intervals[r].startM < end; r++) if (overlap(road.intervals[r], start, end) > 0) within.push(road.intervals[r]);
+    if (!within.length) within.push(road.intervals[r0]);
     const main = within.reduce<RoadAttributes>((a, r) => (overlap(r, start, end) > overlap(a, start, end) ? r : a), within[0]);
     const share = (f: (s: ProfileSample) => boolean) => samples.filter(f).length / samples.length;
     const maxGradePct = samples.reduce((a, s) => (Math.abs(s.gradePct) > Math.abs(a) ? s.gradePct : a), 0);
@@ -113,6 +125,14 @@ export function buildSegments(route: Route, profile: ProfileSample[], road: Road
   return segments;
 }
 
+/** Share of route length whose samples meet `f`; sample spacing varies on sectioned routes. */
+function lengthShare(profile: ProfileSample[], f: (s: ProfileSample) => boolean) {
+  if (profile.length < 2) return profile.length && f(profile[0]) ? 1 : 0;
+  let hit = 0;
+  for (let i = 1; i < profile.length; i++) if (f(profile[i])) hit += profile[i].distanceM - profile[i - 1].distanceM;
+  return hit / (profile[profile.length - 1].distanceM - profile[0].distanceM);
+}
+
 export function routeFeatures(profile: ProfileSample[]): RouteFeatures {
   const total = profile[profile.length - 1].distanceM;
   let steepIce = 0;
@@ -129,7 +149,7 @@ export function routeFeatures(profile: ProfileSample[]): RouteFeatures {
     if (b.surface.maintenance === "none") unplowed += length;
     depth += length * (b.surface.snowCm ?? 0);
   }
-  const share = (f: (s: ProfileSample) => boolean) => profile.filter(f).length / profile.length;
+  const share = (f: (s: ProfileSample) => boolean) => lengthShare(profile, f);
   const grades = profile.map((s) => s.gradePct);
   return {
     totalDistanceM: total,
@@ -198,7 +218,7 @@ export async function analyzeRoute(
       sharpestCurve: sharpest && { radiusM: Math.abs(sharpest.radiusM!), atM: sharpest.distanceM },
       snowCoverage: features.snowCoveredRatio,
       iceCoverage: features.icyRatio,
-      unknownSurfaceShare: profile.filter(isUnknown).length / profile.length,
+      unknownSurfaceShare: lengthShare(profile, isUnknown),
       maxSnowCm: maxKnown(profile.map((s) => s.surface.snowCm)),
       maxIceMm: maxKnown(profile.map((s) => s.surface.iceMm)),
       roadShare: {

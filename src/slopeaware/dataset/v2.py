@@ -22,10 +22,12 @@ from ..simulation.weather import START
 from ..surface.local import LOCAL, local_features
 from ..terrain.curvature import aligned_intervals
 from ..terrain.profile import RoadProfile
+from ..vehicle.speed_profile import VERSION as SPEED_VERSION
 from .checkpoint import atomic, clean, now, read, save_batch
 from .configuration import digest
 from .features import schema
 from .generation import TARGETS, peak_mib, prepare_features
+from .kinematics import GEOMETRY, KINEMATIC
 from .pipeline import execute, pool
 from .real_roads import BOUNDS, CELL, projected
 from .sampling import COLD, build_road, choose, patches, seed, strata
@@ -45,6 +47,7 @@ PARTIAL = (
     "snow_then_warming",
     "rain_then_freeze",
 )
+DEEP = ("heavy_snowfall", "prolonged_snowfall", "windy_snowstorm")
 THIN = ("freezing_rain", "rain_then_freeze", "mixed_precipitation", "repeated_freeze_thaw")
 FREEZE_THAW = (
     "rain_then_freeze",
@@ -75,7 +78,90 @@ ROADS = {
     "gravel": dict(
         material={"gravel": 3, "dirt": 2, "asphalt_gravel": 2, "asphalt_dirt": 1, "compacted": 1}
     ),
+    # Phase 10C.2.3: short steep private access, tight urban turns, mountain access roads.
+    "driveway": dict(
+        vertical={"short_steep_climb": 1},
+        horizontal={"sharp_curve": 3, "straight": 1},
+        grade_magnitude_pct=[15, 30],
+        climb_m=[40, 150],
+        radius_m=[5, 15],
+        turn_angle_deg=[60, 135],
+        length_m=[200, 400],
+        stop_count=[0, 1],
+        material={"asphalt": 2, "gravel": 2, "dirt": 1},
+    ),
+    "urban_junction": dict(
+        vertical={"flat": 2, "constant_uphill": 1, "constant_downhill": 1},
+        horizontal={"sharp_curve": 1},
+        grade_magnitude_pct=[1, 8],
+        radius_m=[5, 15],
+        turn_angle_deg=[60, 135],
+        length_m=[200, 600],
+        stop_count=[1, 2],
+    ),
+    "mountain_access": dict(
+        vertical={"mixed_mountain_road": 1, "sustained_steep_climb": 1},
+        horizontal={"winding_road": 1, "hairpin_turn": 1, "sharp_curve": 1},
+        grade_magnitude_pct=[8, 20],
+        radius_m=[10, 40],
+        material={"asphalt": 1, "gravel": 1},
+    ),
+    # Phase 10C.3B: road situations whose requested speeds are drawn by class (tiers).
+    "highway": dict(
+        vertical={"flat": 1, "constant_uphill": 1, "constant_downhill": 1, "rolling_hills": 2},
+        horizontal={"straight": 2, "gentle_curve": 3},
+        grade_magnitude_pct=[0.5, 6],
+        radius_m=[400, 3000],
+        length_m=[1200, 2000],
+        stop_count=[0, 0],
+        material={"asphalt": 1},
+    ),
+    "ramp": dict(
+        vertical={"constant_uphill": 1, "constant_downhill": 1, "flat": 1},
+        horizontal={"sharp_curve": 2, "s_curve": 1},
+        grade_magnitude_pct=[1, 6],
+        radius_m=[25, 120],
+        turn_angle_deg=[90, 135],
+        length_m=[300, 900],
+        stop_count=[0, 1],
+        material={"asphalt": 1},
+    ),
+    "state_highway": dict(
+        vertical={"rolling_hills": 2, "constant_uphill": 1, "constant_downhill": 1},
+        horizontal={"gentle_curve": 2, "s_curve": 1, "winding_road": 1},
+        grade_magnitude_pct=[1, 9],
+        radius_m=[120, 800],
+        length_m=[800, 2000],
+        stop_count=[0, 1],
+    ),
+    "hairpin": dict(
+        vertical={"sustained_steep_climb": 1, "mixed_mountain_road": 1, "constant_uphill": 1},
+        horizontal={"hairpin_turn": 1},
+        grade_magnitude_pct=[6, 15],
+        radius_m=[8, 25],
+        length_m=[400, 1500],
+        stop_count=[0, 0],
+        material={"asphalt": 2, "gravel": 1},
+    ),
+    "parking": dict(
+        vertical={"flat": 3, "constant_uphill": 1, "constant_downhill": 1},
+        horizontal={"sharp_curve": 2, "straight": 1},
+        grade_magnitude_pct=[0.5, 5],
+        radius_m=[5, 12],
+        turn_angle_deg=[60, 135],
+        length_m=[200, 350],
+        stop_count=[1, 2],
+    ),
+    # Phase 10C.3A: stops on climbs, for restarts.
+    "uphill_stop": dict(
+        vertical={"constant_uphill": 2, "short_steep_climb": 1},
+        horizontal={"straight": 2, "gentle_curve": 1},
+        grade_magnitude_pct=[6, 18],
+        length_m=[200, 800],
+        stop_count=[1, 2],
+    ),
 }
+EXTRA = ("climb_m", "turn_angle_deg")
 
 
 def _synthetic(cfg, i, stratum, used):
@@ -84,7 +170,7 @@ def _synthetic(cfg, i, stratum, used):
     spec = ROADS[stratum]
     vertical = choose(spec.get("vertical", w["elevation"]), rng)
     horizontal = choose(spec.get("horizontal", w["geometry"]), rng)
-    road_cfg = cfg | {k: v for k, v in spec.items() if k in cfg}
+    road_cfg = cfg | {k: v for k, v in spec.items() if k in cfg or k in EXTRA}
     if "stop_count" not in spec and rng.random() < cfg["stop_free_share"]:
         road_cfg = road_cfg | dict(stop_count=[0, 0])
     fields, (g, profile, stops) = build_road(road_cfg, i, vertical, horizontal, used)
@@ -136,7 +222,7 @@ def real_road(window):
             p["material"],
             p["highway"] if p["highway"] in ROAD_TYPES else "unknown",
             p["width_m"],
-            p["lanes"],
+            p["lanes"] if p["lanes"] and p["lanes"] > 0 else None,
             p["private"],
         )
         for p in window["pieces"]
@@ -145,6 +231,11 @@ def real_road(window):
     for a, b, m, *_ in pieces:
         lengths[m] = lengths.get(m, 0) + b - a
     stops = tuple(s for s in window["stops"] if 0 < s < d[-1])
+    inferred = sum(
+        p["end_m"] - p["start_m"]
+        for p in window["pieces"]
+        if p.get("material_source") == "class_default"
+    )
     fields = dict(
         length_m=float(d[-1]),
         geometry_hash=digest([a.round(6).tolist() for a in (g.distance_m, g.x_m, g.y_m)]),
@@ -163,6 +254,8 @@ def real_road(window):
         elevation_family="real",
         geometry_family="real",
     )
+    if any("material_source" in p for p in window["pieces"]):
+        fields["inferred_material_share"] = round(inferred / float(d[-1]), 4)
     return fields, (g, profile, stops)
 
 
@@ -175,10 +268,11 @@ def subregion(window):
     return f"{window['cell']}_{a}{b}"
 
 
-def load_real(folders, count, base, subregions=False):
+def load_windows(folders, subregions=False):
+    """Every usable real window, in inventory order."""
     rows = []
     folders = [folders] if isinstance(folders, (str, Path)) else folders
-    for f in sorted(p for folder in folders for p in Path(folder).glob("cells/*.pkl")):
+    for f in [p for folder in folders for p in sorted(Path(folder).glob("cells/*.pkl"))]:
         for k, w in enumerate(pd.read_pickle(f)["windows"]):
             z = w.get("z")
             if z is not None and np.isfinite(z).all() and w["distance_m"][-1] >= 200:
@@ -186,6 +280,11 @@ def load_real(folders, count, base, subregions=False):
                 if subregions and w["cell"].count("_") == 1:
                     w["cell"] = subregion(w)
                 rows.append(w)
+    return rows
+
+
+def load_real(folders, count, base, subregions=False):
+    rows = load_windows(folders, subregions)
     rng = np.random.default_rng(seed(base, 0, 70))
     return [rows[i] for i in sorted(rng.choice(len(rows), min(count, len(rows)), replace=False))]
 
@@ -201,6 +300,7 @@ def environment(cfg, row_seed, stratum, road, length, w):
         snow=COLD,
         icy_climb=ICE,
         local_ice=PARTIAL,
+        deep_snow=DEEP,
     )
     if stratum in (*groups, "partial_snow"):
         allowed &= set(groups.get(stratum, COLD))
@@ -220,7 +320,7 @@ def environment(cfg, row_seed, stratum, road, length, w):
 
 
 def make_plan_v2(cfg, real_windows):
-    base, w = cfg["seed"], cfg["weights"]
+    base = cfg["seed"]
     rows, roads, used = [], {}, set()
     n_syn = cfg["synthetic_roads"]
     split_rng = np.random.default_rng(seed(base, 0, 80))
@@ -249,63 +349,216 @@ def make_plan_v2(cfg, real_windows):
         roads[rid] = road
         erng = np.random.default_rng(seed(base, index, 82))
         count = cfg["per_road"] if kind == "synthetic" else per_real[i]
+        cohorts = None
         if cfg.get("screening"):
             envs, cohorts = _cohorts(cfg, erng, count, split, road, fields["length_m"])
         else:
             envs = [choose(cfg["env_strata"], erng) for _ in range(count)]
-        for j, env in enumerate(envs):
-            weather_seed, maintenance_seed, vehicle_seed, mc_seed = [
-                seed(base, index, k, j) for k in range(4, 8)
-            ]
-            vrng, arng = (np.random.default_rng(s) for s in (vehicle_seed, maintenance_seed))
-            inputs = environment(cfg, seed(base, index, 9, j), env, road, fields["length_m"], w)
-            family = inputs["weather_family"]
-            maintenance = choose(w["maintenance"], arng, set(w["maintenance"]) - {"unknown"})
-            if inputs.get("patch_mechanism") == "maintenance":
-                options = set(w["maintenance"]) - {"unknown", maintenance}
-                inputs["patch_maintenance"] = choose(w["maintenance"], arng, options)
-            paved = fields["material"] == "asphalt"
-            kind_ = choose(w["vehicle"], vrng)
-            drive = choose(w["drive"], vrng)
-            transmission = choose(w["transmission"], vrng)
-            speed = int(choose(w["speed"], vrng))
-            tire = choose(w["tire"], vrng, None if paved else set(w["tire"]) - {"summer"})
-            device = "none"
-            if paved and family in COLD:
-                device = choose(w["device"], vrng)
-                if device != "none":
-                    tire = "all_season"
-            sid = f"{rid}-c{j}"
-            rows.append(
-                dict(
-                    scenario_id=sid,
-                    road_id=rid,
-                    parent_id=rid,
-                    split=split,
-                    design=env,
-                    weather_id=f"w-{sid}",
-                    weather_seed=weather_seed,
-                    maintenance_id=f"m-{sid}",
-                    maintenance=maintenance,
-                    maintenance_seed=maintenance_seed,
-                    vehicle_id="-".join([kind_, drive, tire, device, transmission]),
-                    vehicle_seed=vehicle_seed,
-                    vehicle_type=kind_,
-                    drivetrain=drive,
-                    tire_type=tire,
-                    traction_device=device,
-                    transmission=transmission,
-                    speed_kmh=speed,
-                    simulation_seed=mc_seed,
-                    analysis_time=_end(cfg),
-                    **inputs,
-                    **fields,
-                )
-            )
-            if cfg.get("screening"):
-                rows[-1]["cohort"] = cohorts[j]
+        rows += _configs(cfg, rid, index, split, fields, road, enumerate(envs), cohorts)
     isolation(rows)
     return rows, roads
+
+
+def _configs(cfg, rid, index, split, fields, road, envs, cohorts, speeds=None):
+    """Plan rows for one road; envs yields (configuration index, environment stratum)."""
+    base, w, rows = cfg["seed"], cfg["weights"], []
+    for j, env in envs:
+        weather_seed, maintenance_seed, vehicle_seed, mc_seed = [
+            seed(base, index, k, j) for k in range(4, 8)
+        ]
+        vrng, arng = (np.random.default_rng(s) for s in (vehicle_seed, maintenance_seed))
+        inputs = environment(cfg, seed(base, index, 9, j), env, road, fields["length_m"], w)
+        family = inputs["weather_family"]
+        maintenance = choose(w["maintenance"], arng, set(w["maintenance"]) - {"unknown"})
+        if env == "deep_snow":
+            maintenance = "none"
+        if inputs.get("patch_mechanism") == "maintenance":
+            options = set(w["maintenance"]) - {"unknown", maintenance}
+            inputs["patch_maintenance"] = choose(w["maintenance"], arng, options)
+        paved = fields["material"] == "asphalt"
+        kind_ = choose(w["vehicle"], vrng)
+        drive = choose(w["drive"], vrng)
+        transmission = choose(w["transmission"], vrng)
+        speed = int(choose(speeds or w["speed"], vrng))
+        tire = choose(w["tire"], vrng, None if paved else set(w["tire"]) - {"summer"})
+        device = "none"
+        if paved and family in COLD:
+            device = choose(w["device"], vrng)
+            if device != "none":
+                tire = "all_season"
+        sid = f"{rid}-c{j}"
+        rows.append(
+            dict(
+                scenario_id=sid,
+                road_id=rid,
+                parent_id=rid,
+                split=split,
+                design=env,
+                weather_id=f"w-{sid}",
+                weather_seed=weather_seed,
+                maintenance_id=f"m-{sid}",
+                maintenance=maintenance,
+                maintenance_seed=maintenance_seed,
+                vehicle_id="-".join([kind_, drive, tire, device, transmission]),
+                vehicle_seed=vehicle_seed,
+                vehicle_type=kind_,
+                drivetrain=drive,
+                tire_type=tire,
+                traction_device=device,
+                transmission=transmission,
+                speed_kmh=speed,
+                simulation_seed=mc_seed,
+                analysis_time=_end(cfg),
+                **inputs,
+                **fields,
+            )
+        )
+        if cohorts is not None:
+            rows[-1]["cohort"] = cohorts[j]
+    return rows
+
+
+def make_plan_expandable(cfg, windows, tier_windows=()):
+    """A plan whose rows do not depend on its size. Validation roads and configurations are
+    fixed by cfg["validation"]; cfg["train"] only appends training rows, so a larger plan
+    keeps every existing row, seed and identifier. Each entry of cfg["tiers"] adds its own
+    roads, windows and rows with separate identifiers and seed streams."""
+    rows, roads, used = [], {}, set()
+    base = dict(tag="", synthetic=(0, 200_000), real=100_000, strata=cfg["road_strata"])
+    _tier(cfg, base, cfg["validation"], cfg["train"], windows, rows, roads, used)
+    for k, (tier, wins) in enumerate(zip(cfg.get("tiers", ()), tier_windows, strict=True)):
+        offset = 1_000_000 * (k + 1)
+        spec = dict(
+            tag=f"{tier['name']}-",
+            synthetic=(offset, offset + 200_000),
+            real=offset + 100_000,
+            strata=tier["road_strata"],
+            speeds=tier["speeds"],
+            speed_class=tier["speed_class"],
+            cohort=tier["name"],
+        )
+        _tier(cfg, spec, tier["validation"], tier["train"], wins, rows, roads, used)
+    isolation(rows)
+    return rows, roads
+
+
+def _tier(cfg, spec, val, train, windows, rows, roads, used):
+    base, name, tag = cfg["seed"], cfg["name"], spec["tag"]
+    speeds = spec.get("speeds")
+
+    def cohort(c):
+        return (
+            f"{spec['cohort']}_{c}" if "cohort" in spec and c in ("representative", "stress") else c
+        )
+
+    for t, split, n, offset in (
+        ("v", "validation", val["synthetic_roads"], spec["synthetic"][1]),
+        ("t", "train", train["synthetic_roads"], spec["synthetic"][0]),
+    ):
+        for i in range(n):
+            index = offset + i
+            stratum = _block(spec["strata"], i, seed(base, offset, 81))
+            rid = f"{name}-{tag}s{t}{i:05d}"
+            fields, road = _synthetic(cfg, index, stratum, used)
+            if fields["geometry_hash"] in used:
+                raise ValueError(f"Duplicate geometry {rid}")
+            used.add(fields["geometry_hash"])
+            roads[rid] = road
+            envs = [
+                _environment(cfg, split, road, fields, index, j) for j in range(cfg["per_road"])
+            ]
+            w = speeds[spec["speed_class"][stratum]] if speeds else None
+            rows += _configs(
+                cfg,
+                rid,
+                index,
+                split,
+                fields,
+                road,
+                enumerate(e for e, _ in envs),
+                [cohort(c) for _, c in envs],
+                w,
+            )
+    for split, count in (
+        ("validation", val["real_configurations"]),
+        ("train", train["real_configurations"]),
+    ):
+        pool_ = [g for g, w in enumerate(windows) if w["split"] == split]
+        if not count:
+            continue
+        salt = (split == "train") + (2 * spec["real"] if tag else 0)
+        order = np.random.default_rng(seed(base, salt, 70)).permutation(pool_)
+        per = {}
+        for k in range(count):
+            per.setdefault(int(order[k % len(order)]), []).append(k // len(order))
+        for g in sorted(per):
+            rid, index = f"{name}-{tag}r{g:05d}", spec["real"] + g
+            fields, road = real_road(windows[g])
+            roads[rid] = road
+            envs = [_environment(cfg, split, road, fields, index, j) for j in per[g]]
+            w = speeds[road_class(windows[g])] if speeds else None
+            rows += _configs(
+                cfg,
+                rid,
+                index,
+                split,
+                fields,
+                road,
+                zip(per[g], (e for e, _ in envs)),
+                {j: cohort(c) for j, (_, c) in zip(per[g], envs)},
+                w,
+            )
+
+
+CLASS_GROUPS = {
+    "motorway": "motorway",
+    "trunk": "main",
+    "primary": "main",
+    "secondary": "main",
+    "tertiary": "rural",
+    "unclassified": "rural",
+    "residential": "residential",
+    "living_street": "residential",
+    "track": "unpaved",
+}
+
+
+def road_class(window):
+    """Speed class of a real window: its longest highway class, with the window's stratum for
+    service roads and unpaved surfaces."""
+    length = {}
+    for p in window["pieces"]:
+        length[p["highway"]] = length.get(p["highway"], 0) + p["end_m"] - p["start_m"]
+    h = max(length, key=length.get)
+    if h.endswith("_link"):
+        return "ramp"
+    if h == "service":
+        return "parking" if window["stratum"] == "parking" else "private"
+    if window["stratum"] == "unpaved" and h not in ("motorway", "trunk", "primary"):
+        return "unpaved"
+    return CLASS_GROUPS.get(h, "rural")
+
+
+def _block(weights, i, s, block=100):
+    """Stratum of item i: balanced within each block of 100, so any prefix stays balanced."""
+    b, k = divmod(i, block)
+    return strata(weights, block, np.random.default_rng(seed(s, b, 0)))[k]
+
+
+def _environment(cfg, split, road, fields, index, j):
+    """Environment stratum and cohort of one configuration, from its own seed. Validation is half
+    representative and half stress; a share of training uses ordinary weather, unscreened."""
+    rng = np.random.default_rng(seed(cfg["seed"], index, 83, j))
+    if split == "validation":
+        if rng.random() < cfg["screening"]["representative_share"]:
+            return "general", "representative"
+        cohort = "stress"
+    elif rng.random() < cfg["screening"]["ordinary_train_share"]:
+        return "general", "ordinary"
+    else:
+        cohort = "train"
+    blocked = feasible(road, fields["length_m"])
+    return choose({k: v for k, v in cfg["env_strata"].items() if k not in blocked}, rng), cohort
 
 
 def feasible(road, length):
@@ -335,7 +588,7 @@ def _cohorts(cfg, rng, count, split, road, length):
     return envs, cohorts
 
 
-SCREENED = ("partial_ice", "thin_ice", "icy_climb", "local_ice", "partial_snow")
+SCREENED = ("partial_ice", "thin_ice", "icy_climb", "local_ice", "partial_snow", "deep_snow")
 
 
 def check(stratum, f, loc):
@@ -353,6 +606,8 @@ def check(stratum, f, loc):
         return "" if 4 <= loc["max_uphill_grade_on_ice_pct"] <= 12 else "icy climb outside 4-12%"
     if stratum == "local_ice":
         return "icy run over 100 m" if loc["max_icy_run_m"] > 100 else ""
+    if stratum == "deep_snow":
+        return "" if f["estimated_snow_depth_cm"] >= 8 else "snow under 8 cm"
     if stratum == "partial_snow":
         if not 0 < snow < 1:
             return "snow not partial"
@@ -413,6 +668,8 @@ def screen_task(task):
 def screen(cfg, plan, roads, folder, workers):
     """Reject weather and patch draws whose reconstructed surface misses the target, before any
     Monte Carlo trial runs. Exhausted rows keep their first draw and are flagged."""
+    if cfg.get("expandable"):
+        return _screen_rows(cfg, plan, roads, folder, workers)
     path = folder / "screening.json"
     key = digest(plan)
     if path.exists() and read(path)["plan_hash"] == key:
@@ -430,6 +687,33 @@ def screen(cfg, plan, roads, folder, workers):
     out = []
     for r in plan:
         d = by_id.get(r["scenario_id"])
+        status = d["status"] if d else "not screened"
+        out.append(r | (d["change"] if d else {}) | dict(screen_status=status))
+    return out
+
+
+def _screen_rows(cfg, plan, roads, folder, workers):
+    """Screening cached per configuration, so an expanded plan screens only its new rows."""
+    folders = [*map(Path, cfg.get("reuse", ())), folder]
+    cache, logs = {}, []
+    for f in folders:
+        if (f / "screening_rows.json").exists():
+            cache |= read(f / "screening_rows.json")
+            logs.append(pd.read_csv(f / "screening.csv"))
+    keys = {r["scenario_id"]: digest(r) for r in plan if r["env_stratum"] in SCREENED}
+    todo = [r for r in plan if keys.get(r["scenario_id"]) not in (None, *cache)]
+    if todo:
+        start = time.perf_counter()
+        with pool(workers) as executor:
+            decisions = execute_tasks(screen_task, cfg, todo, roads, executor)
+        logs.append(pd.DataFrame([e for d in decisions for e in d.pop("log")]))
+        cache |= {keys[d["scenario_id"]]: d for d in decisions}
+        atomic(folder / "screening.csv", pd.concat(logs).drop_duplicates())
+        atomic(folder / "screening_rows.json", cache)
+        print(f"screened {len(todo)} in {time.perf_counter() - start:.0f}s", flush=True)
+    out = []
+    for r in plan:
+        d = cache.get(keys.get(r["scenario_id"]))
         status = d["status"] if d else "not screened"
         out.append(r | (d["change"] if d else {}) | dict(screen_status=status))
     return out
@@ -508,17 +792,32 @@ class MemorySampler:
 def generate_v2(cfg, real_folder, workers=6):
     start = time.perf_counter()
     folder = Path(cfg["output_dir"])
+    if cfg.get("speed_profile_version", SPEED_VERSION) != SPEED_VERSION:
+        raise ValueError(f"Speed profile {cfg['speed_profile_version']} is not {SPEED_VERSION}")
     folders = [real_folder] if isinstance(real_folder, (str, Path)) else real_folder
-    windows = load_real(
-        folders, cfg["real_configurations"], cfg["seed"], cfg.get("subregions", False)
-    )
-    plan, roads = make_plan_v2(cfg, windows)
+    reuse = [Path(f) for f in cfg.get("reuse", ())]
+    if cfg.get("expandable"):
+        windows = load_windows(folders, cfg.get("subregions", False))
+        # Tier builds reuse the base cell grid, so their window ids need the tier prefix.
+        tiers = [
+            [
+                w | dict(id=f"{tier['name']}-{w['id']}")
+                for w in load_windows([Path(f) for f in tier["real_folders"]], True)
+            ]
+            for tier in cfg.get("tiers", ())
+        ]
+        plan, roads = make_plan_expandable(cfg, windows, tiers)
+    else:
+        windows = load_real(
+            folders, cfg["real_configurations"], cfg["seed"], cfg.get("subregions", False)
+        )
+        plan, roads = make_plan_v2(cfg, windows)
     if cfg.get("screening"):
         folder.mkdir(parents=True, exist_ok=True)
         plan = screen(cfg, plan, roads, folder, workers)
     screened_s = time.perf_counter() - start
     frame = pd.DataFrame(plan)
-    key = digest([cfg, digest(plan)])
+    key = spec_key(cfg) if cfg.get("expandable") else digest([cfg, digest(plan)])
     ids = set(frame.scenario_id)
     if len(ids) != len(plan):
         raise ValueError("Nonunique scenario")
@@ -531,8 +830,11 @@ def generate_v2(cfg, real_folder, workers=6):
         record = dict(created=now(), fingerprint=key, plan_hash=digest(plan))
         atomic(folder / "manifest.json", record)
     del frame
-    where, _, bad = scan(folder, key, ids)
-    todo = [r for r in plan if r["scenario_id"] not in where]
+    where, _, bad = scan(folder, key, ids, reuse)
+    retry = cfg.get("retry_failed", False)
+    todo = [
+        r for r in plan if r["scenario_id"] not in where or (retry and where[r["scenario_id"]][1])
+    ]
     print(f"{len(where)} recovered, {len(todo)} to run, {len(bad)} bad batches", flush=True)
     batch, done = cfg["batch_size"], 0
     mc_start = time.perf_counter()
@@ -570,10 +872,19 @@ def generate_v2(cfg, real_folder, workers=6):
     return perf
 
 
-def scan(folder, key, ids):
+SIZES = ("train", "output_dir", "reuse", "batch_size", "tiers", "retry_failed")
+
+
+def spec_key(cfg):
+    """Fingerprint of everything that defines a row, but not of how many training rows exist."""
+    return digest({k: v for k, v in cfg.items() if k not in SIZES})
+
+
+def scan(folder, key, ids, reuse=()):
     """Per scenario, the valid batch file holding its result (a non-failed one if any)."""
     where, diag, bad = {}, {}, []
-    for path in sorted((folder / "batches").glob("*.json")):
+    paths = [p for f in (*reuse, folder) for p in sorted((Path(f) / "batches").glob("*.json"))]
+    for path in paths:
         try:
             data = read(path)
             rows = data["results"]
@@ -607,20 +918,22 @@ META = (
 )
 
 
-def write(folder, key, plan, cfg):
+def write(folder, key, plan, cfg, extra_meta=()):
     """Stream the final tables from the batch files, one batch in memory at a time."""
     ids = {r["scenario_id"] for r in plan}
-    where, diag_cols, _ = scan(folder, key, ids)
+    where, diag_cols, _ = scan(folder, key, ids, [Path(f) for f in cfg.get("reuse", ())])
     missing = ids - where.keys()
     if missing:
         raise ValueError(f"{len(missing)} scenarios have no result")
     by_id = {r["scenario_id"]: r for r in plan}
-    meta_cols = [*dict.fromkeys(c for r in plan for c in r), *META]
+    meta_cols = [*dict.fromkeys(c for r in plan for c in r), *META, *extra_meta]
     columns = {
         "features": list(schema(cfg)),
         "local": list(LOCAL),
         "diagnostics": diag_cols,
     }
+    if cfg.get("speed_profile"):
+        columns["kinematics"] = [*GEOMETRY, *KINEMATIC]
     targets = list(TARGETS)
     handles, temps = {}, []
 

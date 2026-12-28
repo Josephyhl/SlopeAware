@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   worker: { format: "es" },
-  server: { proxy: { "/api": "http://127.0.0.1:8000" } },
+  server: { proxy: { "/api": process.env.SLOPEAWARE_API ?? "http://127.0.0.1:8000" } },
   build: {
     chunkSizeWarningLimit: 1200,
     rolldownOptions: {

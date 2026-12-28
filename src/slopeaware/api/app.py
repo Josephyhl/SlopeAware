@@ -20,6 +20,8 @@ from starlette.exceptions import HTTPException
 from ..maps.client import GeoClient, GeoServiceError, LatLon, RouteNotFoundError
 from ..maps.route import Route
 from ..ml import frozen
+from ..pipeline import segmented
+from ..vehicle.speed_profile import DRIVERS
 from . import geocode
 from .config import Settings
 from .jobs import JobStore, now_iso
@@ -32,7 +34,10 @@ from .schemas import (
     RouteOut,
     RouteRequest,
     RoutesResponse,
+    SimulationRequest,
+    SimulationStatus,
 )
+from .simulation import SimulationStore
 
 LIMITS = {
     "geocode": (20, 60),
@@ -40,6 +45,7 @@ LIMITS = {
     "routes": (20, 60),
     "analysis": (6, 60),
     "estimate": (60, 60),
+    "simulate": (12, 60),
 }
 
 
@@ -122,7 +128,9 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
         own = pool is None and settings.workers > 1
         state["pool"] = ProcessPoolExecutor(settings.workers) if own else pool
         state["jobs"] = JobStore(settings, client, state["pool"])
+        state["sims"] = SimulationStore(settings.sim_workers, settings.sim_timeout_s)
         yield
+        state["sims"].shutdown()
         state["jobs"].executor.shutdown(wait=False, cancel_futures=True)
         if own:
             state["pool"].shutdown(wait=False, cancel_futures=True)
@@ -245,6 +253,7 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
             rid = hashlib.sha256(json.dumps(coords).encode()).hexdigest()[:16]
             km = route.geodesic_length_m / 1000
             too_long = km > settings.max_route_km
+            sectioned = km > segmented.SINGLE_M / 1000
             item = RouteOut(
                 id=rid,
                 coordinates=coords,
@@ -257,10 +266,10 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
                 snapped_destination=(route.snapped_destination.lon, route.snapped_destination.lat),
                 snap_m=route.snap_m,
                 analyzable=not too_long,
+                sectioned=sectioned,
                 limit_reason=(
-                    f"This route is {km:.1f} km. Analysis is limited to "
-                    f"{settings.max_route_km:.0f} km because terrain, road matching and the "
-                    "surface model run on 5 m samples; split the trip into shorter legs."
+                    f"This route is {km:.0f} km. Routes are analysed up to "
+                    f"{settings.max_route_km:.0f} km, in sections; split the trip into legs."
                 )
                 if too_long
                 else None,
@@ -340,9 +349,92 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
             }
             for v in body.vehicles
         ]
-        m = job.model_inputs
-        out = frozen.estimate(m["rows"], m["windows"], vehicles, body.provider)
-        return out | {"departure_utc": m["departure"].isoformat(), "analysis_id": id}
+        parts = job.model_inputs
+        sections = found["result"]["sections"]
+        try:
+            out = segmented.estimate(
+                parts, vehicles, body.provider, sections["distance_m"], sections["basic"]
+            )
+        except ValueError as e:
+            raise ApiError(422, "model_inputs_unavailable", str(e)) from e
+        departure = parts[0]["inputs"]["departure"]
+        return out | {"departure_utc": departure.isoformat(), "analysis_id": id}
+
+    @app.get("/api/analysis/{id}/speed")
+    def speed(
+        id: str,
+        cruise_kmh: float = Query(30, ge=5, le=60),
+        driver: str = Query("typical", pattern="^(typical|cautious|assertive)$"),
+    ):
+        """Assumed geometry-adjusted speed along the route; a simulation input, not advice."""
+        job = state["jobs"].jobs.get(id)
+        if job is None or not job.model_inputs:
+            raise ApiError(422, "model_inputs_unavailable", "Run the analysis again")
+        total = job.result["sections"]["distance_m"]
+        out = segmented.speed(job.model_inputs, cruise_kmh, DRIVERS[driver], total)
+        return {
+            "cruise_kmh": cruise_kmh,
+            "distance_m": [round(float(x), 1) for x in out.pop("distance_m")],
+            "local_kmh": [round(float(x), 2) for x in out.pop("local_kmh")],
+        } | out
+
+    @app.post("/api/analysis/{id}/simulate", response_model=SimulationStatus, status_code=202)
+    def simulate(request: Request, id: str, body: SimulationRequest):
+        """Experimental phys-exp2 Monte Carlo on the analysed windows of one finished analysis."""
+        limiter.check(who(request), "simulate")
+        found = find(id)
+        if found["status"] not in ("completed", "partial"):
+            raise ApiError(409, "not_finished", f"Analysis {id} is {found['status']}")
+        job = state["jobs"].jobs.get(id)
+        if job is None or not job.model_inputs:
+            raise ApiError(422, "model_inputs_unavailable", "Run the analysis again")
+        if body.surface.mode == "reconstructed" and body.surface.scenario == "custom":
+            if not found["request"].get("custom_events"):
+                raise ApiError(422, "no_custom_events", "Add maintenance events first")
+        req = {
+            "vehicles": [
+                {
+                    "vehicle_type": v.vehicleType,
+                    "drivetrain": v.drivetrain,
+                    "tire_type": v.tireType,
+                    "traction_device": v.tractionDevice,
+                    "transmission": v.transmission,
+                    "speed_kmh": float(v.speedKmh),
+                }
+                for v in body.vehicles
+            ],
+            "surface": body.surface.model_dump(),
+            "trials": body.trials,
+        }
+        if body.surface.mode == "reconstructed":
+            req["surface"] = {
+                k: req["surface"][k] for k in ("mode", "scenario", "provider", "density")
+            }
+        elif body.surface.condition != "fresh_snow":
+            req["surface"] = {"mode": "manual", "condition": body.surface.condition}
+        sections = found["result"]["sections"]
+        sim = state["sims"].submit(
+            id, job.model_inputs, sections["distance_m"], sections["basic"], req
+        )
+        return sim.as_dict() | {"result": None}
+
+    def find_sim(sid):
+        sim = state["sims"].get(sid)
+        if sim is None:
+            raise ApiError(404, "unknown_simulation", f"No simulation {sid}")
+        return sim
+
+    @app.get("/api/simulation/{sid}", response_model=SimulationStatus)
+    def simulation(sid: str):
+        """Status, and the result once completed. Simulated exceedance, not crash risk."""
+        return find_sim(sid).as_dict()
+
+    @app.delete("/api/simulation/{sid}", response_model=SimulationStatus)
+    def cancel_simulation(sid: str):
+        sim = find_sim(sid)
+        if not state["sims"].cancel(sid):
+            raise ApiError(409, "not_running", f"Simulation {sid} is {sim.status}")
+        return sim.as_dict()
 
     app.state.settings, app.state.client, app.state.runtime = settings, client, state
     return app

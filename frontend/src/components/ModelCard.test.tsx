@@ -19,3 +19,12 @@ describe("PartialResult", () => {
     expect(screen.getByText(/24\.81 at km 19\.1/)).toHaveTextContent("(+1 more)");
   });
 });
+
+describe("ModelCard speed mode", () => {
+  it("withholds v1.0 numbers for geometry-adjusted speeds", async () => {
+    const { default: ModelCard } = await import("./ModelCard");
+    const state = { status: "ready", data: {} } as unknown as Parameters<typeof ModelCard>[0]["state"];
+    render(<ModelCard state={state} onRetry={() => undefined} speedMode="dynamic" />);
+    expect(screen.getByText("No v1.0 estimate for geometry-adjusted speeds")).toBeInTheDocument();
+  });
+});

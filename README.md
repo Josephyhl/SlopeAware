@@ -167,7 +167,7 @@ cd frontend && npm run dev                                      # Live mode at h
 | `POST /api/analysis/{id}/estimate` | Frozen v1.0 model for up to 24 vehicles on a finished analysis: applicability status, maintenance range, diagnostic window bounds and the measured simulator disagreement (`simulator_check`) |
 
 Errors are `{"error": {"code", "message", "details"}}`. Settings are environment variables:
-`SLOPEAWARE_MAX_ROUTE_KM` (50), `SLOPEAWARE_JOB_TIMEOUT_S` (600), `SLOPEAWARE_REQUEST_TIMEOUT_S`
+`SLOPEAWARE_MAX_ROUTE_KM` (500), `SLOPEAWARE_JOB_TIMEOUT_S` (600), `SLOPEAWARE_REQUEST_TIMEOUT_S`
 (30), `SLOPEAWARE_MAX_JOBS` (2), `SLOPEAWARE_WORKERS` (4), `SLOPEAWARE_WEATHER_MAX_AGE_S` (3600),
 `SLOPEAWARE_GEOCODER` (`nominatim` or `census`), `SLOPEAWARE_NOMINATIM_URL`, `SLOPEAWARE_OSRM_URL`,
 `SLOPEAWARE_CORS_ORIGINS`, `SLOPEAWARE_CACHE_DIR`, `SLOPEAWARE_DEM_CACHE` and `SLOPEAWARE_DATA_DIR`.
@@ -180,9 +180,10 @@ requests limited to the configured provider hosts. The public OSRM and Nominatim
 for light use; point the URLs at your own instances for anything more. Input coordinates must lie in
 the United States, bodies are limited to 64 KB, requests are rate limited per client, CORS allows
 only the configured origins, and access logs drop query strings so searched addresses are not
-logged. Routes longer than 50 km are returned but not analysed, with the reason: DEM sampling every
-5 m and the weather grid grow with length, and the surface model was built for short mountain
-roads.
+logged. Routes up to 50 km are analysed in one pass. Longer ones, up to 500 km
+(`SLOPEAWARE_MAX_ROUTE_KM`), are analysed in 40 km sections, each at its own arrival time.
+The analysis can cover the full route, only mountain sections, or only the last 1–10 km
+(Phase 10C.3C).
 
 ### Route experiments
 
@@ -356,6 +357,378 @@ Two live routes were rejected by the frozen model and investigated offline. The 
   could hold through that turn. 61% of its tight-turn rows run faster than 0.3 g allows.
   - The report proposes a 20 m grade base, junction radii down to 5 m, curve-feasible speeds and
     explicit urban, suburban, rural, mountain and private strata.
+
+### Dynamic speed profiles (Phase 10C.2.3)
+
+An optional, versioned speed profile (`dsp-1`) replaces the steady speed in experimental V2
+generation. The full report and figures are in
+[docs/dynamic_speed_10c23.md](docs/dynamic_speed_10c23.md).
+
+- **Speed profile.**
+  - A modelled driver slows for turns and stops and speeds up again afterwards.
+  - Cautious, typical and assertive drivers are assumed and uncalibrated.
+  - The profile never reads friction or simulated outcomes.
+  - Constant speed remains the default, so V1 reproduces exactly.
+- **Simulator.**
+  - Lateral demand uses the local speed.
+  - Traction and a new braking check include the profile's acceleration.
+- **Experiments.**
+  - The typical driver lowers the largest lateral demand from up to 2.1 g to 0.3 g, and junction
+    exceedance from 0.80 to 0.45.
+  - Restarts after an uphill stop rise from 0.16 to 0.47.
+  - On the Stowe driveway the turn stops mattering. The 25% climb still gives 0.49 when dry and
+    0.94 on packed snow, using extrapolated unpaved friction.
+- **Pilot.** 2,000 configurations × 2,000 trials:
+  - new driveway, urban junction and mountain strata;
+  - 20 m and 30 m grade windows;
+  - genuine and artifact turns counted separately;
+  - road width removed from the dynamic inputs;
+  - exact feature–simulator parity; reproducible;
+  - 175 s on six workers, 1.1 GB peak memory.
+- **Labels are not compatible.** Dynamic labels differ from constant-speed labels by 0.088 on
+  average, and by −0.54 on junctions. Phase 10C.3 should regenerate every label with one profile
+  version.
+- **App.** The route profile has a Speed tab:
+  - It switches between constant and geometry-adjusted speeds and shows requested and simulated
+    speeds.
+  - The frozen v1.0 estimate is withheld in geometry-adjusted mode.
+
+### Dynamic-speed dataset and first models (Phase 10C.3A)
+
+A 20,000-configuration dataset was labelled entirely with the dynamic-speed simulator, and seven
+models were trained on it. The full report is
+[docs/v2_dynamic_20k_10c3a.md](docs/v2_dynamic_20k_10c3a.md).
+
+- **Specification.** `dsp-1`, the typical driver, 20 m grades, `unpaved-v2-evidence` friction,
+  and no road width. No constant-speed label is reused.
+- **Data.** 20,000 configurations × 2,000 trials, half real and half synthetic:
+  - one third of training under ordinary weather;
+  - new deep-snow and uphill-stop strata;
+  - 14,496 eligible rows;
+  - 24 min on six workers, 1.16 GB peak memory, 475 MiB on disk.
+- **Expandable.** A larger plan keeps every existing row and the fixed validation cohorts, and
+  computes only new rows.
+- **Models.**
+  - XGBoost `reg:logistic` with dynamic-speed interactions is best: validation MAE 0.029, R² 0.976.
+  - On partial ice its MAE is 0.035, against 0.070 without the interactions.
+  - LightGBM and XGBoost tie on representative real rows (0.023).
+- **Development routes.** MAE 0.057 against matching dynamic simulations. The interactions do not
+  help significantly there, and every model underestimates.
+- **Controlled 5% ice.** The simulator gives 1.00 and the best model 0.90.
+- **Next.** Expanding to 50,000 is justified for validation accuracy, but more real windows
+  should be built first.
+
+### Geographic expansion and 50,000 configurations (Phase 10C.3B)
+
+The full report is [docs/v2_dynamic_50k_10c3b.md](docs/v2_dynamic_50k_10c3b.md).
+
+- **Audit.** A coverage matrix of road categories, features and hard rules against the 1,194 km
+  of development-route windows.
+  - The frozen rule that rejects turn radii *above* 495 m blocks a third of long-route distance.
+    It should become one-sided in a future versioned release; it was not changed.
+- **Physics.** dsp-1 has no aerodynamic drag and no speed-dependent friction. Requested speeds
+  stay ≤ 60 km/h, and highway speeds need a separately versioned simulator.
+- **Real windows.** 4,468 new training windows across New England and New York, including
+  motorways, ramps and bridges; 5,842 training windows in all.
+- **Dataset.** 50,000 configurations, of which only the 30,006 new rows were simulated. All
+  20,000 earlier labels are identical.
+- **Models.**
+  - XGBoost with dynamic interactions on 50k: MAE 0.023 against 0.029 on the fixed cohorts, and
+    0.039 against 0.057 on the development routes.
+  - The gain comes almost entirely from more rows; new geography helps only the new regions.
+- **Long routes.** A development-only harness analysed 1,737 km (8 routes up to 338 km) in
+  65 min with under 1 GB of memory.
+  - The frozen model supports 51% of the distance.
+  - The experimental model covers 4%, because 94% of the distance is posted above 60 km/h.
+
+### Feature selection and long-route coverage (Phase 10C.3C)
+
+The full report is [docs/feature_selection_10c3c.md](docs/feature_selection_10c3c.md).
+
+- **Features.** Removing eight inputs from the experimental model (125 → 117) does not reduce
+  accuracy on 50k with five seeds:
+  - net grade, elevation gain and loss;
+  - total turning angle;
+  - three stop counts;
+  - transmission.
+
+  The frozen v1.0 schema (84 inputs) is unchanged. No weather variable was a direct model input.
+- **Transmission** enters no constraint or label. It remains a vehicle choice with a qualitative
+  note about uphill starts on snow and ice.
+- **Long routes.** Routes up to 500 km are analysed in 40 km sections at their arrival times.
+  - Modes: Full route, Mountain sections and Last mile (1, 3, 5 or 10 km).
+  - Coverage is reported in five classes by distance: model supported, limited confidence,
+    outside the model domain, insufficient data and basic analysis only.
+  - Uncovered stretches are dashed on the map and never treated as zero risk.
+- **Coverage.**
+  - On three long development routes the frozen model has a value on 43–81% of the distance.
+  - Most of the rest is blocked by its rule against curves gentler than 495 m.
+  - A last-mile analysis takes 15–85 s cold and a few seconds warm.
+
+### Independent physics verification (Phase 10C.4A)
+
+The full report is [docs/physics_verification_10c4a.md](docs/physics_verification_10c4a.md).
+Every quantity was recomputed from first principles in `scripts/verify_physics_10c4a.py`, without
+calling production physics helpers.
+
+- **Equations.** They are exact rigid-body force balances with no small-angle simplification:
+  - 2,065 analytic checks agree to 8 × 10⁻¹⁵;
+  - Monte Carlo rates match closed-form probabilities;
+  - DSP-1 and the surface water balance are exact to rounding.
+- **Labels.** 52 stratified 50k rows reproduce bit-for-bit and recompute independently to
+  10⁻¹⁵. Invariants hold on all 50,000 rows.
+- **2,000 trials are enough.**
+  - Route-rate RMSE is 0.0047, with 95.5% interval coverage.
+  - The squared validation Monte Carlo error is 1.6% of model MSE.
+  - Plausible alternative assumptions move labels 4–20 times more.
+- **Bugs.**
+  - The long-route slowed share was an unweighted mean over padded sections. It affected the
+    app only and is fixed.
+  - The configured 20 m stop-grade window is never used; 10 m is. It changes 1 in 120
+    hill-start labels and no route labels. Recorded, not changed.
+- **Largest limitations** for winter mountain roads:
+  - air temperature stands in for pavement temperature, with no longwave cooling;
+  - uncalibrated friction bands and driver presets;
+  - no packed snow, evaporation or salt chemistry;
+  - no grade load transfer.
+- **The 50k dataset does not need regeneration.** It is ready for independent ML evaluation as a
+  synthetic benchmark, not as a validated safety model.
+
+### Surface model final audit (Phase 10C.5D)
+
+The report is [docs/surface_audit_10c5d.md](docs/surface_audit_10c5d.md), and the script is
+`scripts/surface_audit_10c5d.py`. The precipitation-type audit that preceded it is
+[docs/precipitation_type_audit.md](docs/precipitation_type_audit.md).
+
+- **Precipitation evaluation fixed.** The 10C.4C rule matched freezing fog and counted shared airports per site. Freezing rain reaches the surface model as snow in 31–34 % of airport freezing-rain hours, not 66–74 %.
+- **Conditions.** The classifier distinguishes dry, wet, fresh snow, packed snow, ice and slush as defined. Packed snow never occurs in the 50k data, because compaction is off, and fresh snow over packed snow would classify as "mixed" anyway. It can be evaluated directly as an explicit state through the label path.
+- **Vehicle connections.**
+  - Snow depth changes rolling resistance and clearance, but not friction.
+  - Ice thickness changes nothing beyond 0.011 mm.
+  - Plowing never restores friction, and salt and sand have no physical effect.
+  - Under the 50k mixture policy, wet ice and slush draw wet-pavement friction in half of their trials. That is optimistic, and changing it needs a new label version.
+- **Bug fixed.** Slush sections under the mixture policy were wrongly flagged as unsupported in the metadata. Labels are unchanged.
+
+### Friction evidence and label sensitivity (Phase 10C.6A)
+
+The report is [docs/label_sensitivity_10c6a.md](docs/label_sensitivity_10c6a.md), and the script is
+`scripts/label_sensitivity_10c6a.py`. Candidate label rules live only in
+`src/slopeaware/experimental/`. No model, dataset or frozen label was changed.
+
+- **Evidence.** Published tyre tests were compared with the friction registry, with braking, traction and lateral kept apart (34 measurements). The registry's dry and wet values sit at the level of car ABS braking averages. Packed snow is conservative. Ice for "winter" tyres matches Nordic studless tyres and is about twice the Central-European tyres measured, and studded lateral grip on ice is optimistic. No source gives wet-ice friction at road speed, but every source puts wet ice at or below dry ice.
+- **Paired reruns.** 3,703 sampled 50k routes were rerun with the same seeds under 8 variants. The frozen variant reproduces the stored labels exactly.
+- **Wet ice** is the material issue. Using the ice row instead of the half-wet-pavement draw raises the route rate on 13 % of eligible routes (+0.25 on routes with wet ice) and moves about 770 routes into the high band; no label goes down.
+- **Slush** using its own row adds +0.15 where slush occurs, but only 288 eligible routes have it.
+- **Compaction** (needed for packed snow, and for fresh over packed snow) moves labels both ways with little net effect. It makes 5.6 % of routes ineligible, because packed snow on unpaved roads has no friction row, and its rate has no evidence behind it.
+- **Decision.** A new label version (wet ice to the ice row, slush to its row) and relabelling of the roughly 10,000 affected routes are justified. Compaction and registry recalibration are not part of it. Nothing was regenerated.
+
+### Versioned v3 label rules, pilot (Phase 10C.6A.1)
+
+The report is [docs/label_v3_pilot_10c6a1.md](docs/label_v3_pilot_10c6a1.md).
+
+- **Rules and config.** The rules are in `src/slopeaware/experimental/label_rules.py`, with two versions: "v2" (frozen) and "v3-exp1". The config `configs/experimental/label_v3_exp1.json` names its base (the 50k config) and its label rules, and may override nothing else.
+- **What v3-exp1 changes.** Wet ice uses the ice row, and slush uses its own row. Coefficients, compaction (off), plan and seeds are unchanged. Production code and defaults are untouched.
+- **Pilot.** 300 routes, each run as production, "v2" and v3-exp1.
+  - "v2" matches production exactly over the whole output, and reproduces all 15 stored targets.
+  - v3 leaves features unchanged. It raises wet-ice routes by +0.31 on average and slush routes by +0.11; other routes do not change.
+- **Not done.** No v3 dataset was generated and no model was retrained.
+
+### Vehicle dynamics and accessibility validation (Phase 10C.6B)
+
+The report is [docs/vehicle_validation_10c6b.md](docs/vehicle_validation_10c6b.md). Sources and test conditions are in [docs/vehicle_evidence_10c6b.md](docs/vehicle_evidence_10c6b.md).
+
+- **Mathematical correctness.** Traction, steepest grade, braking, cornering and the friction ellipse match independent closed forms to machine precision. Monte Carlo 50 % grades match the closed form within 0.5 points.
+- **Experiments.** 13,564 controlled runs through the unchanged simulator:
+  - grades 0–30 %, seven surfaces, snow 0–45 cm;
+  - seven tyre/device options, four drivetrains;
+  - climbing, hill starts, descents and hairpins;
+  - v2 and v3-exp1 rules.
+- **Against published tests.**
+  - Consistent: packed-snow climbing and braking, tyre ordering, snow socks, fresh-snow resistance.
+  - Not consistent:
+    - hill starts are labelled exactly like steady climbing;
+    - RWD uses the FWD driven-axle share, with no weight transfer, and AWD is understated;
+    - ice stops are 1.7–2.5× shorter than measured;
+    - dense snow resistance is too low;
+    - deep-snow immobilisation is missing from the route label.
+- **Ranked corrections** are listed in the report. None was implemented. Labels, equations, datasets and models are unchanged.
+
+### Drivetrain, weight transfer and hill starts (Phase 10C.6B.1)
+
+The report is [docs/vehicle_dynamics_10c6b1.md](docs/vehicle_dynamics_10c6b1.md). Sources are in [docs/vehicle_dynamics_evidence_10c6b1.md](docs/vehicle_dynamics_evidence_10c6b1.md).
+
+- **Experimental model "dyn-exp1".** It lives in `src/slopeaware/experimental/vehicle_dynamics.py`, with config `configs/experimental/vehicle_dynamics_exp1.json`.
+  - Driven-axle load comes from a moment balance, with weight transfer from grade and acceleration. Geometry is the measured median for each class (NHTSA inertial database).
+  - AWD is limited by its coupling's rear-torque range (manufacturer data).
+  - A hill start must reach 0.3 m/s², the lowest successful instrumented hill start on snow (Michigan State Police 2015).
+  - Labels only. Friction (including ice), snow, braking, cornering, features and production are unchanged.
+- **Correctness.** Closed forms match an independent force balance to 2e−14 %. "v2" reproduces production and all stored targets in a 320-route paired pilot.
+- **Against measurements.**
+  - JAF 2017 test (original pages): 16 of 18 outcomes agree, 2 within the friction band. v2 gets two hill starts at 12 % wrong.
+  - Michigan State Police RWD vs AWD Charger: measured AWD/RWD acceleration 2.04×; dyn-exp1 2.16×, v2 1.36×.
+- **Effects.**
+  - Packed snow, all-season tyres: RWD pickup climb 13.1 → 9.2 %, AWD 17.9 → 22.7 %. Restart limits fall by about 3 points.
+  - Pilot route rates: RWD up (up to +0.46), AWD/4WD down, FWD hill starts up; 4 % of routes change category.
+- **Not done.** No dataset regeneration, no retraining.
+
+### Ice friction and braking (Phase 10C.6B.2)
+
+The report is [docs/ice_friction_10c6b2.md](docs/ice_friction_10c6b2.md). Sources are in [docs/ice_friction_evidence_10c6b2.md](docs/ice_friction_evidence_10c6b2.md).
+
+- **Why ice stops were too short.**
+  - The simulator ignores the steep loss of grip near 0 °C. Paired vehicle tests lose 35–45 %; studded tyres lose 12 %.
+  - The winter ice row (0.19) is above five of six temperature-stated vehicle tests (0.095–0.20 g; median 0.117).
+  - Rig and peak friction overstate ABS vehicle performance.
+  - JAF fitted chains and socks to summer tyres, not all-season.
+- **Experimental model "ice-exp1".** It lives in `src/slopeaware/experimental/ice_friction.py`, with config `configs/experimental/ice_friction_exp1.json`. Only ice rows change:
+  - Cold-ice braking is the median of temperature-stated whole-vehicle ABS tests, for summer, winter and studded tyres only. All-season and all-weather keep v2, for lack of tests.
+  - One temperature curve applies to every ice row: factor 1 to −3 °C, then down to 0.60 at 0 °C (0.88 for studded tyres).
+  - Direction ratios, device ratios, coverage and wet-ice handling stay as in v2.
+- **Accuracy against 23 vehicle tests not used to build it.**
+  - Typical error factor: 1.57 → 1.19. Points within ±25 %: 4 → 16. JAF 2017: 2.09 → 1.29.
+  - Still off: all-season and socks on JAF ice (about 1.5×) and cold Nordic tyres (about 0.8×). Traction, lateral and downhill braking on ice lack direct tests.
+- **Effects.**
+  - Winter tyre at 0 °C: a 40 km/h level stop goes from 31 to 77 m (JAF: 79 m). The steepest stoppable downhill falls from 20 to 8 %. The FWD climb falls from 9.6 to 2.9 %.
+  - In a 300-route icy pilot, route rates rise by +0.036 (v2 rules) and +0.045 (with v3-exp1 and dyn-exp1), mostly on warm ice and winter tyres.
+  - v2 is identical to production and features are unchanged.
+- **Not done.** No dataset regeneration, no retraining; deep snow, production and frozen artifacts are unchanged.
+
+### Deep snow resistance and immobilisation (Phase 10C.6B.3)
+
+The report is [docs/deep_snow_10c6b3.md](docs/deep_snow_10c6b3.md). Sources are in [docs/deep_snow_evidence_10c6b3.md](docs/deep_snow_evidence_10c6b3.md).
+
+- **The 35 cm crossover case.** v2 drops every trial with an unknown interval, including trials already known to fail. It also sets the drag to NaN above 40 cm. The 0.01 rate covers only 89 % of trials, but no evidence supports a much higher central value: the immobilised CRREL light truck was 2WD, unchained, in denser snow, and no four-wheel-drive deep-snow test exists.
+- **Experimental model "snow-exp1".** It lives in `src/slopeaware/experimental/snow_resistance.py`, with config `configs/experimental/snow_resistance_exp1.json`. Only snow drag and trial counting change:
+  - Loose-snow drag scales with depth × density (0.018 per 10 cm at 100 kg/m³).
+  - Sinkage uses a final density of 450–550 kg/m³, with the NRMM deep-snow multipliers.
+  - Underbody drag adds 14–25 % of the snow drag once sinkage exceeds clearance (CRREL measured); this is not a failure in itself.
+  - Packed snow is a constant 0.001–0.010.
+  - Beyond the evidence (37 cm, 300 kg/m³, 14 cm excess sinkage), the drag at the edge is a lower bound. A trial counts as a physical failure only if it fails at that bound; otherwise it is unknown.
+  - Confirmed exceedances count as known.
+- **Accuracy against CRREL towing sets.** The median model-to-measured ratio is 1.10, against 1.27 for v2. Dense snow moves from 0.5× to 0.85×. The deep set reads 0.73× at central values.
+- **Effects.**
+  - Light snow drag at 30–35 cm falls to a third of v2.
+  - Dense snow drag doubles at 10–20 cm.
+  - Grid scenarios at 35–50 cm go from 0 % eligible to 23 % (light) or 48 % (dense).
+  - In a 230-route snowy pilot, eligibility rises from 156 to 167 routes. Route rates change by −0.011 on average (−0.10 to −0.14 at 25 cm or more, about +0.01 in shallow snow).
+  - v2 is identical to production and features are unchanged.
+- **Main remaining error: traction.** Registry snow traction (all-season 0.30, chains 0.48) is above ASTM soft-pack values (0.17–0.22) and above the CRREL deep-snow value (about 0.22). As a result, deep-snow immobilisation is still under-predicted. *Revised in Phase 10C.6B.4:* the CRREL value is a net steady-speed lower bound, and measured loose-snow gross traction is 0.32–0.45, so traction is not shown to be the main error.
+- **Not done.** No traction change, no dataset regeneration, no retraining; production and frozen artifacts are unchanged.
+
+### Snow traction validation (Phase 10C.6B.4)
+
+The report is [docs/snow_traction_10c6b4.md](docs/snow_traction_10c6b4.md). Sources are in [docs/snow_traction_evidence_10c6b4.md](docs/snow_traction_evidence_10c6b4.md).
+
+- **Finding.** Fresh-snow traction is not shown to be optimistic. The registry reads it as gross tyre traction, with snow drag subtracted separately.
+  - Loose snow on a firm base, all-season tyres: registry 0.30 (band 0.21–0.39); CRREL gross peak 0.32–0.45 at 2–31 cm; 0.29 on a thin loose layer.
+  - Slope go/no-go tests in 10–15 cm of light snow imply 0.25–0.36.
+  - Gross traction has no depth or density trend. Net traction falls through resistance, and snow-exp1 drag matches independent CRREL resistance data to within 0.025.
+- **Where the uncertainty is.**
+  - The traction metric, not the level: high-slip or spin-averaged values are 0.17–0.22, i.e. 0.58 of peak.
+  - Fresh above packed is not general: groomed pack ≈ loose snow, while hard pack and soft new snow are lower.
+  - Sock rows are above the measured sock / base-tyre ratio (1.37–1.46 against ≤ 1.26).
+- **No corrected model.** No measurement supports one. The sensitivity variants in `src/slopeaware/experimental/snow_traction.py` change traction rows only (config `configs/experimental/snow_traction_sens.json`):
+  - `trac-sens-low`: fresh × 0.58;
+  - `trac-sens-high`: fresh × 1.17;
+  - `trac-sens-socks`: socks = 1.26 × base.
+- **Paired pilot.** 210 snowy 50k routes. v2 is identical to production and the stored labels, and features are unchanged. Weighted mean route exceedance changes by:
+  - +0.19 (low) and −0.04 (high) under v2 physics;
+  - +0.15 and −0.03 under v3 + dyn + ice + snow-exp1;
+  - +0.02 on sock routes.
+  - In controlled scenarios, density 100 → 250 kg/m³ moves restart grades by 1–6 points; the traction range moves them by 10–22.
+- **Snow density.** Make it an explicit input for resistance and sinkage in the next dataset, not for traction.
+- **Correction to 10C.6B.3.** Its "traction is the main error" claim is revised. The remaining deep-snow error is resistance near the clearance and multiplier thresholds, together with density.
+- **Not done.** No coefficient change, no dataset regeneration, no retraining; production and frozen artifacts are unchanged.
+
+### Integrated vehicle physics validation (Phase 10C.6C)
+
+The report is [docs/integrated_physics_10c6c.md](docs/integrated_physics_10c6c.md). Experimental; production, frozen artifacts and datasets are unchanged.
+
+- **Configuration.** `phys-exp1` (`configs/experimental/phys_exp1.json`, `src/slopeaware/experimental/integrated.py`) combines:
+  - `v3-exp1` label rules;
+  - `dyn-exp1` drivetrain and hill-start physics;
+  - `ice-exp1` ice friction;
+  - `snow-exp1` snow resistance and clearance.
+
+  It keeps the v2 snow traction coefficients; `trac-sens-*` are sensitivity runs only. Pavement reconstruction stays separate (the loader rejects it).
+- **Integration checks.**
+  - Fixed module order; every patch is restored on exit; labels are deterministic.
+  - No double counting: driven-axle share replaces η; snow drag is drawn once and reused at the start; wet ice is one ice contact.
+  - Clearance stays outside the route rate.
+- **Controlled grid.** 67,200 labels: 8 vehicle/drivetrain pairs × 7 tyres × 15 surfaces × 10 geometry cases × 8 variants.
+  - Snow density now matters: at 30 cm, 100 kg/m³ gives 0.28 and 250 kg/m³ gives 0.44 (v2: 0.40 for both).
+  - Hill starts on packed snow at 15 % order AWD/4WD 0 < FWD 0.40–0.50 < RWD pickup 0.83 (v2: 0.12 for all two-wheel drives).
+  - Wet ice equals ice at 0 °C.
+  - Modules are near-additive: mean |interaction| 0.027.
+- **Published measurements.** 10 of 15 vehicle go/no-go outcomes for both v2 and phys; Brier score 0.21 → 0.15. Only 3 outcomes (Richmond 1993) are independent; JAF, MSP and CRREL rows are reused calibration evidence.
+- **Paired pilot.** 4,358 stratified 50k routes (priority on mountain, driveway, private, unpaved and uphill-stop strata), identical seeds.
+  - v2 equals production and the stored labels; features are identical in every run.
+  - Weighted route exceedance: +0.062 (95 % CI 0.051–0.072). By module: rules +0.042, ice +0.021, dyn −0.005, snow −0.006, interaction +0.008.
+  - Severity changes for 23 % of routes; eligibility rises from 74 % to 77 %.
+  - Traction sensitivity: +0.12 / −0.01 on snow routes.
+- **Unknowns.**
+  - Reported rates always lie within the unknown bounds.
+  - Eligible routes allow at most 10 % unknown trials; only 1 of 605 pilot decreases depends on unknowns.
+  - The known-exceedance rule can only raise a rate.
+- **Non-monotonic results.**
+  - Downhill restarts in deep dense snow and drag before downhill bends are physical.
+  - **All-weather tyres now beat studless winter tyres on ice**: ice-exp1 left the all-weather row at v2. Fix this before a new dataset.
+- **Schema and live inputs.**
+  - Snow density, clearance, wheel radius and axle geometry are label inputs. Clearance and geometry are already implied by the vehicle class; density is not observable live.
+  - Fresh/packed depth is available live but not exported.
+  - Train/serve mismatches matter more for priority strata: driveways and private roads are classified differently live, and traffic signals are not stops.
+- **100k readiness.** Ready after three decisions:
+  1. the all-weather ice row;
+  2. unsupported unpaved materials: compacted, ground, fine gravel and sand are always unresolved, leaving 43–75 % of driveway, private and unpaved routes ineligible;
+  3. whether snow density varies.
+
+  Runtime: 0.22 s per configuration, about 65–80 min for 100k on 7 workers (1.5–2.5 h with last-mile oversampling).
+
+### Final physics and dataset readiness (Phase 10C.6D)
+
+The report is [docs/dataset_readiness_10c6d.md](docs/dataset_readiness_10c6d.md). Experimental: production defaults, the live default, frozen artifacts and existing datasets are unchanged. No model was retrained and the 100k dataset was not generated.
+
+- **Configuration.** `phys-exp2` (`src/slopeaware/experimental/integrated.py`) is phys-exp1 plus four changes:
+  - `ice-exp1.1`: all-season and all-weather ice levels from paired same-session ratios to winter tyres;
+  - `snow-exp2`: fresh-snow density classes (light / typical / dense) at constant SWE;
+  - `map-exp1`: material mappings, labelled `mapped_*` and kept apart from measured rows;
+  - `sig-exp1`: traffic signals as stops with probability 0.5, in the label only.
+
+  phys-exp1 is unchanged.
+- **Tyres.** No ranking was imposed. All-weather no longer beats winter tyres on ice (54 → 0 controlled cells). All-season and all-weather now sit slightly below summer, inside overlapping bands; this is stated, not fixed.
+- **Materials.**
+  - Concrete, compacted, fine gravel, dirt, ground and gravel now have cover, tyre-transfer, equivalence or paved mappings, each flagged as an assumption.
+  - Wet unpaved, sand and paving stones stay unsupported.
+  - Pilot eligibility: driveway 54 → 94 %, private 45 → 96 %, unpaved 21 → 93 %; existing labels unchanged.
+- **Snow density.** Enters drag, sinkage and the evidence domain. Labels move little because drag depends on SWE in the linear range. Live labels are marginal over the class prior.
+- **Packed snow.** Never produced: compaction is off in both the training and the live reconstruction.
+- **Consistency.**
+  - One OSM ownership rule (`roads/access.py`). The live default stays VTrans; switch to `"osm"` with a new model.
+  - Signal positions recovered from OSM.
+  - Feature version `7D` adds fresh/packed depth and signal features through one extractor for training and live.
+- **Generator.** `src/slopeaware/dataset/integrated_generation.py` (`igen-1`, `configs/experimental/dataset_phys_exp2_pilot.json`):
+  - rebuilds the 50k rows exactly;
+  - checkpointed, fingerprinted and resumable.
+- **Pilot** (4,077 weighted configurations): eligibility 72.8 % (v2) → 75.9 % (phys-exp1) → 95.6 % (phys-exp2); phys-exp2 vs phys-exp1 +0.015 (CI 0.010–0.020), almost all from ice-exp1.1. 7C features equal the 50k in every row.
+- **100k.** 26.6 configurations/s on 7 workers: about 1.1–1.5 h, 2.3 GiB peak, about 2 GiB on disk. Decided after review: compaction stays off and the ice-exp1.1 coefficients are kept with their documented uncertainty. Generation is paused.
+
+### Interactive physics simulator demo (Phase 10C.6E)
+
+The report is [docs/physics_simulator_demo_10c6e.md](docs/physics_simulator_demo_10c6e.md). Experimental and optional: the ML model stays the default, and production defaults, frozen artifacts and datasets are unchanged. No model was retrained, the 100k dataset was not generated, compaction stays off and the ice-exp1.1 coefficients are kept.
+
+- **Selector.** After a live analysis, "ML model" or "Physics simulator (Experimental)". The simulator runs phys-exp2 Monte Carlo on the route's real windows (elevation, geometry, materials, signals, weather).
+- **Surface.** The reconstructed surface with a maintenance scenario and snow density, or a chosen condition for the whole route: dry, wet, fresh snow (depth, density), packed snow, ice, wet ice or slush.
+- **Vehicles.** The planner's vehicle plus up to three more, compared on the same road and random draws, and only where every vehicle could be simulated.
+- **Results.** Any limit exceeded (95 % interval), expected length over a limit, traction, hill start, braking, cornering, combined grip, snow clearance, critical sections on the map, and the sections not simulated with the reason.
+- **Long routes.** Uses the existing full / mountain / last-mile segmentation; parts not analysed in detail are marked "Not simulated".
+- **Execution.** Background job, spawn process pool, progress, cancel, request and window caches. Quick 500 or detailed 2,000 trials (`POST /api/analysis/{id}/simulate`, `GET`/`DELETE /api/simulation/{sid}`).
+- **Runtime** (simulation only, Apple M1 Pro, 4 workers):
+  - Stowe access 0.3–0.7 s; the driveway approach 0.3–1.0 s.
+  - Boston–Stowe mountain sections: 2.0 s quick, 5.8 s detailed or for three vehicles.
+  - Boston–Stowe full: 4.2 s quick, 12–13 s detailed or for three vehicles.
+
+  Repeats come from cache. The route analysis before it takes 3 s to 13 min.
+- **Meaning.** Values are simulated constraint exceedance under assumed physics, not crash, accident or accessibility probabilities.
 
 ## Limitations
 

@@ -9,7 +9,7 @@ from typing import get_args
 
 import numpy as np
 
-from . import osm, vtrans
+from . import access, osm, vtrans
 from .attributes import RoadAttributes, RoadInterval, RoadType, SurfaceProfile
 from .maintenance import MaintenanceObservation, MaintenancePolicy
 from .matching import distance_along, intervals, match_route_chunked
@@ -197,7 +197,7 @@ def surface_profile(rows, length_m):
     for r in rows:
         w = r["winter"]
         road_type = r["highway"] if r["highway"] in ROAD_TYPES else "unknown"
-        private = {"private": True, "state": False, "municipal": False}.get(w["responsibility"])
+        private = access.ownership(r)
         oneway = {"yes": True, "-1": True, "no": False}.get(r["oneway"])
         parts.append(
             RoadInterval(

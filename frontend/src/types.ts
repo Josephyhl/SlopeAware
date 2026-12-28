@@ -61,6 +61,8 @@ export interface Route {
   timeZone: string;
   /** Set when the backend refuses to analyse the route, e.g. beyond the length limit. */
   limitReason?: string | null;
+  /** Longer than one analysis: the backend works through it in sections. */
+  sectioned?: boolean;
   source: { router: string; geocoder: string; license: string; retrieved: string };
 }
 

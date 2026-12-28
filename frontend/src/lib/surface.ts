@@ -6,7 +6,7 @@ export type SurfaceOverlay = "snow" | "ice" | "surface";
 const UNKNOWN = "#94A3B8";
 const cat = (key: string, label: string, color: string, unknown = false): Category => ({ key, label, color, unknown });
 const unknown = (e: SurfaceEstimate) =>
-  cat("unknown", e.status === "unknown_material" ? "Material unknown" : e.status === "insufficient_history" ? "Too little history" : "Unknown", UNKNOWN, true);
+  cat("unknown", e.status === "unknown_material" ? "Material unknown" : e.status === "insufficient_history" ? "Too little history" : e.status === "not_analysed" ? "Not analysed" : "Unknown", UNKNOWN, true);
 
 /** Bins for the map; under unknown maintenance the upper end of the scenario range is drawn. */
 export function snowCategory(e: SurfaceEstimate): Category {

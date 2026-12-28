@@ -1,0 +1,7 @@
+{
+  "base": "configs/dataset_v2_dynamic_50k.json",
+  "label_rules": "v2",
+  "vehicle_dynamics": "dyn-exp1",
+  "status": "experimental",
+  "description": "Phase 10C.6B.1: driven-axle loads with weight transfer and hill starts with a starting acceleration. Labels only; friction, snow, braking and cornering unchanged."
+}
