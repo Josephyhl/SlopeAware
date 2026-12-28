@@ -46,7 +46,6 @@ export function maintenanceOptions(s: SurfaceSnapshot | null): Maintenance[] {
 }
 export const scenarios = (s: SurfaceSnapshot | null) =>
   maintenanceOptions(s).filter((m) => m !== "unknown") as Exclude<Maintenance, "unknown">[];
-export const MAINTENANCE_OPTIONS = maintenanceOptions(surfaceSnapshot);
 export const SCENARIOS = scenarios(surfaceSnapshot);
 
 export function jurisdictionOf(responsibility: string | null | undefined): Jurisdiction {
