@@ -62,7 +62,7 @@ def _run(dem, tmp_path, **k):  # noqa: F811
     return sg.analyze_route(ctx, STRAIGHT["lat"], STRAIGHT["lon"], DEPARTURE, 600.0, now=NOW, **k)
 
 
-def test_a_section_that_fails_twice_is_reported_as_failed(dem, tmp_path, small, monkeypatch):  # noqa: F811
+def _second_section_fails(dem, tmp_path, monkeypatch):  # noqa: F811
     calls = []
     real = sg.analyze
 
@@ -73,11 +73,20 @@ def test_a_section_that_fails_twice_is_reported_as_failed(dem, tmp_path, small, 
 
     monkeypatch.setattr(sg, "analyze", flaky)
     monkeypatch.setattr(sg, "RETRY_S", 0.0)
-    out = _run(dem, tmp_path)
+    return calls, _run(dem, tmp_path)
+
+
+def test_a_section_that_fails_twice_is_reported_as_failed(dem, tmp_path, small, monkeypatch):  # noqa: F811
+    calls, out = _second_section_fails(dem, tmp_path, monkeypatch)
     assert len(calls) == 3  # the second section is tried twice
     gap = out["sections"]["basic"]
     assert len(gap) == 1 and gap[0]["failed"] and not out["sections"]["analysed"][1]["ok"]
-    total = out["sections"]["distance_m"]
+
+
+@needs_release
+def test_a_failed_section_is_named_in_the_estimate_coverage(dem, tmp_path, small, monkeypatch):  # noqa: F811
+    _, out = _second_section_fails(dem, tmp_path, monkeypatch)
+    gap, total = out["sections"]["basic"], out["sections"]["distance_m"]
     est = sg.estimate(out["model_inputs"], [VEHICLE], "open_meteo", total, gap)
     cov = est["results"][0]["scenarios"][0]["coverage"]
     assert cov["sections"][-1]["reasons"] == [sg.FAILED_REASON]
