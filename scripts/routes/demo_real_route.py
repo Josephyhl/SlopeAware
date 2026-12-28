@@ -121,7 +121,7 @@ def main(argv=None):
         "road_geometry_length_m": float(geometry.distance_m[-1]),
         "api_requests": client.stats["requests"],
         "cache_hits": client.stats["cache_hits"],
-        "request_log": client.log,
+        "request_log": list(client.log),
         "outputs": [str(p.relative_to(ROOT)) for p in (raw, csv, html)],
     }
     print(json.dumps(report, indent=2, ensure_ascii=False))

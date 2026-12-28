@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from ..files import prune, write_atomic
 from ..pipeline import Cancelled, Context
 from ..pipeline.segmented import analyze_route
 
@@ -175,10 +176,24 @@ class JobStore:
 
     def _save(self, job):
         path = self.dir / f"{job.id}.json"
-        path.write_text(json.dumps(job.full(), default=str, separators=(",", ":")))
+        write_atomic(path, json.dumps(job.full(), default=str, separators=(",", ":")))
         with self.lock:
             self._prune()
+            idle = all(j.status in FINISHED for j in self.jobs.values())
         self._prune_files()
+        if idle:
+            self._prune_caches()
+
+    def _prune_caches(self):
+        """Keep the download caches within their limits. Only while no analysis runs, so that a
+        file cannot disappear between being found and being read."""
+        s = self.settings
+        for folder, limit, kinds in (
+            (s.cache_dir, s.cache_max_mb, (".json",)),
+            (s.dem_cache, s.dem_cache_max_mb, (".tif", ".json")),
+        ):
+            if limit > 0:
+                prune(folder, limit * 1e6, kinds)
 
     def _prune(self):
         """Bound memory (lock held): old finished jobs leave memory but stay readable on disk,

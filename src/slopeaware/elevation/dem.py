@@ -8,6 +8,8 @@ Windows are cached as GeoTIFFs with a manifest, which lets later runs work offli
 import hashlib
 import json
 import math
+import threading
+import weakref
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -21,6 +23,7 @@ from pyproj import Transformer
 from rasterio.windows import Window, from_bounds
 from shapely.geometry import Point, shape
 
+from ..files import replacing, write_atomic
 from ..maps.client import GeoClient
 
 CATALOG_URL = (
@@ -221,16 +224,39 @@ def _read_window(source, lon, lat, cache_dir, buffer_m, offline):
     key = hashlib.sha256(source.url.encode() + chunk + str(buffer_m).encode()).hexdigest()[:16]
     path = Path(cache_dir) / f"{source.name}_{key}.tif"
     meta = path.with_suffix(".json")
-    cached = path.exists() and meta.exists()
-    if not cached:
+    with _guard:
+        turn = _turns.setdefault(str(path), threading.Lock())
+    with turn:  # analyses of the same road at the same time download a window once
+        found = _cached_window(path, meta)
+        if found:
+            return found[0] | {"downloaded": False}, found[1]
         if offline:
             raise DemUnavailableError(f"No cached DEM window for {source.name}; run once online")
         _download_window(source, lon, lat, buffer_m, path, meta)
-    record = json.loads(meta.read_text()) | {"downloaded": not cached}
+        record, window = _load_window(path, meta)
+    return record | {"downloaded": True}, window
+
+
+_guard = threading.Lock()
+_turns = weakref.WeakValueDictionary()
+
+
+def _load_window(path, meta):
+    record = json.loads(meta.read_text())
     if record.get("empty"):
         return record, None
     with rasterio.open(path) as dst:
         return record, (dst.read(1), dst.transform, dst.crs, dst.nodata)
+
+
+def _cached_window(path, meta):
+    """The stored window, or None if there is none or it cannot be read; it is replaced then."""
+    if not (path.exists() and meta.exists()):
+        return None
+    try:
+        return _load_window(path, meta)
+    except (OSError, ValueError, rasterio.errors.RasterioError):
+        return None
 
 
 def _download_window(source, lon, lat, buffer_m, path, meta):
@@ -271,17 +297,13 @@ def _download_window(source, lon, lat, buffer_m, path, meta):
                 "compress": "deflate",
                 "predictor": 3,
             }
-            # Written under a temporary name so an interrupted download is never reused.
-            partial = path.with_suffix(".part.tif")
-            with rasterio.open(partial, "w", **profile) as dst:
-                dst.write(array, 1)
-            partial.replace(path)
+            with replacing(path) as partial:  # an interrupted download is never reused
+                with rasterio.open(partial, "w", **profile) as dst:
+                    dst.write(array, 1)
             record["shape"] = list(array.shape)
     if record.get("empty"):
         path.touch()
-    temp = meta.with_suffix(".json.tmp")
-    temp.write_text(json.dumps(record, indent=1))
-    temp.replace(meta)
+    write_atomic(meta, json.dumps(record, indent=1))
 
 
 def _metadata(sources, used, windows):
