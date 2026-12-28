@@ -173,7 +173,7 @@ def _windows(inputs):
         (
             "fresh_snow",
             {"mode": "manual", "condition": "fresh_snow", "depth_cm": 20, "density_kg_m3": 220},
-        ),  # fmt: skip
+        ),
         ("reconstructed", {"mode": "reconstructed", "scenario": "none", "density": "light"}),
     ):
         req = dict(vehicles=[VEHICLE, suv], surface=surface, trials=500)

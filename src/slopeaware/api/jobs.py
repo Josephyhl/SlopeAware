@@ -14,7 +14,6 @@ import pandas as pd
 from ..pipeline import Cancelled, Context
 from ..pipeline.segmented import analyze_route
 
-REUSE_S = 3600
 FINISHED = ("completed", "partial", "failed", "cancelled", "timeout")
 
 
@@ -70,7 +69,7 @@ class JobStore:
             {
                 k: request.get(k)
                 for k in ("route_id", "departure_utc", "custom_events", "mode", "last_mile_km")
-            },  # fmt: skip
+            },
             sort_keys=True,
             default=str,
         )

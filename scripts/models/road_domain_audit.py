@@ -223,7 +223,7 @@ def matrix():
         ("bridges and tunnels", old.bridge, new.bridge, None),
         ("unpaved material", ~old.material.isin(PAVED), ~new.material.isin(PAVED), None),
         ("class-default material", old.inferred, new.inferred, routes.class_default_share.gt(0)),
-    ):  # fmt: skip
+    ):
         cats.append(
             dict(
                 category=label,

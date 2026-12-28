@@ -248,7 +248,7 @@ def test_subset_is_deterministic_and_weighted():
             scenario_id=f"s{i}",
             road_stratum="driveway" if i % 3 else "main",
             env_stratum="snow" if i % 2 else "general",
-        )  # fmt: skip
+        )
         for i in range(300)
     ]
     spec = dict(seed=5, per_priority=20, per_other=5, priority=["driveway"])

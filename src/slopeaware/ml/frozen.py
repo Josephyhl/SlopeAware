@@ -316,7 +316,7 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
                             "smoothing_spread": round(float(spreads[i]), 3),
                         }
                         for i, w in enumerate(windows)
-                    ],  # fmt: skip
+                    ],
                     "partial": None if whole else _partial(windows, values, usable, blocking),
                     "completeness": round(completeness, 3),
                     "smoothing_spread": round(spread, 3),

@@ -55,7 +55,6 @@ RAW = ROOT / "data/raw/pavement_10c5a"
 OUT = ROOT / "data/experiments/pavement_10c5a"
 FIG = ROOT / "docs/figures/pavement_10c5a"
 
-MIN_COVERAGE = 0.5
 LITERATURE = dict(albedo=True, longwave=True, column=True)
 LITERATURE |= {k: v[0] for k, v in FREE.items()}
 MEAN_WIND = 3.04  # m/s, ERA5 10 m, eligible calibration station-winters, Dec-Mar

@@ -238,7 +238,3 @@ def mask_spin_up(frames, start):
         early = fr.index < spin
         fr.loc[early, ["snow_depth_cm", "ice_thickness_mm", "liquid_water_mm"]] = np.nan
         fr.loc[early, ["condition", "status"]] = ["unknown", "insufficient_history"]
-
-
-def history_status(hours: float):
-    return "known" if hours >= MIN_HISTORY_H else "insufficient_history"

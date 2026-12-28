@@ -29,7 +29,6 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data/experiments/dataset_readiness_10c6d"
 FIG = ROOT / "docs/figures/dataset_readiness_10c6d"
 PHYS1 = it.PHYSICS["phys-exp1"]
-PHYS2 = it.PHYSICS["phys-exp2"]
 ip.VARIANTS |= {
     "phys-exp1": PHYS1,
     "phys1+ice11": PHYS1 | {"ice_friction": "ice-exp1.1"},

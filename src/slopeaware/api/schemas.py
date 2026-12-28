@@ -177,9 +177,3 @@ class AnalysisResult(JobStatus):
     request: dict[str, Any]
     route: dict[str, Any] | None
     result: dict[str, Any] | None
-
-
-class ErrorBody(BaseModel):
-    code: str
-    message: str
-    details: Any = None

@@ -135,7 +135,7 @@ def tasks(parts, total, request):
                     src["units"],
                     p["inputs"]["departure"],
                     src["events"],
-                )  # fmt: skip
+                )
                 if k[0] == provider and k[1] == scenario and k[2] == mi.SMOOTHING_M[0]
             }
             reason = None

@@ -200,7 +200,7 @@ def ablation():
                     dev_mae=float(np.abs(pdv[ok] - dev.sim[ok]).mean()),
                     route_inputs_in_range=cov.get("inputs_in_range"),
                     route_covered=cov.get("covered"),
-                )  # fmt: skip
+                )
             )
         preds[name] = np.mean(ps, axis=0)
         print(name, len(cols), flush=True)

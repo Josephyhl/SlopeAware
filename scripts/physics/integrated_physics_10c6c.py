@@ -367,7 +367,7 @@ def monotone(_):
                                 cov_before=g.route_coverage_ratio.iloc[a],
                                 cov_after=g.route_coverage_ratio.iloc[b],
                                 q_after=g.quality.iloc[b],
-                            )  # fmt: skip
+                            )
                         )
     v = pd.DataFrame(rows)
     v.to_csv(OUT / "monotone_violations.csv", index=False)
@@ -653,7 +653,7 @@ def report(_):
                 for q in ("eligible", "partial", "unresolved")
             }
             for k in runs
-        },  # fmt: skip
+        },
         unknown_share_weighted={
             k: _wmean(r[f"{k}_route_unknown_sample_count"].to_numpy(float) / 2000, w) for k in runs
         },
@@ -688,7 +688,7 @@ def report(_):
                 for a, q in zip(r[f"{k}_{label_plan.PRIMARY}"], r[f"{k}_quality"], strict=True)
             ]
             for k in ("v2", "phys", "phys+low", "phys+high")
-        },  # fmt: skip
+        },
         index=r.index,
     )
     trans = pd.crosstab(sev.v2, sev.phys, values=r.weight, aggfunc="sum").fillna(0)

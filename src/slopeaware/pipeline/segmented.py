@@ -345,7 +345,7 @@ def merge(parts, total, s=None):
                     "seconds": p["seconds"],
                 }
                 for p in parts
-            ],  # fmt: skip
+            ],
             "basic": [
                 {
                     "start_m": a,
@@ -455,7 +455,7 @@ def analyze_route(ctx: Context, lat, lon, departure, duration_s, events=None, no
             core=p["core"],
             eta=p["eta"],
             inputs=p["result"].get("model_inputs"),
-        )  # fmt: skip
+        )
         for p in parts
         if p["result"].get("model_inputs")
     ]
@@ -637,7 +637,7 @@ def coverage(scenario, total, basic=()):
         "classes": {
             c: {"label": CLASSES[c], "m": round(m, 1), "share": round(m / total, 4)}
             for c, m in dist.items()
-        },  # fmt: skip
+        },
         "sections": sections,
     }
 
