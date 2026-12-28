@@ -193,6 +193,8 @@ def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
             inputs["units"],
             inputs["departure"],
             events,
+            ctx.pool,
+            ctx.workers,
         )
         if got:
             model_inputs = {

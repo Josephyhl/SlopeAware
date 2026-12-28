@@ -1,9 +1,11 @@
 """Services asked at the same time (Phase 12C) and worker processes (12E)."""
 
+import os
 import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 
 import numpy as np
 import pandas as pd
@@ -12,6 +14,7 @@ import rasterio
 
 from slopeaware.api.config import Settings
 from slopeaware.api.providers import make_client
+from slopeaware.api.workers import Workers
 from slopeaware.elevation import dem as dem_module
 from slopeaware.elevation.dem import DemSource, sample_corridor
 from slopeaware.maps import GeoClient, GeoServiceError
@@ -242,3 +245,25 @@ def test_a_source_without_values_falls_back_in_order(dem_tile, tmp_path):  # noq
 
 
 # ------------------------------------------------------------- worker processes
+
+
+def _crash():
+    os._exit(3)
+
+
+def test_workers_are_replaced_after_a_crash_and_end_with_the_server():
+    workers = Workers(2)
+    try:
+        workers.warm()
+        assert workers.submit(abs, -2).result(60) == 2
+        processes = list(workers.pool._processes.values())
+        assert len(processes) == 2
+        with pytest.raises(BrokenProcessPool):
+            workers.submit(_crash).result(60)
+        assert workers.submit(abs, -3).result(60) == 3
+        processes += workers.pool._processes.values()
+    finally:
+        workers.shutdown()
+    for p in processes:
+        p.join(20)
+    assert not any(p.is_alive() for p in processes)

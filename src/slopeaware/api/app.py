@@ -1,7 +1,6 @@
 """SlopeAware HTTP API. Run with: uvicorn slopeaware.api.app:create_app --factory --port 8000"""
 
 import logging
-from concurrent.futures import ProcessPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,6 +15,7 @@ from .limits import LIMITS, RateLimiter
 from .providers import make_client
 from .routers import analysis, geocoding, health, routes, simulation
 from .simulation import SimulationStore
+from .workers import Workers
 
 
 class QuietAccessLog(logging.Filter):
@@ -40,14 +40,14 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
     async def lifespan(app):
         logging.getLogger("uvicorn.access").addFilter(QuietAccessLog())
         own = pool is None and settings.workers > 1
-        state["pool"] = ProcessPoolExecutor(settings.workers) if own else pool
+        state["pool"] = Workers(settings.workers) if own else pool
         state["jobs"] = JobStore(settings, client, state["pool"])
         state["sims"] = SimulationStore(settings.sim_workers, settings.sim_timeout_s)
         yield
         state["sims"].shutdown()
         state["jobs"].executor.shutdown(wait=False, cancel_futures=True)
         if own:
-            state["pool"].shutdown(wait=False, cancel_futures=True)
+            state["pool"].shutdown()
 
     app = FastAPI(
         title="SlopeAware API",

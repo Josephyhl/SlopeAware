@@ -331,15 +331,39 @@ def route_speed(source, cruise_kmh, driver, step_m=10.0):
     return {"distance_m": grid, "local_kmh": local, "stops_m": stops, **p.summary()}
 
 
-def build(points, frame, z, rows, controls, unit_at, unit_inputs, departure, events):
+def _window_records(points, frame, z, wins, unit_inputs, end, events):
+    return _records(physical(points, frame, z, wins, unit_inputs, end, events), end)
+
+
+def build(
+    points, frame, z, rows, controls, unit_at, unit_inputs, departure, events, pool=None, parts=1
+):
     """Vehicle-independent model inputs for every provider, scenario, smoothing and window.
 
     unit_inputs[unit][provider] is the output of model_states. Returns (inputs, windows): a
-    frame indexed by (provider, scenario, smoothing_m, window) and the Window objects.
+    frame indexed by (provider, scenario, smoothing_m, window) and the Window objects. With a
+    process pool the windows are shared out in `parts` runs of neighbours.
     """
     wins = windows(points.distance_m, rows, controls, unit_at)
     locate(points, frame, z, wins)
     end = pd.Timestamp(departure)
-    x = inputs(physical(points, frame, z, wins, unit_inputs, end, events), end)
+    parts = min(parts, len(wins))
+    if pool is None or parts < 2:
+        records, index = _window_records(points, frame, z, wins, unit_inputs, end, events)
+    else:
+        cuts = [len(wins) * k // parts for k in range(parts + 1)]
+        jobs = []
+        for a, b in zip(cuts, cuts[1:]):
+            needed = {u for w in wins[a:b] for u in w.units}
+            units = {u: unit_inputs[u] for u in sorted(needed)}
+            jobs.append(
+                pool.submit(_window_records, points, frame, z, wins[a:b], units, end, events)
+            )
+        records, index = [], []
+        for job in jobs:
+            got = job.result()
+            records += got[0]
+            index += got[1]
+    x = _frame(records, index)
     x.index.names = ["provider", "scenario", "smoothing_m", "window"]
     return x, wins
