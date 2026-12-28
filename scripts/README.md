@@ -26,6 +26,13 @@ at its commit:
 | `scripts/run_large_experiment.py` | `scripts/models/run_large_experiment.py` |
 | `scripts/run_final_evaluation.py` | `scripts/models/run_final_evaluation.py` |
 
+## benchmarks
+
+| Script | Purpose |
+| --- | --- |
+| [route_performance.py](benchmarks/route_performance.py) | Record routes, then measure, profile and compare their analysis offline |
+| [page_performance.mjs](benchmarks/page_performance.mjs) | Measure the built page against a recorded route in Chromium |
+
 ## datasets
 
 Generate, validate and describe the training datasets.
