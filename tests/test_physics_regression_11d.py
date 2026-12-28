@@ -14,6 +14,7 @@ import json
 import math
 import os
 import platform
+import warnings
 from pathlib import Path
 from unittest import mock
 
@@ -233,6 +234,7 @@ def test_physics_matches_the_baseline(straight):  # noqa: F811
     want = stored["cases"]
     assert sorted(got) == sorted(want)
     exact = stored["platform"] == PLATFORM
+    worst = 0.0
     for key, w in want.items():
         g = got[key]
         if exact:
@@ -241,4 +243,13 @@ def test_physics_matches_the_baseline(straight):  # noqa: F811
         for field in ("targets", "rates"):
             for k, v in w.get(field, {}).items():
                 assert _close(g[field][k], v), (key, k, g[field][k], v)
+                if isinstance(v, float) and isinstance(g[field][k], float) and v:
+                    worst = max(worst, abs(g[field][k] - v) / abs(v))
         assert g.get("quality") == w.get("quality"), key
+    if not exact:  # evidence for the CI log: how close another platform comes to bit identity
+        same = sum(got[k] == w for k, w in want.items())
+        warnings.warn(
+            f"{same} of {len(want)} cases bit-identical to the {stored['platform']} baseline on "
+            f"{PLATFORM}; largest relative target difference {worst:.3g}",
+            stacklevel=1,
+        )
