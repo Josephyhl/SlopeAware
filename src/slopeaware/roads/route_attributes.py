@@ -316,7 +316,11 @@ def frontend_fixture(rows, controls, provenance, cover, quality):
     )  # fmt: skip
     """Intervals, controls and provenance in the frontend's camelCase layout."""
     return {
-        "intervals": [{k: r[k] for k in keep} | {"winter": r["winter"]} for r in rows],
+        "intervals": [
+            {k: r[k] for k in keep}
+            | {"service": r["osm_tags"].get("service"), "winter": r["winter"]}
+            for r in rows
+        ],
         "controls": [
             {
                 k: c[k]

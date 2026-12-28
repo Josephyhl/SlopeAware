@@ -13,8 +13,8 @@ from dataclasses import replace
 import pandas as pd
 
 from ..maps.route import RoutePoints
-from . import sections
-from .merging import incomplete, merge
+from . import approach, sections
+from .merging import arrival_hour, incomplete, merge
 from .overlap import overlapping
 from .run import Context, analyze
 
@@ -53,6 +53,9 @@ def analyze_route(ctx: Context, lat, lon, departure, duration_s, events=None, no
         raise ValueError(f"Routes are analysed up to {MAX_M / 1000:.0f} km")
     if mode == "full" and total <= SINGLE_M:
         res = analyze(ctx, lat, lon, departure, events, now)
+        surface = res.get("surface")
+        hour = arrival_hour(surface, departure) if surface else None
+        res["approach"] = approach.summaries(res["terrain"], res.get("road"), surface, total, hour)
         res["sections"] = {
             "distance_m": total, "analysed_m": total, "basic": [],
             "incomplete": incomplete([{"core": (0.0, total), "result": res}]),

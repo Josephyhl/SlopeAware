@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from . import approach
 from .sections import SCREEN_M, at
 
 MAX_SAMPLES = 20_000
@@ -30,7 +31,7 @@ def _basic_road(a, b):
         "smoothness": None, "width_m": None, "lanes": None,
         "speed_limit_mph": None, "speed_limit_source": "not analysed",
         "access": None, "access_source": "not analysed", "oneway": None,
-        "oneway_source": "not analysed", "bridge": False, "tunnel": False,
+        "oneway_source": "not analysed", "service": None, "bridge": False, "tunnel": False,
         "conditional_restrictions": [], "jurisdiction": None, "basic_only": True,
         "winter": {"responsibility": None, "responsibility_source": "not analysed",
                    "winter_maintenance_policy": None, "policy_source": "not analysed",
@@ -88,6 +89,12 @@ def incomplete(parts):
             reason = f"No {lacks} here: a data service or a calculation failed. Terrain is shown."
             out.append({"start_m": p["core"][0], "end_m": p["core"][1], "reason": reason})
     return out
+
+
+def arrival_hour(surface, time):
+    """Position in the surface's hours of the hour that holds `time`."""
+    hour = pd.Timestamp(time).floor("h").isoformat()
+    return surface["hours"].index(hour) if hour in surface["hours"] else None
 
 
 def merge(parts, total, s=None):
@@ -177,8 +184,7 @@ def merge(parts, total, s=None):
             sf = p["result"]["surface"]
             if sf["hours"] != hours:
                 continue
-            eta = pd.Timestamp(p["eta"]).floor("h").isoformat()
-            hour = hours.index(eta) if eta in hours else None
+            hour = arrival_hour(sf, p["eta"])
             idx = {u["id"]: unit_base + n for n, u in enumerate(sf["units"])}
             units += [u | {"id": idx[u["id"]]} for u in sf["units"]]
             runs |= {str(idx[int(k)]): v for k, v in sf["runs"].items()}
@@ -225,6 +231,7 @@ def merge(parts, total, s=None):
         "road": road,
         "weather": weather,
         "surface": surface,
+        "approach": approach.summaries(terrain, road, surface, total),
         "focus": focus,
         "availability": availability,
         "errors": errors,
