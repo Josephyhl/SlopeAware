@@ -44,10 +44,12 @@ def test_versions():
         ice_friction="ice-exp1",
         snow_resistance="snow-exp1",
         snow_traction="v2",
+        material_map="v2",
+        signals="v2",
     )
     assert it.versions("phys-exp1", "trac-sens-low")["snow_traction"] == "trac-sens-low"
     assert it.versions("v2") == it.V2
-    for bad in (("phys-exp2", "v2"), ("phys-exp1", "nope")):
+    for bad in (("phys-exp9", "v2"), ("phys-exp1", "nope")):
         with pytest.raises(ValueError):
             it.versions(*bad)
     with pytest.raises(ValueError):

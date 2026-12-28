@@ -1,6 +1,6 @@
 """Closed deployment allowlist. Unregistered names never become default features."""
 
-from slopeaware.dataset.schema import DERIVED, INDICATORS, SPATIAL_SURFACE
+from slopeaware.dataset.schema import DERIVED, EXTENSION_7D, INDICATORS, SPATIAL_SURFACE
 
 FEATURE_ROLES = {
     "deployment": (
@@ -27,6 +27,7 @@ FEATURE_ROLES = {
         "curvature_per_m",
         *DERIVED,
         *SPATIAL_SURFACE,
+        *EXTENSION_7D,
         *INDICATORS,
         "historical_snowfall_mm",
     ),

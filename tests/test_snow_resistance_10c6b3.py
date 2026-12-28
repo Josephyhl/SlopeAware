@@ -32,7 +32,7 @@ def _script():
 def test_models_and_identity():
     assert sr.model("v2") is None
     with pytest.raises(ValueError):
-        sr.model("snow-exp2")
+        sr.model("snow-exp9")
     with pytest.raises(ValueError):
         sr.SnowExp("x", resistance="v2", bound=True)
     saved = (monte_carlo._snow_draws, monte_carlo.operating_balance, monte_carlo.targets)

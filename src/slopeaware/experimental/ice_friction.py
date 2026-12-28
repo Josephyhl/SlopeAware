@@ -12,7 +12,13 @@
 3. Rows are whole-vehicle mean ABS decelerations: no separate ABS efficiency. No extra wet-ice
    factor: the near-0 C pairs are melting ice. Devices keep their v2 ratio to the base tyre.
 
-Evidence and its limits: docs/ice_friction_10c6b2.md.
+"ice-exp1.1" (Phase 10C.6D) adds all-season and all-weather cold-ice levels from same-session
+ratios to winter tyres (RATIOS): central = ice-exp1 winter central x median per-test ratio; band =
+winter central x the lowest and highest ratio (raised to 1.0 where qualitative sources report
+parity), at least +/-30 %. Snow chains and socks keep their v2 ratio to the all-season row.
+Assumption: near-freezing ratios transfer to the cold level.
+
+Evidence and its limits: docs/ice_friction_10c6b2.md, docs/dataset_readiness_10c6d.md.
 """
 
 import json
@@ -67,6 +73,43 @@ WARM_PAIRS = {
     ),
     "studded": ((0.88, "Vi Bilagare 2010 studded, +1 vs -2 C [full]"),),
 }
+
+
+@dataclass(frozen=True)
+class Ratio:
+    """Mean ABS ice deceleration of `tire` / the same test's winter tyres (low, mid, high)."""
+
+    tire: str
+    low: float
+    mid: float
+    high: float
+    source: str
+
+
+# Quantified same-session ratios (docs/ice_friction_evidence_10c6b2.md section 1; my calc from
+# reported distances). Mid is against the test's winter tyres taken together.
+RATIOS = (
+    Ratio("all_season", 0.78, 0.78, 0.78, "JAF 2017 ice slab, studless [full]"),
+    Ratio("all_season", 0.73, 0.84, 0.98, "Vi Bilagare AS vs Nordic and CE winter [snippet]"),
+    Ratio("all_season", 0.61, 0.71, 0.84, "Tire Rack 2026, 12 mph [snippet]"),
+    Ratio("all_season", 0.65, 0.65, 0.65, "Tire Rack 2012 Civic [snippet]"),
+    Ratio("all_season", 0.53, 0.53, 0.53, "Tire Rack 2008 [snippet]"),
+    Ratio("all_season", 0.60, 0.60, 0.60, "Consumer Reports rink, vs best winter [snippet]"),
+    Ratio("all_season", 0.33, 0.33, 0.33, "TM 2008 via VTT, CE all-season vs Nordic [secondary]"),
+    Ratio("all_weather", 0.67, 0.78, 0.90, "Tire Rack 2026, 12 mph, studless refs [snippet]"),
+    Ratio("all_weather", 0.50, 0.50, 0.50, "Tyre Reviews 2024 Nordic test, vs best [snippet]"),
+)
+# Qualitative reports of parity with a winter tyre on ice (no numbers): the band reaches 1.0.
+PARITY = {
+    "all_weather": (
+        "Eddie SAE 940724: summer, all-weather and winter 'very similar' on smooth ice [abstract]",
+        "Tyre Reviews 2024 SUV all-season test: CrossClimate 2 beat the winter ref in some ice "
+        "tests [snippet]",
+        "Tyre Reviews 2026 Michelin range test: CrossClimate 3 'right with' Alpine on ice "
+        "[snippet]",
+    ),
+}
+MINIMUM_TESTS = 2
 MINIMUM_POINTS = 3
 ONSET_C = -3.0
 WIDE = (-90.0, 60.0)  # stands in for "no domain" so a curve can be attached
@@ -90,12 +133,30 @@ def derived_braking(points=COLD, minimum=MINIMUM_POINTS):
     return out
 
 
-def _exp1():
+def ratio_braking(winter, ratios=RATIOS, parity=PARITY, minimum=MINIMUM_TESTS):
+    """Cold-ice braking bands for categories with enough same-session ratios to winter."""
+    out = {}
+    for tire in sorted({r.tire for r in ratios}):
+        rs = [r for r in ratios if r.tire == tire]
+        if len(rs) < minimum:
+            continue
+        c = round(winter * median(r.mid for r in rs), 3)
+        hi = max(max(r.high for r in rs), 1.0 if parity.get(tire) else 0.0)
+        lo = min(r.low for r in rs)
+        out[tire] = (min(round(winter * lo, 3), round(0.7 * c, 3)), c,
+                     max(round(winter * hi, 3), round(1.3 * c, 3)))  # fmt: skip
+    return out
+
+
+def _exp1(name="ice-exp1", ratios=False):
     warm = {k: round(median(r for r, _ in v), 2) for k, v in WARM_PAIRS.items()}
-    return IceModel("ice-exp1", derived_braking(), warm)
+    braking = derived_braking()
+    if ratios:
+        braking = ratio_braking(braking["winter"][1]) | braking
+    return IceModel(name, braking, warm)
 
 
-MODELS = {"v2": None, "ice-exp1": _exp1()}
+MODELS = {"v2": None, "ice-exp1": _exp1(), "ice-exp1.1": _exp1("ice-exp1.1", ratios=True)}
 CONFIG_KEYS = {"base", "label_rules", "vehicle_dynamics", "ice_friction", "description", "status"}
 
 
@@ -136,10 +197,16 @@ def table(base, m):
         key = (p.tire_type, p.material.value, p.device)
         band = p.band
         level = m.braking.get(p.tire_type)
-        if level and p.device == "none" and key[1] == "asphalt":
+        base_key = (p.tire_type, key[1], "none")
+        if level and key[1] == "asphalt" and base_key in ref:
             lo, c, hi = level
-            d = c if p.direction == "braking" else p.band.central * c / ref[key]
-            band = Band(d, min(d, d * lo / c), max(d, d * hi / c))
+            if p.device == "none":
+                d = c if p.direction == "braking" else p.band.central * c / ref[key]
+                band = Band(d, min(d, d * lo / c), max(d, d * hi / c))
+            else:  # devices keep their v2 ratio to the base tyre
+                k = c / ref[base_key]
+                band = Band(*(None if v is None else v * k for v in (
+                    p.band.central, p.band.lower_bound, p.band.upper_bound)))  # fmt: skip
         warm = m.warm["studded" if p.tire_type == "studded_winter" else "non_studded"]
         domain = p.temperature_range_c or WIDE
         rows.append(

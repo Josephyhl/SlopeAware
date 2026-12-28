@@ -17,6 +17,7 @@ from pyproj import Geod, Transformer
 from ..elevation.dem import sample_corridor, usgs_3dep_sources
 from ..elevation.processing import process_profile
 from ..elevation.structures import structure_spans
+from ..roads.access import osm_private
 from ..roads.osm import length_m, material, width_basis
 from ..roads.surface import SurfaceMaterial
 
@@ -299,14 +300,13 @@ def describe(edge, infer=False):
         and pavement != "unpaved"
     ):
         m, pavement, source = SurfaceMaterial.ASPHALT, "paved", "class_default"
-    private = t.get("access") in ("private", "no", "customers") or t.get("service") == "driveway"
     return dict(
         material=m.value,
         pavement=pavement,
         highway=edge["highway"],
         width_m=length_m(t.get("width")) if width_basis(t) == "carriageway" else None,
         lanes=int(t["lanes"]) if t.get("lanes", "").isdigit() and int(t["lanes"]) > 0 else None,
-        private=bool(private or edge["highway"] == "track"),
+        private=osm_private(t, edge["highway"]),
         bridge=t.get("bridge", "no") != "no" or t.get("tunnel", "no") != "no",
         oneway=t.get("oneway"),
         maxspeed=t.get("maxspeed"),

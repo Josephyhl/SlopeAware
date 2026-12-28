@@ -13,6 +13,7 @@ from scipy.ndimage import gaussian_filter1d
 
 from ..dataset.features import SPATIAL, extract, pilot_inputs
 from ..dataset.kinematics import geometry_features, kinematic_features
+from ..roads.access import ownership
 from ..roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
 from ..roads.maintenance import MaintenanceObservation, MaintenancePolicy
 from ..roads.route_attributes import ROAD_TYPES, carriageway
@@ -117,7 +118,7 @@ def geometry(d, x, y):
 def _interval(row, a, b, scenario_obs):
     w = row["winter"]
     policy = w["winter_maintenance_policy"]
-    private = {"private": True, "state": False, "municipal": False}.get(w["responsibility"])
+    private = ownership(row)
     if policy is None and private is not True:
         policy = True  # training convention: public roads always had a winter policy
     return RoadInterval(
@@ -189,6 +190,9 @@ def windows(d, rows, controls, unit_at, window_m=WINDOW_M, edges=None):
                 {r["material"] for r in sec_rows} - TRAINED_MATERIALS - {"unknown"}
             ),
             "traffic_signals": sum(c["kind"] == "traffic_signals" for c in here),
+            "signal_positions_m": tuple(
+                sorted({round(c["at_m"] - a, 3) for c in here if c["kind"] == "traffic_signals"})
+            ),
             "right_of_way_width_share": share(lambda r: r.get("width_basis") == "right_of_way"),
         }
         out.append(Window(n, a, b, sec_rows, cuts, sec_units, stops, info))

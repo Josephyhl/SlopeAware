@@ -22,6 +22,15 @@ way trials that the evidence cannot resolve are counted:
 
 The draws reuse the v2 uniforms, so v2 and snow-exp1 runs of one scenario are paired.
 Evidence and limits: docs/deep_snow_10c6b3.md.
+
+"snow-exp2" (Phase 10C.6D) is snow-exp1 plus a fresh-snow density scenario per configuration,
+drawn from its simulation seed: light 60-100, typical 100-150 or dense 150-300 kg/m3 (prior
+0.35 / 0.40 / 0.25, an assumption; ranges from Judson & Doesken 2000, Helfricht 2018 and JSSI,
+docs/dataset_readiness_10c6d.md). The surface model's snow water equivalent is kept and the loose
+depth becomes SWE / density, so density enters the drag, sinkage, multipliers and the evidence
+domain. The packed store (traffic-compacted, 430-490 kg/m3) keeps its density-independent drag.
+No settling or metamorphism is modelled. Density is not an ML feature: live inference does not
+observe it, so labels are marginal over this prior.
 """
 
 import json
@@ -34,6 +43,7 @@ from unittest import mock
 import numpy as np
 
 from slopeaware.dataset import generation
+from slopeaware.dataset.sampling import seed
 from slopeaware.risk import monte_carlo
 from slopeaware.risk.constraints import CATEGORIES, State
 from slopeaware.vehicle.sensitivity import scaled_state
@@ -59,6 +69,31 @@ RADIUS_M = {
 BASE = SnowModel("synthetic_depth", k_underbody=0.1)  # the 50k label snow model
 
 
+DENSITY_CLASSES = (
+    ("light", 0.35, (60.0, 100.0)),
+    ("typical", 0.40, (100.0, 150.0)),
+    ("dense", 0.25, (150.0, 300.0)),
+)
+PACKED_DENSITY = (430.0, 490.0)  # documented only: the packed drag does not use it
+
+
+def density_draw(m, simulation_seed):
+    """(class, kg/m3) of one configuration's fresh snow; None when m has no density classes."""
+    if not m or not m.density_classes:
+        return None
+    rng = np.random.default_rng(seed(int(simulation_seed), 0, 97))
+    names, weights, ranges = zip(*m.density_classes, strict=True)
+    i = rng.choice(len(names), p=np.asarray(weights) / sum(weights))
+    low, high = ranges[i]
+    return names[i], round(float(rng.uniform(low, high)), 1)
+
+
+def density_metadata(draw):
+    if draw is None:
+        return {}
+    return {"snow_density_class": draw[0], "snow_density_kg_m3": draw[1]}
+
+
 @dataclass(frozen=True)
 class SnowExp:
     name: str
@@ -74,6 +109,7 @@ class SnowExp:
     max_depth_cm: float = 37.0
     max_density: float = 300.0
     max_excess_cm: float = 14.0
+    density_classes: tuple = ()  # (name, weight, (low, high)) per fresh-snow class
 
     def __post_init__(self):
         if self.resistance not in ("v2", "exp1") or self.trial_rule not in (
@@ -91,6 +127,7 @@ MODELS = {
     "snow-exp1-drag": SnowExp("snow-exp1-drag", bound=False, trial_rule="v2"),
     "snow-exp1-unbounded": SnowExp("snow-exp1-unbounded", bound=False),
     "snow-exp1-trials": SnowExp("snow-exp1-trials", resistance="v2", bound=False),
+    "snow-exp2": SnowExp("snow-exp2", density_classes=DENSITY_CLASSES),
 }
 CONFIG_KEYS = {
     "base",
@@ -180,10 +217,11 @@ def uniforms(drawn, base=BASE):
     return tuple(float(np.clip(x, -1, 1)) for x in u)
 
 
-def snow_draws(m, vehicle_type, base=BASE):
+def snow_draws(m, vehicle_type, base=BASE, density=None):
     """Replacement for monte_carlo._snow_draws: (coeff, start, remaining) per trial and interval.
 
     With m.bound, unsupported entries are masked and hold the lower bound; otherwise they are NaN.
+    `density` (kg/m3) replaces the surface model's fresh density at constant SWE.
     """
     radius = RADIUS_M[vehicle_type]
 
@@ -196,11 +234,15 @@ def snow_draws(m, vehicle_type, base=BASE):
             u = uniforms(drawn, base)
             for i, interval in enumerate(intervals):
                 state = scaled_state(interval.state, depth) if depth != 1 else interval.state
+                rho = state.parameters.fresh_density_kg_m3
+                loose = state.fresh_snow_depth_cm or 0.0
+                if density is not None:
+                    loose, rho = loose * rho / density, density
                 d = drag(
                     m,
-                    state.fresh_snow_depth_cm or 0.0,
+                    loose,
                     state.packed_snow_depth_cm or 0.0,
-                    state.parameters.fresh_density_kg_m3,
+                    rho,
                     gap,
                     radius,
                     u,
@@ -271,19 +313,21 @@ def known_exceedance(inner):
 
 
 @contextmanager
-def applied(name, vehicle, base=BASE):
+def applied(name, vehicle, base=BASE, density=None):
     """Patch the label Monte Carlo for one simulation of `vehicle`; "v2" changes nothing."""
     m = model(name)
     if m is None:
         yield
         return
+    if bool(m.density_classes) != (density is not None):
+        raise ValueError(f"{name} needs a density draw exactly when it has density classes")
     holder = {}
     with ExitStack() as stack:
         patch = stack.enter_context
         if m.resistance == "exp1":
             patch(
                 mock.patch.object(
-                    monte_carlo, "_snow_draws", snow_draws(m, vehicle.vehicle_type, base)
+                    monte_carlo, "_snow_draws", snow_draws(m, vehicle.vehicle_type, base, density)
                 )
             )
         if m.bound:
@@ -323,12 +367,13 @@ def run_one(cfg, row, road):
     keys = ("label_rules", "vehicle_dynamics", "ice_friction", "snow_resistance")
     names = {k: cfg.get(k, "v2") for k in keys}
     vehicle = _Vehicle(row)
+    draw = density_draw(model(names["snow_resistance"]), row["simulation_seed"])
     with (
         applied_rules(rule(names["label_rules"])),
         applied_dynamics(names["vehicle_dynamics"], vehicle),
         applied_ice(names["ice_friction"]),
-        applied(names["snow_resistance"], vehicle),
+        applied(names["snow_resistance"], vehicle, density=draw and draw[1]),
     ):
         out = generation.run_one(cfg, row, road)
-    out["metadata"] |= names
+    out["metadata"] |= names | density_metadata(draw)
     return out

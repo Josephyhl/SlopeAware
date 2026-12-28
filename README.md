@@ -684,6 +684,34 @@ The report is [docs/integrated_physics_10c6c.md](docs/integrated_physics_10c6c.m
 
   Runtime: 0.22 s per configuration, about 65–80 min for 100k on 7 workers (1.5–2.5 h with last-mile oversampling).
 
+### Final physics and dataset readiness (Phase 10C.6D)
+
+The report is [docs/dataset_readiness_10c6d.md](docs/dataset_readiness_10c6d.md). Experimental: production defaults, the live default, frozen artifacts and existing datasets are unchanged. No model was retrained and the 100k dataset was not generated.
+
+- **Configuration.** `phys-exp2` (`src/slopeaware/experimental/integrated.py`) is phys-exp1 plus four changes:
+  - `ice-exp1.1`: all-season and all-weather ice levels from paired same-session ratios to winter tyres;
+  - `snow-exp2`: fresh-snow density classes (light / typical / dense) at constant SWE;
+  - `map-exp1`: material mappings, labelled `mapped_*` and kept apart from measured rows;
+  - `sig-exp1`: traffic signals as stops with probability 0.5, in the label only.
+
+  phys-exp1 is unchanged.
+- **Tyres.** No ranking was imposed. All-weather no longer beats winter tyres on ice (54 → 0 controlled cells). All-season and all-weather now sit slightly below summer, inside overlapping bands; this is stated, not fixed.
+- **Materials.**
+  - Concrete, compacted, fine gravel, dirt, ground and gravel now have cover, tyre-transfer, equivalence or paved mappings, each flagged as an assumption.
+  - Wet unpaved, sand and paving stones stay unsupported.
+  - Pilot eligibility: driveway 54 → 94 %, private 45 → 96 %, unpaved 21 → 93 %; existing labels unchanged.
+- **Snow density.** Enters drag, sinkage and the evidence domain. Labels move little because drag depends on SWE in the linear range. Live labels are marginal over the class prior.
+- **Packed snow.** Never produced: compaction is off in both the training and the live reconstruction.
+- **Consistency.**
+  - One OSM ownership rule (`roads/access.py`). The live default stays VTrans; switch to `"osm"` with a new model.
+  - Signal positions recovered from OSM.
+  - Feature version `7D` adds fresh/packed depth and signal features through one extractor for training and live.
+- **Generator.** `src/slopeaware/dataset/integrated_generation.py` (`igen-1`, `configs/experimental/dataset_phys_exp2_pilot.json`):
+  - rebuilds the 50k rows exactly;
+  - checkpointed, fingerprinted and resumable.
+- **Pilot** (4,077 weighted configurations): eligibility 72.8 % (v2) → 75.9 % (phys-exp1) → 95.6 % (phys-exp2); phys-exp2 vs phys-exp1 +0.015 (CI 0.010–0.020), almost all from ice-exp1.1. 7C features equal the 50k in every row.
+- **100k.** 26.6 configurations/s on 7 workers: about 1.1–1.5 h, 2.3 GiB peak, about 2 GiB on disk. Decided after review: compaction stays off and the ice-exp1.1 coefficients are kept with their documented uncertainty. Generation is paused.
+
 ## Limitations
 
 In the offline demo the weather is a saved snapshot, not live data; live analyses retrieve it per request but are still model output, not road observations. Model history is not an observation, ERA5 is a coarse 0.1° cell at about 470 m, Open-Meteo has no freezing rain, NWS precipitation comes in 6 h blocks split evenly across hours, and the nearest station does not report snowfall. Forecasts alone cannot establish whether a road is icy, plowed, or passable, and a maintenance policy does not say when a road was last treated. Terrain data can also misrepresent the driving surface on bridges and in tunnels. The surface reconstruction is uncalibrated: there are no road observations, so its ranges are scenario ranges, not confidence intervals. The model has no longwave radiation, conduction, traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and the grid cells do not match the road elevation. The frozen model inherits all of this and adds its own error. Its window error on real routes is about three times its synthetic test error, it assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or untrained surfaces. Any estimates should be used for trip planning alongside current road reports and local advisories.

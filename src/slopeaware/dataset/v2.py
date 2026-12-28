@@ -918,7 +918,7 @@ META = (
 )
 
 
-def write(folder, key, plan, cfg):
+def write(folder, key, plan, cfg, extra_meta=()):
     """Stream the final tables from the batch files, one batch in memory at a time."""
     ids = {r["scenario_id"] for r in plan}
     where, diag_cols, _ = scan(folder, key, ids, [Path(f) for f in cfg.get("reuse", ())])
@@ -926,7 +926,7 @@ def write(folder, key, plan, cfg):
     if missing:
         raise ValueError(f"{len(missing)} scenarios have no result")
     by_id = {r["scenario_id"]: r for r in plan}
-    meta_cols = [*dict.fromkeys(c for r in plan for c in r), *META]
+    meta_cols = [*dict.fromkeys(c for r in plan for c in r), *META, *extra_meta]
     columns = {
         "features": list(schema(cfg)),
         "local": list(LOCAL),
