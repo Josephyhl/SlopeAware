@@ -206,6 +206,27 @@ def test_gravel_or_dirt_without_snow_is_outside_unless_training_had_it(monkeypat
     assert status(bare) == ("supported", [])
 
 
+def test_chains_on_ice_need_snow_but_socks_do_not(monkeypatch):
+    devices = {("all_season", d) for d in ("snow_chains", "snow_socks")}
+    support = {"combinations": devices, "device_bare_max": 0.0, "device_asphalt_min": 1.0}
+    monkeypatch.setattr(DOM, "attrs", support)
+
+    def reasons(device, **states):
+        row = dict.fromkeys(("dry", "wet", "icy", "snow_covered"), 0.0) | states
+        row = {f"estimated_{k}_ratio": v for k, v in row.items()} | {"asphalt_ratio": 1.0}
+        vehicle = VEHICLE | {"traction_device": device}
+        return [m for _, m in frozen.vehicle_check(vehicle, row, DOM)]
+
+    for snow in (0.0, 0.9):  # no training road had any ice outside the snow
+        [reason] = reasons("snow_chains", icy=1.0, snow_covered=snow)
+        assert "no road in the training dataset" in reason
+    assert reasons("snow_chains", icy=1.0, snow_covered=1.0) == []
+    assert reasons("snow_socks", icy=1.0) == []
+    assert reasons("snow_chains") == []  # an unknown surface is not called ice
+    [bare] = reasons("snow_chains", icy=0.5, dry=0.5)
+    assert "50% is bare" in bare
+
+
 @needs_release
 def test_release_checksums_and_schema_are_enforced(tmp_path, monkeypatch):
     _, used, info = frozen.release()
