@@ -181,7 +181,10 @@ class FakePool:
 @pytest.fixture
 def windows(monkeypatch):
     """Three fake windows; the summary only counts what was simulated."""
-    items = [(dict(part=0, window=i, vehicle=0), f"payload-{i}") for i in range(3)]
+    items = [
+        (dict(part=0, window=i, span=(i, i + 1), materials=["asphalt"], vehicle=0), f"payload-{i}")
+        for i in range(3)
+    ]
     monkeypatch.setattr(rs, "tasks", lambda parts, total, request, only=None: items)
     monkeypatch.setattr(rs, "combine", lambda done, request, total, basic: {"n": len(done)})
 

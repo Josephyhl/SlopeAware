@@ -103,7 +103,6 @@ def _terrain(d, z, grade, known):
         "net_grade_pct": 100 * (z[last] - z[first]) / (d[last] - d[first]),
         "elevation_gain_m": sum(p["elevation_gain_m"] for p in parts),
         "elevation_loss_m": sum(p["elevation_loss_m"] for p in parts),
-        "end_elevation_m": z[last],
     }
 
 

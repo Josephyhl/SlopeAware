@@ -370,8 +370,7 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
             whole = overall not in BLOCKING
             completeness = float(min(complete[(n, scenario, 10.0, w.index)] for w in windows))
             usable &= speed_ok
-            merged = _merge(reasons)
-            place = {_same(r): i for i, r in enumerate(merged)}
+            merged, place = merge_reasons(reasons)
             stopped = [] if speed_ok else [place["outside", OTHER_SPEED]]
             scenarios.append(
                 {
@@ -388,7 +387,7 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
                             "status": status[i],
                             "value": float(values[i]) if usable[i] else None,
                             "smoothing_spread": round(float(spreads[i]), 3),
-                            "reasons": [*stopped, *(place[_same(r)] for r in own[i])],
+                            "reasons": [*stopped, *(place[same_reason(r)] for r in own[i])],
                         }
                         for i, w in enumerate(windows)
                     ],
@@ -449,14 +448,17 @@ def _partial(windows, values, usable, own):
     }
 
 
-def _same(reason):
+def same_reason(reason):
+    """What two reasons have in common when they differ only in the place."""
     return reason["status"], reason["message"]
 
 
-def _merge(reasons):
-    """One entry per message, listing every place it applies."""
+def merge_reasons(reasons):
+    """One entry per message, worst first, listing every place it applies; and the position of
+    each entry by `same_reason`."""
     merged = {}
     for r in reasons:
-        merged.setdefault(_same(r), r | {"where": []})["where"].append(r["where"])
+        merged.setdefault(same_reason(r), r | {"where": []})["where"].append(r["where"])
     order = sorted(merged.values(), key=lambda r: -STATUSES.index(r["status"]))
-    return [r | {"where": ", ".join(dict.fromkeys(r["where"]))} for r in order]
+    out = [r | {"where": ", ".join(dict.fromkeys(r["where"]))} for r in order]
+    return out, {same_reason(r): i for i, r in enumerate(out)}

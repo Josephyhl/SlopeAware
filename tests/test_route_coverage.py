@@ -30,10 +30,26 @@ def scenario(out, vehicle=VEHICLE):
 
 
 def assert_accounts_for_all(coverage, total):
+    """The sections follow one another without gap or overlap from the start to the end."""
     parts = coverage["sections"]
-    assert parts[0]["start_m"] == 0 and parts[-1]["end_m"] == pytest.approx(total, abs=1)
-    assert all(a["end_m"] == pytest.approx(b["start_m"]) for a, b in zip(parts, parts[1:]))
-    assert sum(c["m"] for c in coverage["classes"].values()) == pytest.approx(total, abs=1)
+    assert parts[0]["start_m"] == 0 and parts[-1]["end_m"] == total
+    assert all(a["end_m"] == b["start_m"] for a, b in zip(parts, parts[1:]))
+    assert all(p["end_m"] > p["start_m"] for p in parts)
+    assert sum(c["m"] for c in coverage["classes"].values()) == pytest.approx(total, abs=0.5)
+
+
+def test_a_window_cut_to_less_than_a_metre_leaves_no_gap():
+    def part(lo, core, edges):
+        wins = [
+            model.Window(n, a, b, [], [], [], (), {})
+            for n, (a, b) in enumerate(zip(edges, edges[1:]))
+        ]
+        return {"lo": lo, "core": core, "inputs": {"windows": wins}}
+
+    first = part(0.0, (0.0, 1000.6), (0.0, 1000.0, 2000.0))
+    second = part(500.0, (1000.6, 3000.0), (0.0, 501.0, 2500.0))
+    shown = [w for p in (first, second) for w in section_estimates.section_windows(p, 3000.0)]
+    assert [(w.start_m, w.end_m) for w in shown] == [(0.0, 1000.6), (1000.6, 3000.0)]
 
 
 def test_a_long_gap_costs_only_its_own_length():

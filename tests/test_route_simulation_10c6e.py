@@ -109,7 +109,8 @@ def test_vehicles_are_compared_on_common_windows():
               length_m=1000.0)  # fmt: skip
     bad = ok | dict(quality="unresolved", unsupported="unknown material")
     w = lambda i, v: dict(part=0, window=i, start_m=1000.0 * i, end_m=1000.0 * (i + 1),  # noqa: E731
-                          lo=0.0, k=1.0, core=(0.0, 2000.0), vehicle=v)  # fmt: skip
+                          lo=0.0, k=1.0, core=(0.0, 2000.0), materials=["asphalt"],
+                          vehicle=v)  # fmt: skip
     items = [(w(0, 0), ok), (w(1, 0), ok), (w(0, 1), ok), (w(1, 1), bad)]
     req["trials"] = 4
     a, b = rs.combine(items, req, 2000.0)["results"]

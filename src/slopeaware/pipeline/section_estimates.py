@@ -25,15 +25,22 @@ FAILED_REASON = (
 NO_ELEVATION = "No elevation data here, so grades are unknown"
 
 
+def _in_core(part, start_m, end_m):
+    """A stretch of the part in route distance, cut at the ends of its core."""
+    a, b = part["core"]
+    return max(a, float(at(part, start_m))), min(b, float(at(part, end_m)))
+
+
 def section_windows(part, total, windows=None):
     """The part's windows that reach into its core, in route distance and cut at the core's
-    ends, so neighbouring sections tile the route without overlap. A cut window keeps the value
-    of the whole window it came from."""
+    ends, so neighbouring sections tile the route without gap or overlap. A cut window keeps the
+    value of the whole window it came from; one that leaves less than a metre goes to the next."""
     a, b = part["core"]
     out = []
     for w in part["inputs"]["windows"] if windows is None else windows:
-        s, e = max(a, float(at(part, w.start_m))), min(b, float(at(part, w.end_m)))
+        s, e = _in_core(part, w.start_m, w.end_m)
         if e - s > 1.0:
+            s, e = a if s - a <= 1.0 else s, b if b - e <= 1.0 else e
             where = {k: float(at(part, v)) for k, v in w.info.get("at_m", {}).items()}
             out.append(replace(w, start_m=s, end_m=e, info=w.info | {"at_m": where}))
     return out
@@ -46,7 +53,7 @@ def assume(parts, assumptions):
 
     out, applied = [], []
     for p in parts:
-        (a, b), lo, k = p["core"], p["lo"], p.get("k", 1.0)
+        lo, k = p["lo"], p.get("k", 1.0)
         local = [
             x | {"start_m": (x["start_m"] - lo) / k, "end_m": (x["end_m"] - lo) / k}
             for x in assumptions
@@ -54,7 +61,7 @@ def assume(parts, assumptions):
         inputs, where = model.assume(p["inputs"], local, road_limits())
         out.append(p | {"inputs": inputs})
         for x in where:
-            s, e = max(a, float(at(p, x["start_m"]))), min(b, float(at(p, x["end_m"])))
+            s, e = _in_core(p, x["start_m"], x["end_m"])
             if e > s:
                 applied.append(x | {"start_m": s, "end_m": e})
     return out, applied
@@ -64,9 +71,8 @@ def unspecified(parts):
     """Stretches known to be unpaved whose material no source names, and how certain that is."""
     out = []
     for p in parts:
-        a, b = p["core"]
         for r in p["inputs"]["source"]["rows"]:
-            s, e = max(a, float(at(p, r["start_m"]))), min(b, float(at(p, r["end_m"])))
+            s, e = _in_core(p, r["start_m"], r["end_m"])
             if r["surface_type"] != "unpaved" or r["material"] != "unknown" or e <= s:
                 continue
             if out and s - out[-1]["end_m"] < 1 and out[-1]["status"] == r["surface_status"]:
@@ -193,19 +199,11 @@ def _combine(results, total, gaps):
         ss = [next(x for x in r["scenarios"] if x["scenario"] == name) for r in results]
         status = frozen.worst([s["status"] for s in ss])
         whole = all(s["lower"] is not None for s in ss) and not gaps
-        reasons = {}
-        for s in ss:
-            for r in s["reasons"]:
-                k = (r["status"], r["message"])
-                reasons.setdefault(k, r | {"where": []})["where"] += r["where"].split(", ")
-        order = sorted(reasons, key=lambda k: -frozen.STATUSES.index(k[0]))
-        place = {k: i for i, k in enumerate(order)}
-        merged = [
-            reasons[k] | {"where": ", ".join(dict.fromkeys(reasons[k]["where"]))} for k in order
-        ]
+        merged, place = frozen.merge_reasons(
+            r | {"where": w} for s in ss for r in s["reasons"] for w in r["where"].split(", ")
+        )
         values = [
-            w | {"reasons": [place[s["reasons"][i]["status"], s["reasons"][i]["message"]]
-                             for i in w["reasons"]]}
+            w | {"reasons": [place[frozen.same_reason(s["reasons"][i])] for i in w["reasons"]]}
             for s in ss for w in s["window_values"]
         ]  # fmt: skip
         usable = [w for w in values if w["value"] is not None]

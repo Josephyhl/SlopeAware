@@ -344,12 +344,10 @@ def _missing(materials, detail):
 
 
 def window(where, out, n, reason=None):
-    """One window as the results list it: its rate with the interval, and what limits it."""
+    """One window as the results list it: its rate with the interval, or why it has none."""
     rate = _route([(where, out)], n)["route"] if out and "bits" in out else {}
-    by = {k: out["rates"][k] or 0.0 for k in CATEGORIES} if rate else {}
-    top = max(by, key=by.get) if any(by.values()) else None
     detail = (out or {}).get("unsupported") or (out or {}).get("error") or ""
-    missing = _missing(where.get("materials", ()), detail) if reason == "unresolved" else ""
+    missing = _missing(where["materials"], detail) if reason == "unresolved" else ""
     return dict(
         start_m=round(where["start_m"], 1),
         end_m=round(where["end_m"], 1),
@@ -359,7 +357,6 @@ def window(where, out, n, reason=None):
         low=rate.get("low"),
         high=rate.get("high"),
         evaluable=rate.get("evaluable"),
-        kind=top,
         text=missing or UNSUPPORTED.get(reason),
         detail=" | ".join(dict.fromkeys(detail.split(" | ")))[:160],
     )
@@ -518,5 +515,5 @@ def request_key(analysis_id, request):
 
 def task_key(analysis_id, where, payload_request):
     """Cache key of one window and vehicle under one surface and trial count."""
-    road = [where["part"], where.get("span") or where["window"], where.get("materials")]
+    road = [where["part"], where["span"], where["materials"]]
     return json.dumps([analysis_id, *road, payload_request], sort_keys=True)
