@@ -299,10 +299,21 @@ def vehicle_check(v, row, dom):
         out.append(
             (
                 "outside",
-                f"{label(device).capitalize()} were only simulated on fully snow- or ice-covered "
-                f"roads; {bare:.0%} is bare",
+                f"{label(device).capitalize()} were only simulated on fully snow-covered roads; "
+                f"{bare:.0%} is bare",
             )
         )
+    elif (
+        device == "snow_chains"
+        and row["estimated_icy_ratio"] > 0
+        and row["estimated_snow_covered_ratio"] < 1 - 1e-9
+    ):
+        # Temporary, until a model is trained on it. Socks lack it too, but the evidence that the
+        # model fails there is mixed (docs/model_applicability.md).
+        text = (
+            "Snow chains on ice without snow: no road in the training dataset had this combination"
+        )
+        out.append(("outside", text))
     if row["asphalt_ratio"] < support["device_asphalt_min"] - 1e-9:
         out.append(("outside", f"{label(device).capitalize()} were only simulated on asphalt"))
     return out
