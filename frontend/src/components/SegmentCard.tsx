@@ -1,11 +1,11 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
-import { COVERAGE_COLOR, type JudgedSection } from "../lib/coverage";
+import type { JudgedSection } from "../lib/coverage";
 import { grade, label, pct, span } from "../lib/format";
 import { accessCategory, classCategory, materialCategory, roadClass, surfaceEvidence, winterCategory } from "../lib/road";
 import type { Segment } from "../types";
 import { CONDITION, fmtCm, fmtMm, fmtRange, MAINTENANCE_LABEL } from "../lib/surface";
-import { SectionFacts } from "./Coverage";
+import { CoverageDot, SectionFacts } from "./Coverage";
 import { EstimateBadge, RealBadge, SeverityDot } from "./ui";
 
 type Value = ReactNode | null;
@@ -90,7 +90,7 @@ export default function SegmentCard({ segment, sections, demand, onClose }: { se
       {sections.map((s) => (
         <div key={s.startM} className="mt-3 rounded-xl bg-canvas px-3 py-2 text-[11.5px]">
           <div className="mb-0.5 flex items-center gap-1.5 text-[12px] font-semibold text-navy">
-            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: COVERAGE_COLOR[s.cls] }} aria-hidden />
+            <CoverageDot cls={s.cls} />
             {s.label}
             {sections.length > 1 && <span className="font-normal text-slate-500">km {span(s.startM, s.endM)}</span>}
           </div>

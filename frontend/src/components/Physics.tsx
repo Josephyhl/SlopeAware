@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { label, pct, rate, share, span } from "../lib/format";
 import type { Assumption, ForecastProvider, PhysicsService, SimCategory, SimRate, SimCondition, SimDensity, SimProgress, SimSection, SimSurface, SimTrials, SimulationResult, SimVehicleResult } from "../services/types";
 import type { Vehicle } from "../types";
+import { NO_ASSUMPTIONS } from "./Assumptions";
 import { scenarioLabel } from "./ModelCard";
 import { VEHICLE_OPTIONS, VehicleSelect, vehicleSummary } from "./Planner";
 import { Bar, Chips, Segmented, Select, SimBadge } from "./ui";
@@ -65,8 +66,6 @@ interface Settings {
 }
 const DEFAULTS: Settings = { mode: "reconstructed", scenario: "none", density: "typical", condition: "ice", depth: 10, rho: 120, others: [], trials: 500 };
 
-const NONE: Assumption[] = [];
-
 /** Settings and results per analysis, kept when the panel remounts (layout or model switch). */
 const MEMORY = new Map<string, { settings: Settings; results: Map<string, SimulationResult>; last: SimulationResult | null }>();
 function memory(analysisId: string) {
@@ -84,7 +83,7 @@ export default function PhysicsPanel({
   analysisId,
   vehicle,
   provider,
-  assumptions = NONE,
+  assumptions = NO_ASSUMPTIONS,
   customEvents,
   onResult,
   onFocusRange,
@@ -258,7 +257,7 @@ export default function PhysicsPanel({
           <AlertTriangle size={14} className="mt-px shrink-0" /> {state.message}
         </p>
       )}
-      {shown && !running && <Results result={shown} stale={stale} onFocusRange={onFocusRange} />}
+      {shown && !running && <Results result={shown} stale={stale} assumed={assumptions.length > 0} onFocusRange={onFocusRange} />}
     </section>
   );
 }
@@ -297,13 +296,14 @@ function whyNot(r: SimVehicleResult, s: SimSection) {
   return [...new Set(own.length ? own : s.reasons)].join(". ") || "Not simulated";
 }
 
-function Results({ result, stale, onFocusRange }: { result: SimulationResult; stale: boolean; onFocusRange?: (a: number, b: number) => void }) {
+function Results({ result, stale, assumed, onFocusRange }: { result: SimulationResult; stale: boolean; assumed: boolean; onFocusRange?: (a: number, b: number) => void }) {
   const first = result.results[0];
   const route = first.route.route;
   const unsupported = first.coverage.sections.filter((s) => s.status === "unsupported");
   return (
     <div className={`space-y-3 border-t border-slate-100 pt-3 ${stale ? "opacity-60" : ""}`} data-testid="physics-results">
       {stale && <p className="text-[11px] text-amber-700">Settings changed. Run again to update.</p>}
+      {!stale && assumed && <p className="text-[11px] text-slate-600">Rests on what you assumed about the road.</p>}
       <div className="flex items-end justify-between gap-3">
         <div>
           <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Any limit exceeded</div>

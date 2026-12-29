@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo, useSyncExternalStore } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, usePlotArea, XAxis, YAxis } from "recharts";
 import type { RequestState } from "../hooks/useRequest";
+import type { Span } from "../lib/coverage";
 import { span } from "../lib/format";
 import type { Hover } from "../lib/hover";
 import type { SpeedMode, SpeedProfile, StructureSpan } from "../services/types";
@@ -45,7 +46,7 @@ interface Props {
   structures?: StructureSpan[];
   selectedSegment: number | null;
   /** The stretch chosen in a list; the profile zooms to it. */
-  range?: { startM: number; endM: number } | null;
+  range?: Span | null;
   onClearRange?: () => void;
   metric: Metric;
   hover: Hover;

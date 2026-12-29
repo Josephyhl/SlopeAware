@@ -35,7 +35,7 @@ export const worst = (xs: Applicability[]) => xs.reduce<Applicability>((a, b) =>
 const span = (lower: number, upper: number) => (rate(lower) === rate(upper) ? rate(lower) : `${rate(lower)}–${rate(upper)}`);
 export const bounds = (s: ModelScenario) => (s.lower === null || s.upper === null ? null : span(s.lower, s.upper));
 /** The largest single-window value: shown instead of route bounds until those are validated. */
-export const largest = (s: ModelScenario) => (s.lower === null ? null : pct(s.lower));
+export const largest = (s: ModelScenario) => (s.lower === null ? null : rate(s.lower));
 
 const km = (m: number) => (m / 1000).toFixed(1);
 

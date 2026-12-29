@@ -426,7 +426,6 @@ export interface ApproachSurface {
   iceMm: [number, number] | null;
   waterMm: [number, number] | null;
   temperatureC: [number, number] | null;
-  unknownM: number;
 }
 
 export type AnalysisMode = "full" | "mountain" | "last_mile";
@@ -557,8 +556,7 @@ export interface ModelEstimate {
   comparison: CommonCoverage[];
   /** Where the request's assumptions took effect. */
   assumed: Assumption[];
-  /** Stretches known to be unpaved whose material no source names. */
-  unspecifiedUnpaved: { startM: number; endM: number }[];
+  unspecifiedUnpaved: UnnamedStretch[];
 }
 
 export interface SimulatorCheck {
@@ -650,9 +648,14 @@ export interface Fallback {
   notRun: { windows: number; distanceM: number };
 }
 
-export interface ConditionalStretch {
+/** Unpaved road whose material no source names, and how certain it is that it is unpaved. */
+export interface UnnamedStretch {
   startM: number;
   endM: number;
+  status: "confirmed" | "inferred";
+}
+
+export interface ConditionalStretch extends UnnamedStretch {
   scenarios: { material: Material; model: { status: Applicability; value: number | null; reasons: string[] }; physics: SimWindow | null }[];
 }
 

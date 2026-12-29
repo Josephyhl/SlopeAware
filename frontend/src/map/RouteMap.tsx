@@ -3,7 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Crosshair, Layers, Minus, Palette, Plus } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { coverageCategory, type JudgedSection } from "../lib/coverage";
+import { coverageCategory, type JudgedSection, type Span } from "../lib/coverage";
 import { bounds, nearestDistance, pointAt, sliceLine } from "../lib/geo";
 import type { Hover } from "../lib/hover";
 import { CATEGORY, type Category, categoryShare, OVERLAYS, type Overlay } from "../lib/road";
@@ -30,7 +30,7 @@ interface Props {
   selectedSegment: number | null;
   hover: Hover;
   /** A stretch chosen in a list, such as the final approach. */
-  range?: { startM: number; endM: number } | null;
+  range?: Span | null;
   focus: { coordinates: LonLat[]; nonce: number } | null;
   padding: { top: number; right: number; bottom: number; left: number };
   attributionBottom: number;
@@ -39,7 +39,7 @@ interface Props {
   demand?: boolean;
   /** Live analyses: how each section was judged. */
   sections?: JudgedSection[] | null;
-  /** Stretches without a full analysis or any result, dashed on top of any overlay. */
+  /** Stretches without a result, or with one per assumed material only, dashed on top of any overlay. */
   gaps?: { startM: number; endM: number; label: string }[] | null;
   /** Legend text for the dashed gaps. */
   gapLabel?: string;
@@ -446,7 +446,7 @@ export default function RouteMap(props: Props) {
           </MapButton>
         </div>
       </div>
-      {segments && <Legend overlay={overlay} road={road} profile={props.profile} sections={props.sections ?? null} gaps={props.gaps?.length ? (props.gapLabel ?? "No full analysis or no result") : null} hotspots={!!props.hotspots?.length} style={props.legend} />}
+      {segments && <Legend overlay={overlay} road={road} profile={props.profile} sections={props.sections ?? null} gaps={props.gaps?.length ? (props.gapLabel ?? "No result, or only per material") : null} hotspots={!!props.hotspots?.length} style={props.legend} />}
       {styleError && (
         <div role="status" className="absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-white px-4 py-2 text-xs text-slate-600 shadow-float">
           {styleError}

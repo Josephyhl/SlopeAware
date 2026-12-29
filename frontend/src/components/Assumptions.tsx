@@ -1,13 +1,16 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import { km, label, span } from "../lib/format";
-import type { Assumption } from "../services/types";
+import type { Span } from "../lib/coverage";
+import type { Assumption, UnnamedStretch } from "../services/types";
 import type { Material } from "../types";
+import type { OnFocusRange } from "./Coverage";
 import { scenarioLabel } from "./ModelCard";
 import { DetailSection } from "./Summary";
 import { Select } from "./ui";
 
-type Span = { startM: number; endM: number };
+/** One list for "nothing assumed", so that memoized requests do not start again. */
+export const NO_ASSUMPTIONS: Assumption[] = [];
 const MATERIAL: Material[] = ["gravel", "compacted", "fine_gravel", "dirt", "ground", "asphalt", "concrete"];
 const MAINTENANCE = ["none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h"];
 const MAX = 20;
@@ -25,12 +28,12 @@ export default function Assumptions({
 }: {
   /** The stretch selected on the map or in a list. */
   stretch: Span | null;
-  unspecified: Span[];
+  unspecified: UnnamedStretch[];
   assumptions: Assumption[];
   /** Where they took effect, from the last estimate. */
   assumed: Assumption[] | null;
   onChange: (a: Assumption[]) => void;
-  onFocusRange?: (startM: number, endM: number, showMap?: boolean) => void;
+  onFocusRange?: OnFocusRange;
 }) {
   const [material, setMaterial] = useState("");
   const [maintenance, setMaintenance] = useState("");
@@ -56,6 +59,7 @@ export default function Assumptions({
               {unspecified.map((u) => (
                 <button key={u.startM} type="button" onClick={() => onFocusRange?.(u.startM, u.endM, false)} className="rounded-full bg-canvas px-2.5 py-0.5 font-medium text-navy ring-1 ring-slate-200/70 hover:text-primary">
                   km {span(u.startM, u.endM)}
+                  {u.status === "inferred" && " (inferred)"}
                 </button>
               ))}
             </div>

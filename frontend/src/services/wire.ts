@@ -1,7 +1,7 @@
 // The backend's JSON and its conversion to the types of the interface.
 import { cumulativeDistance } from "../lib/geo";
 import type { LonLat, Material, Place, Route, Vehicle } from "../types";
-import type { Applicability, Approach, ApproachSurface, Assumption, Coverage, DataStatus, Fallback, ForecastProvider, ModelEstimate, ModelReason, RoadFixture, RouteSections, SimCritical, SimRate, SimSection, SimSurface, SimTrials, SimulationResult, SimVehicleResult, SimWindow, SurfacePlace, SurfaceSnapshot, TerrainFixture, WeatherSnapshot } from "./types";
+import type { Applicability, Approach, ApproachSurface, Assumption, Coverage, DataStatus, Fallback, ForecastProvider, ModelEstimate, ModelReason, RoadFixture, RouteSections, SimCritical, SimRate, SimSection, SimSurface, SimTrials, SimulationResult, SimVehicleResult, SimWindow, SurfacePlace, SurfaceSnapshot, TerrainFixture, UnnamedStretch, WeatherSnapshot } from "./types";
 
 export interface ApiCandidate {
   lat: number;
@@ -62,6 +62,9 @@ interface ApiSpan {
 }
 const span = (x: ApiSpan) => ({ startM: x.start_m, endM: x.end_m });
 
+type ApiUnnamed = ApiSpan & Pick<UnnamedStretch, "status">;
+const unnamed = (x: ApiUnnamed): UnnamedStretch => ({ ...span(x), status: x.status });
+
 type Range = [number, number] | null;
 export interface ApiApproach extends ApiSpan {
   length_m: number;
@@ -76,7 +79,7 @@ export interface ApiApproach extends ApiSpan {
     restrictions: (ApiSpan & Pick<NonNullable<Approach["road"]>["restrictions"][number], "kind" | "value" | "source">)[];
   } | null;
   stops: { at_m: number; kind: string; grade_ahead_pct: number | null; hill_start: boolean }[];
-  surface: Partial<Record<ForecastProvider, Record<string, { snow_cm: Range; ice_mm: Range; water_mm: Range; temperature_c: Range; unknown_m: number }>>> | null;
+  surface: Partial<Record<ForecastProvider, Record<string, { snow_cm: Range; ice_mm: Range; water_mm: Range; temperature_c: Range }>>> | null;
   demanding: (ApiSpan & { factors: Approach["demanding"][number]["factors"] })[];
   missing: { what: Approach["missing"][number]["what"]; distance_m: number }[];
 }
@@ -85,7 +88,7 @@ const mapValues = <T, U>(o: Record<string, T>, f: (x: T) => U) => Object.fromEnt
 
 export function toApproach(a: ApiApproach): Approach {
   const t = a.terrain;
-  const state = (s: NonNullable<NonNullable<ApiApproach["surface"]>["nws"]>[string]): ApproachSurface => ({ snowCm: s.snow_cm, iceMm: s.ice_mm, waterMm: s.water_mm, temperatureC: s.temperature_c, unknownM: s.unknown_m });
+  const state = (s: NonNullable<NonNullable<ApiApproach["surface"]>["nws"]>[string]): ApproachSurface => ({ snowCm: s.snow_cm, iceMm: s.ice_mm, waterMm: s.water_mm, temperatureC: s.temperature_c });
   return {
     ...span(a),
     lengthM: a.length_m,
@@ -279,7 +282,7 @@ export interface ApiEstimate {
     excluded: (ApiSpan & { reasons: string[] })[];
   }[];
   assumptions?: ApiAssumption[];
-  unspecified_unpaved?: ApiSpan[];
+  unspecified_unpaved?: ApiUnnamed[];
 }
 
 export function toEstimate(e: ApiEstimate): ModelEstimate {
@@ -346,7 +349,7 @@ export function toEstimate(e: ApiEstimate): ModelEstimate {
       excluded: c.excluded.map((x) => ({ ...span(x), reasons: x.reasons })),
     })),
     assumed: (e.assumptions ?? []).map((a) => ({ ...span(a), material: a.material, maintenance: a.maintenance })),
-    unspecifiedUnpaved: (e.unspecified_unpaved ?? []).map(span),
+    unspecifiedUnpaved: (e.unspecified_unpaved ?? []).map(unnamed),
   };
 }
 
@@ -388,7 +391,7 @@ export interface ApiSimulation {
     }[];
     /** Only when the simulation was asked for what the model cannot judge. */
     coverage?: ApiCoverage;
-    conditional?: (ApiSpan & { scenarios: { material: Material; model: { status: Applicability; value: number | null; reasons: { cause: string; text: string }[] }; physics: ApiSimWindow | null }[] })[];
+    conditional?: (ApiUnnamed & { scenarios: { material: Material; model: { status: Applicability; value: number | null; reasons: { cause: string; text: string }[] }; physics: ApiSimWindow | null }[] })[];
     not_run?: { windows: number; distance_m: number };
   };
 }
@@ -437,7 +440,7 @@ export function toFallback(s: ApiSimulation): Fallback {
     coverage: toCoverage(r.coverage!),
     windows: r.results[0].windows.map(simWindow),
     conditional: (r.conditional ?? []).map((c) => ({
-      ...span(c),
+      ...unnamed(c),
       scenarios: c.scenarios.map((x) => ({
         material: x.material,
         model: { status: x.model.status, value: x.model.value, reasons: x.model.reasons.map((y) => y.text) },

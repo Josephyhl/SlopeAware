@@ -127,7 +127,7 @@ export function clipCoverage(coverage: Coverage, startM: number, endM: number): 
 
 export const coverageCategory = (s: { cls: CoverageClass; label: string }): Category => ({ key: s.cls, label: s.label, color: COVERAGE_COLOR[s.cls], unknown: false });
 
-/** Stretches the map marks: no full analysis, or a result from neither the model nor the simulator. */
+/** Stretches the map marks: no full analysis, no result, or one per assumed material only. */
 export function coverageGaps(analysis: RouteAnalysis, coverage: Coverage | null) {
   if (coverage) return coverage.sections.filter((s) => s.cls !== "supported" && s.cls !== "limited" && s.cls !== "physics");
   return (analysis.bundle.sections?.basic ?? []).map((b) => ({ startM: b.startM, endM: b.endM, cls: "basic" as const, label: b.failed ? "Analysis failed" : "Basic analysis only", reasons: [] as string[] }));

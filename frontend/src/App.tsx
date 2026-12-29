@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import Assumptions from "./components/Assumptions";
+import Assumptions, { NO_ASSUMPTIONS } from "./components/Assumptions";
 import { AnalysisBody, RouteHeader } from "./components/Analysis";
 import Compare from "./components/compare/Compare";
 import DataSources from "./components/DataSources";
@@ -23,7 +23,6 @@ import RouteMap from "./map/RouteMap";
 import type { Assumption, CustomEventInput, ModeChoice, Services, SimVehicleResult, SpeedMode } from "./services/types";
 import type { LonLat } from "./types";
 
-const NO_ASSUMPTIONS: Assumption[] = [];
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export default function App({ services, onMode }: { services: Services; onMode?: (m: Services["mode"]) => void }) {

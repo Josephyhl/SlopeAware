@@ -302,8 +302,8 @@ describe("App in live mode", () => {
         if (url === "/api/routes") return reply({ routes: [apiRoute] });
         if (url === "/api/analysis") return reply({ id: "job1", status: "running", stage: "terrain", progress: 0.35, message: null }, 202);
         if (url.endsWith("/estimate")) {
-          const { vehicles } = JSON.parse(String(init!.body));
-          return reply(model === "partial" ? partial(vehicles) : estimate(vehicles, model === "outside"));
+          const { vehicles, assumptions } = JSON.parse(String(init!.body));
+          return reply({ ...(model === "partial" ? partial(vehicles) : estimate(vehicles, model === "outside")), assumptions });
         }
         if (url.endsWith("/simulate") || url.startsWith("/api/simulation/")) return reply(simulated);
         if (url.endsWith("/status")) return reply({ id: "job1", status: analysis === "ok" ? "partial" : "failed", stage: null, progress: 1, message: analysis === "ok" ? null : "Terrain failed: no USGS 3DEP coverage" });
@@ -437,8 +437,10 @@ describe("App in live mode", () => {
     await user.selectOptions(screen.getByLabelText("Assumed material"), "gravel");
     await user.click(screen.getByRole("button", { name: "Assume this" }));
     await waitFor(() => expect(sent().at(-1)).toEqual([{ start_m: 9408, end_m: 12408, material: "gravel", maintenance: null }]));
+    expect(await screen.findByText(/^This result rests on what you assumed about the road/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove all" }));
     await waitFor(() => expect(sent().at(-1)).toEqual([]));
+    await waitFor(() => expect(screen.queryByText(/^This result rests on what you assumed/)).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "km 9.4–12.4 · show whole route" }));
     expect(screen.queryByRole("button", { name: /show whole route/ })).not.toBeInTheDocument();

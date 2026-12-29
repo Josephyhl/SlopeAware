@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { type RouteCoverage, SIMULATED_KMH } from "../hooks/useModelRequests";
 import { type CauseGroup, COVERAGE_COLOR, COVERAGE_ORDER, type JudgedSection, METHOD } from "../lib/coverage";
 import { km, label, rate, share, span } from "../lib/format";
-import type { AnalysisMode, Coverage, RouteSections, SimWindow } from "../services/types";
+import type { AnalysisMode, Coverage, CoverageClass, RouteSections, SimWindow } from "../services/types";
 import { scenarioLabel } from "./ModelCard";
 import { DetailSection } from "./Summary";
 import { Segmented } from "./ui";
@@ -29,7 +29,7 @@ export function CoverageClasses({ coverage, all = false }: { coverage: Coverage;
     <ul className="space-y-1">
       {COVERAGE_ORDER.filter((c) => coverage.classes[c] && (all || coverage.classes[c].m > 0)).map((c) => (
         <li key={c} className={`flex items-center gap-2 ${coverage.classes[c].m > 0 ? "text-slate-600" : "text-slate-400"}`}>
-          <Dot color={COVERAGE_COLOR[c]} />
+          <CoverageDot cls={c} />
           <span className="flex-1">{coverage.classes[c].label}</span>
           <span className="tabular-nums">
             {km(coverage.classes[c].m)} · {share(coverage.classes[c].share)}
@@ -40,9 +40,11 @@ export function CoverageClasses({ coverage, all = false }: { coverage: Coverage;
   );
 }
 
-const Dot = ({ color }: { color: string }) => <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />;
+export const CoverageDot = ({ cls }: { cls: CoverageClass }) => <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: COVERAGE_COLOR[cls] }} aria-hidden />;
 
 const simulated = (w: SimWindow) => `${rate(w.rate)} of trials${w.low !== null && w.high !== null ? ` (95% interval ${rate(w.low)}–${rate(w.high)})` : ""}`;
+
+const withoutRate = (w: SimWindow | null) => (w?.reason === "unresolved" ? "No friction data" : "No result");
 
 /** How a section was judged, its result by each method, and every reason that limits it. */
 export function SectionFacts({ section: s }: { section: JudgedSection }) {
@@ -55,7 +57,7 @@ export function SectionFacts({ section: s }: { section: JudgedSection }) {
       {s.conditional.map((c) => (
         <table key={c.startM} className="w-full text-left">
           <caption className="pb-0.5 text-left">
-            If km {span(c.startM, c.endM)} were of this material, all else unchanged:
+            km {span(c.startM, c.endM)} is unpaved ({c.status}). If it were of this material, all else unchanged:
           </caption>
           <thead>
             <tr className="text-[10.5px] uppercase tracking-wide text-slate-400">
@@ -69,13 +71,18 @@ export function SectionFacts({ section: s }: { section: JudgedSection }) {
               <tr key={x.material} className="align-top">
                 <th scope="row" className="pr-2 font-normal">{label(x.material)}</th>
                 <td className="pr-2" title={x.model.reasons.join(" ")}>{x.model.value === null ? "Not supported" : rate(x.model.value)}</td>
-                <td title={x.physics?.text ?? undefined}>{x.physics?.status === "simulated" ? rate(x.physics.rate) : "No friction data"}</td>
+                <td title={x.physics?.text ?? undefined}>{x.physics?.status === "simulated" ? rate(x.physics.rate) : withoutRate(x.physics)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       ))}
-      {s.conditional.length > 0 && <p>Each material is a case by itself: the results are not a range and are not averaged.</p>}
+      {s.conditional.length > 0 && (
+        <p>
+          Each material is a case by itself: the results are not a range and are not averaged. The model assumes a steady speed and the simulator a driver who
+          slows for sharp curves and stops, so the two columns can differ.
+        </p>
+      )}
       {s.reasons.map((r) => (
         <p key={r}>{r}</p>
       ))}
@@ -101,7 +108,7 @@ export function SectionList({ sections, onFocusRange }: { sections: JudgedSectio
       {sections.map((s) => (
         <li key={`${s.startM}-${s.cls}`} className="px-3 py-2">
           <RangeButton startM={s.startM} endM={s.endM} onFocusRange={onFocusRange}>
-            <Dot color={COVERAGE_COLOR[s.cls]} />
+            <CoverageDot cls={s.cls} />
             <span>
               km {span(s.startM, s.endM)} · {s.label}
             </span>
@@ -182,7 +189,8 @@ export function CoverageSection({ sections, judged, onFocusRange }: { sections: 
   const classes = judged?.coverage.classes;
   const modelShare = classes ? classes.supported.share + classes.limited.share : null;
   const physicsShare = classes?.physics?.share ?? 0;
-  const summary = [sections && `Full analysis on ${share(analysedShare)}`, modelShare !== null && `model value on ${share(modelShare)}`, physicsShare > 0 && `simulated ${share(physicsShare)}`].filter(Boolean).join(" · ");
+  const conditionalShare = classes?.conditional?.share ?? 0;
+  const summary = [sections && `Full analysis on ${share(analysedShare)}`, modelShare !== null && `model value on ${share(modelShare)}`, physicsShare > 0 && `simulated ${share(physicsShare)}`, conditionalShare > 0 && `${share(conditionalShare)} depends on the material`].filter(Boolean).join(" · ");
 
   return (
     <DetailSection title="Data coverage" summary={summary} defaultOpen={analysedShare < 1 || (modelShare !== null && modelShare < 0.999)}>

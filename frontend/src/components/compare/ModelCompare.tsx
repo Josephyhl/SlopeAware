@@ -2,17 +2,15 @@ import { Calculator } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useRequest } from "../../hooks/useRequest";
 import { km, label, pct, share } from "../../lib/format";
-import type { Assumption } from "../../services/types";
 import type { Vehicle } from "../../types";
+import { NO_ASSUMPTIONS } from "../Assumptions";
 import { ExcludedList, overall, scenarioLabel, STATUS_LABEL, StatusPill, worst } from "../ModelCard";
 import { VEHICLE_OPTIONS } from "../Planner";
 import { Disclosure, Select, SimBadge, Skeleton } from "../ui";
 import { type CompareProps, EMPTY, Helps, Meaning, type Option, points, same, SetupGrid, setupWords, SideBySide, TIRES, usePick } from "./setups";
 
-const NONE: Assumption[] = [];
-
 /** One batch request to the frozen model; terrain, weather and surface come from the finished analysis. */
-export default function ModelCompare({ services, analysis, vehicle, provider = "open_meteo", assumptions = NONE, onVehicle }: CompareProps) {
+export default function ModelCompare({ services, analysis, vehicle, provider = "open_meteo", assumptions = NO_ASSUMPTIONS, onVehicle }: CompareProps) {
   const [scenario, setScenario] = useState("none");
   const [picked, setPicked] = usePick(vehicle);
   const id = analysis?.bundle.analysisId ?? null;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { overlaps } from "../lib/coverage";
+import { overlaps, type Span } from "../lib/coverage";
 import { sliceLine } from "../lib/geo";
 import { useHoverStore } from "../lib/hover";
 import type { LonLat, Route, RouteAnalysis } from "../types";
@@ -8,7 +8,7 @@ import type { LonLat, Route, RouteAnalysis } from "../types";
 export function useRouteSelection(route: Route | null, analysis: RouteAnalysis | null, onShowMap: () => void) {
   const hover = useHoverStore();
   const [selectedSegment, setSelectedSegment] = useState<number | null>(null);
-  const [range, setRange] = useState<{ startM: number; endM: number } | null>(null);
+  const [range, setRange] = useState<Span | null>(null);
   const [focus, setFocus] = useState<{ coordinates: LonLat[]; nonce: number } | null>(null);
 
   useEffect(() => {
