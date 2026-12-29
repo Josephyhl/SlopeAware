@@ -19,7 +19,7 @@ import numpy as np
 from ..risk.constraints import CATEGORIES, ROAD
 from ..risk.targets import precision
 from ..surface.state import SurfaceParameters, SurfaceState
-from . import integrated, snow_resistance
+from . import integrated, material_map, snow_resistance
 
 ROOT = Path(__file__).resolve().parents[3]
 BASE = "configs/dataset_v2_dynamic_50k.json"
@@ -44,6 +44,7 @@ UNSUPPORTED = {
     "partial": "Too few trials could be evaluated",
     "error": "Simulation failed",
     "other_vehicle": "Not simulated for every compared vehicle",
+    "not_run": "Not simulated automatically; ask for the complete simulation",
 }
 LIMITATIONS = (
     "Simulated constraint exceedance under assumed physics, not a crash, accident or "
@@ -103,10 +104,11 @@ def vehicle_row(v):
     return {k: v[k] for k in VEHICLE_KEYS}
 
 
-def tasks(parts, total, request):
+def tasks(parts, total, request, only=None):
     """(where, payload) per window and vehicle; `where` holds the window's route position.
 
-    A payload of None marks a window that cannot run, with its reason in `where`.
+    A payload of None marks a window that cannot run, with its reason in `where`. `only` names
+    the windows to run by part instead of the equal ones over every part.
     """
     from ..pipeline import model as mi
     from ..pipeline.section_estimates import section_windows
@@ -117,37 +119,42 @@ def tasks(parts, total, request):
     density = density_of(surface)
     out = []
     for pi, p in enumerate(parts):
-        shown = {w.index: w for w in section_windows(p, total)}
-        if not shown:
-            continue
         src = p["inputs"]["source"]
-        own = [w for w in p["inputs"]["windows"] if w.index in shown]
+        d, z = src["points"].distance_m, src["z"]
+        if only is None:
+            wins = mi.windows_at(src, d[mi.window_edges(d, z=z)])
+        else:
+            wins = only.get(pi, ())
+        shown = {w.index: w for w in section_windows(p, total, wins)}
+        own = [w for w in wins if w.index in shown]
         scenario = "none" if surface["mode"] == "manual" else surface["scenario"]
         provider = surface.get("provider", "open_meteo")
-        try:
-            phys = {
-                k[3]: ph
-                for k, ph in mi.physical(
-                    src["points"],
-                    src["frame"],
-                    src["z"],
-                    own,
-                    src["units"],
-                    p["inputs"]["departure"],
-                    src["events"],
-                )
-                if k[0] == provider and k[1] == scenario and k[2] == mi.SMOOTHING_M[0]
-            }
-            reason = None
-        except ValueError:
-            phys, reason = {}, "elevation"
+        phys = {
+            k[3]: ph
+            for k, ph in mi.physical(
+                src["points"],
+                src["frame"],
+                z,
+                own,
+                src["units"],
+                p["inputs"]["departure"],
+                src["events"],
+            )
+            if k[0] == provider and k[1] == scenario and k[2] == mi.SMOOTHING_M[0]
+        }
         for w in own:
             r = shown[w.index]
-            where = dict(part=pi, window=w.index, start_m=r.start_m, end_m=r.end_m,
-                         lo=float(at(p, w.start_m)), k=p.get("k", 1.0), core=p["core"])  # fmt: skip
+            where = dict(
+                part=pi, window=w.index, span=(w.start_m, w.end_m),
+                materials=[x["material"] for x in w.rows],
+                start_m=r.start_m, end_m=r.end_m,
+                lo=float(at(p, w.start_m)), k=p.get("k", 1.0), core=p["core"],
+            )  # fmt: skip
             ph = phys.get(w.index)
             if ph is None:
-                out.append((where | {"reason": reason or "no_state"}, None))
+                i, j = np.searchsorted(d, [w.start_m, w.end_m])
+                reason = "no_state" if np.isfinite(z[i : j + 1]).all() else "elevation"
+                out.append((where | {"reason": reason}, None))
                 continue
             states = ph.states
             if surface["mode"] == "manual":
@@ -169,6 +176,60 @@ def tasks(parts, total, request):
                 payload = (cfg, row, ph.geometry, ph.profile, ph.surface, states, ph.end, density)
                 out.append((where | {"vehicle": vi}, payload))
     return out
+
+
+def pieces(src, a, b):
+    """The window from a to b cut wherever the road turns from paved to another material, or its
+    material or weather cell changes there.
+
+    Mapped changes are moved to the nearest sample (at most half of the 5 m spacing), so that a
+    piece holds one kind of road only.
+    """
+    from ..pipeline import model as mi
+
+    d = src["points"].distance_m
+
+    def snap(x):
+        i = int(np.clip(np.searchsorted(d, x), 1, len(d) - 1))
+        return float(d[i - 1] if x - d[i - 1] < d[i] - x else d[i])
+
+    rows = [r | {"start_m": snap(r["start_m"]), "end_m": snap(r["end_m"])} for r in src["rows"]]
+    rows = [r for r in rows if r["end_m"] > r["start_m"]]
+    [w] = mi.windows_at(src, (a, b), rows)
+    kinds = [
+        "paved" if r["material"] in mi.PAVED else (r["material"], r["surface_type"], u)
+        for r, u in zip(w.rows, w.units)
+    ]
+    cuts = [x for x, p, q in zip(w.cuts[1:], kinds, kinds[1:]) if p != q]
+    return mi.windows_at(src, (a, *cuts, b), rows)
+
+
+def simulated(parts, total, request, simulate, only=None):
+    """(where, output) of every window, run by `simulate`.
+
+    A window that the simulator has no friction data for is cut by kind of road and run again,
+    so that only the stretch without data is lost. Every vehicle gets the same windows.
+    """
+    done = simulate(tasks(parts, total, request, only))
+    cut, again = set(), {}
+    for where, out in done:
+        if out is None or summarize(out) != "unresolved" or _wkey(where) in cut:
+            continue
+        found = pieces(parts[where["part"]]["inputs"]["source"], *where["span"])
+        if [[r["material"] for r in w.rows] for w in found] != [where["materials"]]:
+            cut.add(_wkey(where))
+            mine = again.setdefault(where["part"], [])
+            mine += [replace(w, index=len(mine) + n) for n, w in enumerate(found)]
+    if again:
+        done = [x for x in done if _wkey(x[0]) not in cut]
+        done += simulate(tasks(parts, total, request, again))
+        done.sort(key=lambda x: (x[0]["start_m"], x[0].get("vehicle", 0)))
+    return done
+
+
+def run(parts, total, basic, request, simulate):
+    """The result of a simulation of the whole route."""
+    return combine(simulated(parts, total, request, simulate), request, total, basic)
 
 
 def run_window(payload):
@@ -243,7 +304,8 @@ def summarize(out):
 
 
 def combine(items, request, total, basic=()):
-    """Route summary per vehicle from (where, output) pairs; `basic` are unanalysed sections."""
+    """Route summary per vehicle from (where, output) pairs; `basic` are the sections without
+    model inputs."""
     vehicles = request["vehicles"]
     mine = [[(w, o) for w, o in items if w.get("vehicle", vi) == vi] for vi in range(len(vehicles))]
     # Vehicles are compared on the same road: only windows every vehicle could simulate.
@@ -266,7 +328,38 @@ def combine(items, request, total, basic=()):
 
 
 def _wkey(where):
-    return where["part"], where["window"]
+    return where["part"], where["start_m"], where["end_m"]
+
+
+def _missing(materials, detail):
+    """What the friction data lacks for a window the simulator could not resolve."""
+    found = ["no source names the road material"] if "unknown" in materials else []
+    keys = [(m, "*") for m in sorted(set(materials))]
+    if set(materials) & set(material_map.UNPAVED):
+        keys += [("unpaved", k) for k, seen in (("wet", "wet:"), ("dry+device", "dry:"))
+                 if seen in detail]  # fmt: skip
+    found += [material_map.UNSUPPORTED[k] for k in keys if k in material_map.UNSUPPORTED]
+    text = "; ".join(found)
+    return text[:1].upper() + text[1:]
+
+
+def window(where, out, n, reason=None):
+    """One window as the results list it: its rate with the interval, or why it has none."""
+    rate = _route([(where, out)], n)["route"] if out and "bits" in out else {}
+    detail = (out or {}).get("unsupported") or (out or {}).get("error") or ""
+    missing = _missing(where["materials"], detail) if reason == "unresolved" else ""
+    return dict(
+        start_m=round(where["start_m"], 1),
+        end_m=round(where["end_m"], 1),
+        status="simulated" if reason is None else "unsupported",
+        reason=reason,
+        rate=None if out is None or "rates" not in out else out["rates"]["route"],
+        low=rate.get("low"),
+        high=rate.get("high"),
+        evaluable=rate.get("evaluable"),
+        text=missing or UNSUPPORTED.get(reason),
+        detail=" | ".join(dict.fromkeys(detail.split(" | ")))[:160],
+    )
 
 
 def _vehicle(v, items, n, total, basic, common=None):
@@ -276,19 +369,13 @@ def _vehicle(v, items, n, total, basic, common=None):
         reason = where.get("reason") if out is None else summarize(out)
         if reason is None and common is not None and _wkey(where) not in common:
             reason = "other_vehicle"
-        status = "simulated" if reason is None else "unsupported"
         if reason is None:
             used.append((where, out))
-        detail = (out or {}).get("unsupported") or (out or {}).get("error") or ""
-        windows.append(dict(
-            start_m=round(a, 1), end_m=round(b, 1), status=status, reason=reason,
-            rate=None if out is None or "rates" not in out else out["rates"]["route"],
-            detail=detail[:160],
-        ))  # fmt: skip
-        sections.append([a, b, status, UNSUPPORTED.get(reason, "")])
+        windows.append(window(where, out, n, reason))
+        sections.append([a, b, windows[-1]["status"], UNSUPPORTED.get(reason, "")])
     for g in basic:
-        why = "failed" if g.get("failed") else "basic"
-        sections.append([float(g["start_m"]), float(g["end_m"]), "unsupported", UNSUPPORTED[why]])
+        why = g.get("reason") or UNSUPPORTED["failed" if g.get("failed") else "basic"]
+        sections.append([float(g["start_m"]), float(g["end_m"]), "unsupported", why])
     route = _route(used, n)
     return dict(
         vehicle=v,
@@ -428,6 +515,5 @@ def request_key(analysis_id, request):
 
 def task_key(analysis_id, where, payload_request):
     """Cache key of one window and vehicle under one surface and trial count."""
-    return json.dumps(
-        [analysis_id, where["part"], where["window"], payload_request], sort_keys=True
-    )
+    road = [where["part"], where["span"], where["materials"]]
+    return json.dumps([analysis_id, *road, payload_request], sort_keys=True)

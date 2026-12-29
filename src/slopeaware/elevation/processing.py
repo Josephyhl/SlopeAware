@@ -40,6 +40,12 @@ def fill_gaps(d, z, max_gap_m=25.0):
     return filled, missing
 
 
+def _long_gaps(d, z, max_gap_m):
+    """[start, end) sample runs without a value that `fill_gaps` would refuse to bridge."""
+    runs = zip(*run_bounds(~np.isfinite(z)))
+    return [(a, b) for a, b in runs if d[min(b, len(d) - 1)] - d[max(a - 1, 0)] > max_gap_m]
+
+
 def rolling_median(d, z, half_width_m):
     lo, hi = _spans(d, half_width_m)
     return np.array([np.median(z[a:b]) for a, b in zip(lo, hi)])
@@ -110,6 +116,19 @@ def detect_dips(d, z, max_step_grade_pct=25.0, max_length_m=80.0, min_depth_m=1.
     return spans
 
 
+def reach_steps(d, z, spans, reach_m=20.0, max_step_grade_pct=25.0):
+    """The spans, each end moved past implausible steps up to reach_m outside it. The DEM's cut
+    for a bridge can begin before the mapped bridge, and would leave a wall at its end."""
+    steps, _ = discontinuities(d, z, max_step_grade_pct)
+    out = []
+    for s in spans:
+        a, b = s["start_m"], s["end_m"]
+        before = [float(d[i]) for i in steps if 0 <= a - d[i + 1] <= reach_m]
+        after = [float(d[i + 1]) for i in steps if 0 <= d[i] - b <= reach_m]
+        out.append(s | {"start_m": min([a, *before]), "end_m": max([b, *after])})
+    return out
+
+
 def apply_spans(d, z, spans, pad_m=5.0):
     """Replace each span, widened by pad_m, with a straight line between the samples outside it."""
     out, flagged = np.array(z, float), np.zeros(len(d), bool)
@@ -134,13 +153,16 @@ def process_profile(
     spike_threshold_m=1.0,
     max_step_grade_pct=25.0,
     structure_pad_m=5.0,
+    structure_reach_m=20.0,
 ):
     """structures are known bridge or tunnel spans in route distance, e.g. from OSM."""
     d = check_distance(d)
     filled, missing = fill_gaps(d, z_raw, max_gap_m)
     despiked, spikes = despike(d, filled, threshold_m=spike_threshold_m)
-    dips = detect_dips(d, despiked, max_step_grade_pct)
-    spans = merge_spans([*structures, *dips], gap_m=2 * structure_pad_m)
+    # Repaired spikes can hide part of a dip, so look for dips with and without them.
+    dips = [s for v in (filled, despiked) for s in detect_dips(d, v, max_step_grade_pct)]
+    known = reach_steps(d, despiked, structures, structure_reach_m, max_step_grade_pct)
+    spans = merge_spans([*known, *dips], gap_m=2 * structure_pad_m)
     corrected, bridged = apply_spans(d, despiked, spans, structure_pad_m)
     z = smooth(d, corrected, smoothing_sigma_m)
     return {
@@ -164,5 +186,36 @@ def process_profile(
             "spike_threshold_m": spike_threshold_m,
             "max_step_grade_pct": max_step_grade_pct,
             "structure_pad_m": structure_pad_m,
+            "structure_reach_m": structure_reach_m,
         },
     }
+
+
+def process_known(d, z_raw, structures=(), max_gap_m=25.0):
+    """`process_profile` on each stretch between long gaps, which stay NaN.
+
+    One missing piece of elevation then costs its own length, not the whole profile.
+    """
+    d, z_raw = check_distance(d), np.asarray(z_raw, float)
+    gaps = _long_gaps(d, z_raw, max_gap_m)
+    if not gaps:
+        return process_profile(d, z_raw, structures, max_gap_m=max_gap_m)
+    ends = [0, *(i for gap in gaps for i in gap), len(d)]
+    known = [(a, b) for a, b in zip(ends[::2], ends[1::2]) if b - a >= 2]
+    if not known:
+        raise ElevationGapError("No elevation values")
+    out = {k: np.full(len(d), np.nan) for k in ("elevation_m", "grade_pct")}
+    out |= {k: np.zeros(len(d), bool) for k in ("elevation_filled", "elevation_spike")}
+    spans = []
+    for a, b in known:
+        lo, hi = d[a], d[b - 1]
+        inside = [
+            s | {"start_m": max(s["start_m"], lo), "end_m": min(s["end_m"], hi)}
+            for s in structures
+            if s["start_m"] < hi and s["end_m"] > lo
+        ]
+        p = process_profile(d[a:b], z_raw[a:b], inside, max_gap_m=max_gap_m)
+        for k, v in out.items():
+            v[a:b] = p[k]
+        spans += p["spans"]
+    return out | {"elevation_raw_m": z_raw, "spans": spans, "settings": p["settings"]}

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { createDemoServices, demoRoute, STOWE_BUNDLE } from "./services/demo";
@@ -193,22 +193,104 @@ describe("App in live mode", () => {
         ? [{ status: "outside", feature: "min_turn_radius_m", message: "min_turn_radius_m = 10.4, training range 15.1–495", where: "km 0.0–1.7" }]
         : [{ status: "limited", feature: "avg_road_width_m", message: "Road width unknown; the fitted median is used", where: "km 0.0–1.7" }],
   });
+  const NAMES = ["none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h"];
+  const lowest = (v: Record<string, string | number>) => 0.4 + (v.tireType === "winter" ? -0.2 : 0);
   const estimate = (vehicles: Record<string, string | number>[], outside: boolean) => ({
     model: { name: "xgboost_logistic_opt_D", version: "1.0", sha256: "dfc9db23a32df72d", test_mae: 0.0241, test_p95_abs_error: 0.1152, training_rows: 17125, used_inputs: 84 },
     provider: "open_meteo",
     windows: [{ start_m: 0, end_m: 1735 }, { start_m: 1735, end_m: 12408 }],
     results: vehicles.map((v) => ({
       vehicle: { vehicle_type: v.vehicleType, drivetrain: v.drivetrain, tire_type: v.tireType, traction_device: v.tractionDevice, transmission: v.transmission, speed_kmh: v.speedKmh },
-      scenarios: ["none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h"].map((n, i) => (outside ? scenario(n, null, null, "outside") : scenario(n, 0.4 + i * 0.01 + (v.tireType === "winter" ? -0.2 : 0), 1, "limited"))),
+      scenarios: NAMES.map((n, i) => (outside ? scenario(n, null, null, "outside") : scenario(n, lowest(v) + i * 0.01, 1, "limited"))),
       maintenance_range: outside ? { lower: null, upper: null, included: [], excluded: ["none"] } : { lower: v.tireType === "winter" ? 0.2 : 0.4, upper: 1, included: ["none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h"], excluded: [] },
     })),
     simulator_check: { route_bounds_validated: false, route_bounds_coverage: 0.46, route_runs: 50, window_mae: 0.081, window_max_abs_error: 0.598, ordering_agreement: 0.965 },
     limitations: ["It is not an accident probability, a guarantee that the road is passable, or advice to drive."],
     inference_s: 0.07,
     departure_utc: "2026-12-25T22:00:00+00:00",
+    comparison:
+      vehicles.length > 1
+        ? NAMES.map((n, i) => ({
+            scenario: n,
+            compared_m: outside ? 0 : 12408,
+            compared_share: outside ? 0 : 1,
+            values: outside ? [] : vehicles.map((v) => ({ lower: lowest(v) + i * 0.01, upper: 1, status: "limited" })),
+            excluded: outside ? [{ start_m: 0, end_m: 12408, reasons: ["min_turn_radius_m = 10.4, training range 15.1–495"] }] : [],
+          }))
+        : undefined,
   });
 
-  function backend(analysis: "ok" | "fail", model: "limited" | "outside" = "limited") {
+  /** A route whose last 2.4 km the model cannot judge; the simulator can judge all but the last 400 m. */
+  const classes = (m: Record<string, number>) =>
+    Object.fromEntries(Object.entries({ supported: "Model supported", limited: "Limited confidence", physics: "Physics simulation only", conditional: "Depends on the assumed material", outside: "Outside model domain", insufficient: "Insufficient data", basic: "Basic analysis only" }).map(([k, label]) => [k, { label, m: m[k] ?? 0, share: (m[k] ?? 0) / 12408 }]));
+  const wet = { status: "outside", feature: "min_turn_radius_m", message: "min_turn_radius_m = 10.4, training range 15.1–495", text: "Tightest curve 10.4 m is below the trained range.", cause: "Sharp bend", where: "km 10.0–12.0" };
+  const partial = (vehicles: Record<string, string | number>[]) => {
+    const value = (v: Record<string, string | number>) => (v.tireType === "winter" ? 0.03 : 0.08);
+    const scenarioOf = (n: string, v: Record<string, string | number>) => ({
+      ...scenario(n, null, null, "outside"),
+      reasons: [wet],
+      partial: { lower: value(v), upper: 0.2, covered_m: 10008, covered_share: 0.807, excluded: [{ start_m: 10008, end_m: 12408, reasons: [wet.text] }] },
+      window_values: [
+        { start_m: 0, end_m: 10008, status: "limited", value: value(v), reasons: [] },
+        { start_m: 10008, end_m: 12008, status: "outside", value: null, reasons: [0] },
+        { start_m: 12008, end_m: 12408, status: "outside", value: null, reasons: [0] },
+      ],
+      coverage: {
+        distance_m: 12408,
+        classes: classes({ limited: 10008, outside: 2400 }),
+        sections: [
+          { start_m: 0, end_m: 10008, class: "limited", label: "Limited confidence", reasons: ["Road width unknown."] },
+          { start_m: 10008, end_m: 12408, class: "outside", label: "Outside model domain", reasons: [wet.text] },
+        ],
+      },
+    });
+    const all = estimate(vehicles, true);
+    return {
+      ...all,
+      results: all.results.map((r, i) => ({ ...r, scenarios: NAMES.map((n) => scenarioOf(n, vehicles[i])) })),
+      comparison: all.comparison?.map((c) => ({ ...c, compared_m: 10008, compared_share: 0.807, values: vehicles.map((v) => ({ lower: value(v), upper: 0.2, status: "limited" })), excluded: [{ start_m: 10008, end_m: 12408, reasons: [wet.text] }] })),
+    };
+  };
+  const simulated = {
+    id: "sim1", status: "completed", stage: "done", progress: 1, message: null, windows: 2, cached_windows: 0, runtime_s: 1,
+    result: {
+      physics: "phys-exp2", trials: 500, distance_m: 12408, limitations: [],
+      results: [{
+        vehicle: {}, route: {}, largest: {}, critical: [], length: null, mapped_share: 0, signal_stops: 0, compute_s: 1,
+        coverage: { simulated_m: 2000, share: 0.16, sections: [] },
+        windows: [
+          { start_m: 10008, end_m: 12008, status: "simulated", reason: null, rate: 0.12, low: 0.09, high: 0.15, text: null },
+          { start_m: 12008, end_m: 12408, status: "unsupported", reason: "unresolved", rate: null, text: "No source names the road material" },
+        ],
+      }],
+      coverage: {
+        distance_m: 12408,
+        classes: classes({ limited: 10008, physics: 2000, outside: 400 }),
+        sections: [
+          { start_m: 0, end_m: 10008, class: "limited", label: "Limited confidence", reasons: ["Road width unknown."] },
+          { start_m: 10008, end_m: 12008, class: "physics", label: "Physics simulation only", reasons: [wet.text] },
+          { start_m: 12008, end_m: 12408, class: "outside", label: "Outside model domain", reasons: [wet.text] },
+        ],
+      },
+      conditional: [],
+      not_run: { windows: 0, distance_m: 0 },
+    },
+  };
+  const approach = [1000, 3000].map((length_m) => ({
+    length_m, start_m: 12408 - length_m, end_m: 12408, whole_route: false,
+    terrain: { max_uphill_grade_pct: 23.5, max_uphill_at_m: 12300, max_downhill_grade_pct: -6.6, max_downhill_at_m: 11800, mean_abs_grade_pct: 5.6, net_grade_pct: 4.7, elevation_gain_m: 53, elevation_loss_m: 6 },
+    curves: [{ at_m: 12290, radius_m: 14.2, turn: "right" }],
+    road: {
+      surfaces: [{ type: "gravel", status: "confirmed", pavement: "unpaved", distance_m: length_m - 150 }, { type: "unknown", status: "unknown", pavement: null, distance_m: 150 }],
+      unpaved_m: length_m - 150, classes: [{ highway: "unclassified", service: null, distance_m: length_m - 150 }, { highway: "service", service: "driveway", distance_m: 150 }], responsibility_m: { municipal: length_m }, restrictions: [{ kind: "private", value: "driveway", source: "osm", start_m: 12260, end_m: 12408 }],
+    },
+    stops: [],
+    surface: { open_meteo: { none: { snow_cm: [0, 2.1], ice_mm: [0, 0], water_mm: [0, 3.6], temperature_c: [1.9, 1.9], unknown_m: 150 }, plowed_1h: { snow_cm: [0, 1], ice_mm: [0, 0], water_mm: [0, 3.6], temperature_c: [1.9, 1.9], unknown_m: 150 } } },
+    demanding: [{ start_m: 12250, end_m: 12400, factors: [{ kind: "steep_uphill", value: 23.5 }, { kind: "sharp_curve", value: 14.2, turn: "right" }, { kind: "surface", value: "unknown" }] }],
+    missing: [{ what: "material", distance_m: 150 }, { what: "winter_policy", distance_m: length_m }],
+  }));
+
+  function backend(analysis: "ok" | "fail", model: "limited" | "outside" | "partial" = "limited") {
     const calls: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -219,9 +301,13 @@ describe("App in live mode", () => {
         if (url.startsWith("/api/geocode")) return reply({ candidates: url.includes("Stowe") ? [candidate("Stowe Visitor Center", A.coordinates[0][1], A.coordinates[0][0]), candidate("Stowe High School", 44.46, -72.69)] : [candidate("Mansfield Base Lodge", A.coordinates.at(-1)![1], A.coordinates.at(-1)![0])] });
         if (url === "/api/routes") return reply({ routes: [apiRoute] });
         if (url === "/api/analysis") return reply({ id: "job1", status: "running", stage: "terrain", progress: 0.35, message: null }, 202);
-        if (url.endsWith("/estimate")) return reply(estimate(JSON.parse(String(init!.body)).vehicles, model === "outside"));
+        if (url.endsWith("/estimate")) {
+          const { vehicles, assumptions } = JSON.parse(String(init!.body));
+          return reply({ ...(model === "partial" ? partial(vehicles) : estimate(vehicles, model === "outside")), assumptions });
+        }
+        if (url.endsWith("/simulate") || url.startsWith("/api/simulation/")) return reply(simulated);
         if (url.endsWith("/status")) return reply({ id: "job1", status: analysis === "ok" ? "partial" : "failed", stage: null, progress: 1, message: analysis === "ok" ? null : "Terrain failed: no USGS 3DEP coverage" });
-        return reply({ id: "job1", status: analysis === "ok" ? "partial" : "failed", stage: null, progress: 1, message: analysis === "ok" ? null : "Terrain failed: no USGS 3DEP coverage", result: analysis === "ok" ? result : null });
+        return reply({ id: "job1", status: analysis === "ok" ? "partial" : "failed", stage: null, progress: 1, message: analysis === "ok" ? null : "Terrain failed: no USGS 3DEP coverage", result: analysis === "ok" ? { ...result, approach: model === "partial" ? approach : undefined } : null });
       }),
     );
     return calls;
@@ -299,6 +385,65 @@ describe("App in live mode", () => {
     expect(screen.queryByText(/%–100%/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /compare/i }));
     expect(await screen.findByText(/No comparison: outside training domain/)).toBeInTheDocument();
+  });
+
+  it("simulates what the model cannot judge and keeps both kinds of result apart", async () => {
+    const calls = backend("ok", "partial");
+    const user = userEvent.setup();
+    render(<App services={createLiveServices()} />);
+    await plan(user);
+    await user.click(screen.getByRole("button", { name: /analyze route/i }));
+    // The model's own part of the route is shown, with how much of it that is.
+    expect(await screen.findByText("on 81% of the route", undefined, { timeout: 3000 })).toBeInTheDocument();
+    const coverage = (await screen.findByRole("heading", { name: "Data coverage" })).closest("details")!;
+    expect(await within(coverage).findByText(/km 10\.0–12\.0 · Physics simulation only/, undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(within(coverage).getByText(/in 12% of trials \(95% interval 9%–15%\)\. This is not a model value/)).toBeInTheDocument();
+    expect(within(coverage).getByText("Simulator: No source names the road material")).toBeInTheDocument();
+    const simulate = vi.mocked(fetch).mock.calls.filter(([u]) => String(u).endsWith("/simulate")).map(([, i]) => JSON.parse(String(i!.body)));
+    expect(simulate).toHaveLength(1);
+    expect(simulate[0]).toMatchObject({ scope: "without_estimate", complete: false, surface: { mode: "reconstructed", scenario: "none" } });
+
+    await user.click(within(coverage).getByRole("radio", { name: "By reason" }));
+    expect(within(coverage).getByText("Sharp bend").closest("details")).toHaveTextContent("Outside what the model supports · 2 stretches · 2.40 km");
+
+    await user.click(screen.getByRole("button", { name: /compare/i }));
+    expect(await screen.findByRole("button", { name: "AWD / 4WD with Studded winter tires: 8%" })).toBeInTheDocument();
+    expect(screen.getByText(/Compared on 81% of the route/)).toHaveTextContent("The other 2.40 km are left out");
+    expect(calls.filter((c) => c === "POST /api/analysis")).toHaveLength(1);
+  });
+
+  it("opens the final approach, zooms the profile to it and takes assumptions there", async () => {
+    backend("ok", "partial");
+    const user = userEvent.setup();
+    render(<App services={createLiveServices()} />);
+    await plan(user);
+    await user.click(screen.getByRole("button", { name: /analyze route/i }));
+    await user.click(await screen.findByRole("button", { name: /Final 1 km to the destination.*Final approach/ }, { timeout: 3000 }));
+    const section = screen.getByRole("heading", { name: "Final approach" }).closest("details")!;
+    expect(section.open).toBe(true);
+    expect(section).toHaveTextContent("14 m radius right at km 12.29");
+    expect(section).toHaveTextContent("Gravel (confirmed), 0.85 km");
+    expect(section).toHaveTextContent("Service, driveway, 0.15 km");
+    expect(section).toHaveTextContent("Private (driveway), km 12.26–12.41, osm");
+    expect(section).toHaveTextContent("0.0 to 2.1 cm");
+    expect(section).toHaveTextContent("23.5% uphill · right turn of 14 m radius · surface unknown");
+    expect(section).toHaveTextContent("A driveway or parking area that is not on the route is not part of this analysis.");
+    expect(screen.getByRole("button", { name: "km 11.4–12.4 · show whole route" })).toBeInTheDocument();
+    await user.click(within(section).getByRole("radio", { name: "3 km" }));
+    expect(screen.getByRole("button", { name: "km 9.4–12.4 · show whole route" })).toBeInTheDocument();
+
+    const sent = () => vi.mocked(fetch).mock.calls.filter(([u]) => String(u).endsWith("/estimate")).map(([, i]) => JSON.parse(String(i!.body)).assumptions);
+    expect(sent().at(-1)).toEqual([]);
+    await user.selectOptions(screen.getByLabelText("Assumed material"), "gravel");
+    await user.click(screen.getByRole("button", { name: "Assume this" }));
+    await waitFor(() => expect(sent().at(-1)).toEqual([{ start_m: 9408, end_m: 12408, material: "gravel", maintenance: null }]));
+    expect(await screen.findByText(/^This result rests on what you assumed about the road/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove all" }));
+    await waitFor(() => expect(sent().at(-1)).toEqual([]));
+    await waitFor(() => expect(screen.queryByText(/^This result rests on what you assumed/)).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "km 9.4–12.4 · show whole route" }));
+    expect(screen.queryByRole("button", { name: /show whole route/ })).not.toBeInTheDocument();
   });
 
   it("shows the backend error and never substitutes demo data", async () => {

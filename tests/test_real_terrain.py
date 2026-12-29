@@ -255,6 +255,27 @@ def test_known_structures_are_bridged_without_a_dem_signal():
     assert np.allclose(p["elevation_corrected_m"], 200 + 0.03 * D)
 
 
+def test_a_cut_that_begins_before_the_mapped_bridge_leaves_no_wall():
+    road = 200 + 0.03 * D
+    z = np.where((D >= 980) & (D <= 1060), road - 6, road)
+    bridge = {"start_m": 995.0, "end_m": 1045.0, "kind": "bridge", "source": "osm"}
+    p = process_profile(D, z, [bridge])
+    assert np.allclose(p["elevation_corrected_m"], road)
+    assert p["spans"][0]["start_m"] <= 980 and p["spans"][0]["end_m"] >= 1060
+    # A step farther away belongs to something else and stays.
+    z = np.where(D >= 900, road - 6, road)
+    assert len(process_profile(D, z, [bridge])["remaining_discontinuities"]) == 1
+
+
+def test_repaired_spikes_do_not_hide_the_rest_of_a_dip():
+    road = 200 - 0.02 * D
+    z = road.copy()
+    z[(D >= 1005) & (D <= 1015)] -= [2.6, 7.2, 7.4]
+    p = process_profile(D, z)
+    assert p["elevation_spike"].any() and p["spans"][0]["kind"] == "dip"
+    assert np.allclose(p["elevation_corrected_m"], road)
+
+
 def test_reversed_route_flips_profile_grades_and_gain():
     z = np.interp(D, [0, 700, 1300, 2000], [200, 260, 230, 300]) + 0.3 * np.sin(D / 37)
     forward = process_profile(D, z)
@@ -350,6 +371,22 @@ def test_structure_spans_keep_parallel_bridges_and_drop_crossings():
         [spans[0], {"start_m": 85.0, "end_m": 95.0, "kind": "dip", "source": "dem"}]
     )
     assert merged[0]["end_m"] == 95 and merged[0]["source"] == "osm+dem"
+
+
+def test_a_bridge_that_the_route_also_passes_elsewhere_keeps_its_length():
+    # East over the bridge, mapped 3 m beside the route, then a loop that comes back across it and
+    # is nearer to the middle of the bridge than the first pass.
+    x = np.r_[
+        np.arange(0, 301.0), np.full(100, 300.0), np.arange(300, 70, -1.0), np.full(200, 70.0)
+    ]
+    y = np.r_[np.zeros(301), np.arange(1, 101.0), np.full(230, 100.0), np.arange(100, -100, -1.0)]
+    lat, lon = 44.5 + y / 111_120, -72.7 + x / 79_480
+    ends = [{"lat": 44.5 + 3 / 111_120, "lon": -72.7 + v / 79_480} for v in (50, 100)]
+    way = {"id": 1, "tags": {"highway": "motorway_link", "bridge": "yes"}, "geometry": ends}
+    spans = structure_spans(lat, lon, np.arange(len(x), dtype=float), [way])
+    assert spans[0]["start_m"] == pytest.approx(50, abs=2)
+    assert spans[0]["end_m"] == pytest.approx(100, abs=2)
+    assert all(s["end_m"] - s["start_m"] < 15 for s in spans[1:])
 
 
 def test_summary_is_json_serialisable():

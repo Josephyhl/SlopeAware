@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from . import approach
 from .sections import SCREEN_M, at
 
 MAX_SAMPLES = 20_000
@@ -25,10 +26,12 @@ def _basic_road(a, b):
         "start_m": a, "end_m": b, "osm_way": None, "osm_confidence": "none",
         "vtrans_confidence": "none", "highway": None, "name": None, "ref": None,
         "surface_tag": None, "material": "unknown", "material_source": "not analysed",
-        "pavement": None, "pavement_source": "not analysed", "smoothness": None, "width_m": None,
-        "lanes": None, "speed_limit_mph": None, "speed_limit_source": "not analysed",
+        "pavement": None, "pavement_source": "not analysed", "surface_type": "unknown",
+        "surface_status": "unknown", "vtrans_surface": None, "tracktype": None,
+        "smoothness": None, "width_m": None, "lanes": None,
+        "speed_limit_mph": None, "speed_limit_source": "not analysed",
         "access": None, "access_source": "not analysed", "oneway": None,
-        "oneway_source": "not analysed", "bridge": False, "tunnel": False,
+        "oneway_source": "not analysed", "service": None, "bridge": False, "tunnel": False,
         "conditional_restrictions": [], "jurisdiction": None, "basic_only": True,
         "winter": {"responsibility": None, "responsibility_source": "not analysed",
                    "winter_maintenance_policy": None, "policy_source": "not analysed",
@@ -42,13 +45,18 @@ def _basic_road(a, b):
 
 
 def _decimate(t, limit=MAX_SAMPLES):
-    """Keep at most `limit` samples, each block's steepest, so grade peaks survive."""
+    """Keep the steepest sample of at most `limit` blocks, and the tightest of each sharp curve,
+    so that neither peaks nor curves get lost."""
     n = len(t["distanceM"])
     k = int(np.ceil(n / limit))
     if k <= 1:
         return t
     g = np.abs(np.nan_to_num(np.array(t["gradePct"], float)))
-    keep = [i + int(np.argmax(g[i : i + k])) for i in range(0, n, k)]
+    r = np.abs(np.array(t["radiusM"], float))
+    r = np.where(r < approach.SHARP_RADIUS_M, r, np.inf)
+    blocks = [slice(i, i + k) for i in range(0, n, k)]
+    keep = [b.start + int(np.argmax(g[b])) for b in blocks]
+    keep += [b.start + int(np.argmin(r[b])) for b in blocks if np.isfinite(r[b]).any()]
     keep = sorted({0, *keep, n - 1})
     return t | {key: [t[key][i] for i in keep] for key in
                 ("distanceM", "elevationM", "rawElevationM", "gradePct", "radiusM")}  # fmt: skip
@@ -65,6 +73,33 @@ def _weighted(dicts, weights):
                 for kk, vv in v.items():
                     out[k][kk] = out[k].get(kk, 0.0) + w * vv / total
     return {k: {kk: round(vv, 4) for kk, vv in v.items()} for k, v in out.items()}
+
+
+MISSING = {
+    "road_network": "road data",
+    "roads": "road data",
+    "weather": "weather",
+    "surface": "surface states",
+    "model": "model inputs",
+}
+
+
+def incomplete(parts):
+    """Stretches with terrain but without model inputs, and what they lack."""
+    out = []
+    for p in parts:
+        res = p["result"]
+        if res.get("terrain") and not res.get("model_inputs"):
+            lacks = next((v for k, v in MISSING.items() if k in res["errors"]), "model inputs")
+            reason = f"No {lacks} here: a data service or a calculation failed. Terrain is shown."
+            out.append({"start_m": p["core"][0], "end_m": p["core"][1], "reason": reason})
+    return out
+
+
+def arrival_hour(surface, time):
+    """Position in the surface's hours of the hour that holds `time`."""
+    hour = pd.Timestamp(time).floor("h").isoformat()
+    return surface["hours"].index(hour) if hour in surface["hours"] else None
 
 
 def merge(parts, total, s=None):
@@ -154,8 +189,7 @@ def merge(parts, total, s=None):
             sf = p["result"]["surface"]
             if sf["hours"] != hours:
                 continue
-            eta = pd.Timestamp(p["eta"]).floor("h").isoformat()
-            hour = hours.index(eta) if eta in hours else None
+            hour = arrival_hour(sf, p["eta"])
             idx = {u["id"]: unit_base + n for n, u in enumerate(sf["units"])}
             units += [u | {"id": idx[u["id"]]} for u in sf["units"]]
             runs |= {str(idx[int(k)]): v for k, v in sf["runs"].items()}
@@ -202,6 +236,7 @@ def merge(parts, total, s=None):
         "road": road,
         "weather": weather,
         "surface": surface,
+        "approach": approach.summaries(terrain, road, surface, total),
         "focus": focus,
         "availability": availability,
         "errors": errors,
@@ -230,6 +265,7 @@ def merge(parts, total, s=None):
                 }
                 for a, b in gaps
             ],
+            "incomplete": incomplete(parts),
         },
     }
 

@@ -84,6 +84,19 @@ def _in_reach(departure, now):
     return True
 
 
+def _model_inputs(ctx, source, departure):
+    """Model inputs per window, the windows cut where the road alone is beyond the frozen model,
+    and enough to rebuild them for the simulator."""
+    from ..ml import frozen
+
+    keys = ("points", "frame", "z", "rows", "controls", "unit_at", "units")
+    rows, wins = model.build(
+        *(source[k] for k in keys), departure, source["events"], ctx.pool, ctx.workers
+    )
+    inputs = {"rows": rows, "windows": wins, "departure": departure, "source": source}
+    return model.divide(inputs, frozen.road_limits())
+
+
 def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
     """Fixtures for the route through (lat, lon), resampled every 5 m.
 
@@ -179,44 +192,23 @@ def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
     if inputs is None or road_rows is None:
         errors["model"] = "Needs road attributes and surface states, which are unavailable"
     else:
-        got = _stage(
-            ctx,
-            "model",
-            errors,
-            model.build,
-            points,
-            frame,
-            arrays["z"],
-            road_rows,
-            road_fixture["controls"],
-            inputs["unit_at"],
-            inputs["units"],
-            inputs["departure"],
-            events,
-            ctx.pool,
-            ctx.workers,
+        source = dict(
+            points=points,
+            frame=frame,
+            z=arrays["z"],
+            rows=road_rows,
+            controls=road_fixture["controls"],
+            unit_at=inputs["unit_at"],
+            units=inputs["units"],
+            events=events,
         )
-        if got:
-            model_inputs = {
-                "rows": got[0],
-                "windows": got[1],
-                "departure": inputs["departure"],
-                # Enough to rebuild the same windows for the simulator (model_validation.py).
-                "source": dict(
-                    points=points,
-                    frame=frame,
-                    z=arrays["z"],
-                    rows=road_rows,
-                    controls=road_fixture["controls"],
-                    unit_at=inputs["unit_at"],
-                    units=inputs["units"],
-                    events=events,
-                ),
-            }
+        model_inputs = _stage(ctx, "model", errors, _model_inputs, ctx, source, inputs["departure"])
+        if model_inputs:
+            wins, rows = model_inputs["windows"], model_inputs["rows"]
             availability["model"] = {
-                "windows": len(got[1]),
-                "window_m": round(float(np.mean([w.end_m - w.start_m for w in got[1]])), 1),
-                "scenarios": sorted(set(got[0].index.get_level_values("scenario"))),
+                "windows": len(wins),
+                "window_m": round(float(np.mean([w.end_m - w.start_m for w in wins])), 1),
+                "scenarios": sorted(set(rows.index.get_level_values("scenario"))),
             }
     ctx.on_progress("done", 1.0)
     return clean(

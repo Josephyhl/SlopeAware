@@ -10,6 +10,7 @@ work; the [research log](research_log.md) summarizes them.
 | [development.md](development.md) | Setup, optional dependencies and what is not in Git |
 | [backend_api.md](backend_api.md) | Endpoints, settings, provider limits and route experiments |
 | [real_route_pipeline.md](real_route_pipeline.md) | Routing, elevation, road attributes, weather and surface for a real route |
+| [route_coverage_13.md](route_coverage_13.md) | What is judged on a route, by which method, and what stays unknown |
 | [codebase_organization_11e.md](codebase_organization_11e.md) | Code layout and conventions |
 | [Frontend](../frontend/README.md) | The web interface, live mode and offline demo |
 | [Research scripts](../scripts/README.md) | Index of the scripts |

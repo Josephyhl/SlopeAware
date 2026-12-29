@@ -2,6 +2,8 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo, useSyncExternalStore } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, usePlotArea, XAxis, YAxis } from "recharts";
 import type { RequestState } from "../hooks/useRequest";
+import type { Span } from "../lib/coverage";
+import { span } from "../lib/format";
 import type { Hover } from "../lib/hover";
 import type { SpeedMode, SpeedProfile, StructureSpan } from "../services/types";
 import type { ProfileSample, Segment } from "../types";
@@ -43,6 +45,9 @@ interface Props {
   segments: Segment[] | null;
   structures?: StructureSpan[];
   selectedSegment: number | null;
+  /** The stretch chosen in a list; the profile zooms to it. */
+  range?: Span | null;
+  onClearRange?: () => void;
   metric: Metric;
   hover: Hover;
   onMetric: (m: Metric) => void;
@@ -56,11 +61,11 @@ interface Props {
 }
 
 /** The line at the hovered distance. It follows the pointer without drawing the chart again. */
-function HoverLine({ hover, endM }: { hover: Hover; endM: number }) {
+function HoverLine({ hover, startM = 0, endM }: { hover: Hover; startM?: number; endM: number }) {
   const d = useSyncExternalStore(hover.subscribe, hover.get);
   const area = usePlotArea();
-  if (d === null || !area || d > endM) return null;
-  const x = area.x + (area.width * d) / endM;
+  if (d === null || !area || d < startM || d > endM) return null;
+  const x = area.x + (area.width * (d - startM)) / (endM - startM);
   return <line x1={x} x2={x} y1={area.y} y2={area.y + area.height} stroke="#123B68" strokeWidth={1.5} pointerEvents="none" />;
 }
 
@@ -165,22 +170,29 @@ export function MetricTabs({ metric, onMetric }: { metric: Metric; onMetric: (m:
 
 export default function Profile(p: Props) {
   const spec = METRICS[p.metric];
+  const end = p.profile?.[p.profile.length - 1]?.distanceM ?? 0;
+  // A chosen stretch is shown with a little of the road around it.
+  const margin = p.range ? Math.max(20, 0.1 * (p.range.endM - p.range.startM)) : 0;
+  const from = p.range ? Math.max(0, p.range.startM - margin) : 0;
+  const to = p.range ? Math.min(end, p.range.endM + margin) : end;
   const data = useMemo(
     () =>
-      p.profile?.map((s) => {
+      p.profile?.flatMap((s) => {
+        if (s.distanceM < from || s.distanceM > to) return [];
         const low = spec.low?.(s) ?? null;
         const value = spec.value(s);
         return { km: s.distanceM / 1000, value, raw: s.rawElevationM, low: low !== null && low !== value ? low : null };
       }) ?? [],
-    [p.profile, spec],
+    [p.profile, spec, from, to],
   );
+  const digits = to - from > 8000 ? 0 : to - from > 1500 ? 1 : 2;
   const ticks = useMemo(() => {
     const values = data.map((d) => d.value).filter((v): v is number => v !== null);
     if (p.metric === "elevation") values.push(...data.map((d) => d.raw));
     if (surfaceMetric(p.metric)) return niceTicks(Math.max(0, ...values));
     if (values.length === 0) return [0, 1];
     const spread = Math.max(...values) - Math.min(...values);
-    const step = p.metric === "elevation" ? 50 : spread > 12 ? 4 : 2;
+    const step = p.metric === "elevation" ? (spread > 60 ? 50 : spread > 20 ? 10 : 5) : spread > 12 ? 4 : 2;
     let lo = Math.floor(Math.min(...values) / step) * step;
     let hi = Math.ceil(Math.max(...values) / step) * step;
     if (p.metric === "grade") [lo, hi] = [Math.min(lo, 0), Math.max(hi, 0)];
@@ -190,13 +202,17 @@ export default function Profile(p: Props) {
   }, [data, p.metric]);
   const selected = p.segments?.find((s) => s.id === p.selectedSegment);
   const open = p.collapsible?.open ?? true;
-  const end = p.profile?.[p.profile.length - 1]?.distanceM ?? 0;
 
   return (
     <section aria-label="Elevation profile" className="flex h-full flex-col">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-2">
         <h2 className="text-[13px] font-semibold text-navy">Route profile</h2>
         {p.profile && (spec.real ? <RealBadge>USGS 3DEP</RealBadge> : p.metric === "speed" ? <SimBadge>Assumed</SimBadge> : <EstimateBadge />)}
+        {p.profile && p.range && p.metric !== "speed" && (
+          <button type="button" onClick={p.onClearRange} className="rounded-full bg-ice px-2 py-0.5 text-[11px] font-medium text-primary ring-1 ring-blue-200 hover:bg-white">
+            km {span(p.range.startM, p.range.endM)} · show whole route
+          </button>
+        )}
         <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
           {open && p.metric === "speed" && p.onSpeedMode && <SpeedModeSwitch mode={p.speedMode ?? "constant"} onMode={p.onSpeedMode} live={p.speed !== undefined} />}
           {open && <MetricTabs metric={p.metric} onMetric={p.onMetric} />}
@@ -230,19 +246,20 @@ export default function Profile(p: Props) {
                 margin={{ top: 6, right: 12, bottom: 0, left: 0 }}
                 onMouseMove={(state) => {
                   const i = Number(state?.activeTooltipIndex);
-                  p.hover.set(Number.isFinite(i) && p.profile?.[i] ? p.profile[i].distanceM : null);
+                  p.hover.set(Number.isFinite(i) && data[i] ? data[i].km * 1000 : null);
                 }}
                 onMouseLeave={() => p.hover.set(null)}
               >
                 <CartesianGrid vertical={false} stroke="#E2E8F0" strokeDasharray="3 3" />
-                <XAxis dataKey="km" type="number" domain={[0, "dataMax"]} tickFormatter={(v: number) => `${v.toFixed(0)} km`} tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={{ stroke: "#E2E8F0" }} tickCount={8} />
+                <XAxis dataKey="km" type="number" allowDataOverflow domain={[from / 1000, to / 1000]} tickFormatter={(v: number) => `${v.toFixed(digits)} km`} tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={{ stroke: "#E2E8F0" }} tickCount={8} />
                 <YAxis width={44} interval={0} tick={{ fontSize: 11, fill: "#64748B" }} tickLine={false} axisLine={false} domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} tickFormatter={(v: number) => (surfaceMetric(p.metric) ? `${v}` : `${Math.round(v)}${spec.unit === "m" ? "" : "%"}`)} />
                 {p.structures?.map((s) => (
-                  <ReferenceArea key={s.startM} x1={s.startM / 1000} x2={s.endM / 1000} fill="#F59E0B" fillOpacity={0.18} ifOverflow="extendDomain" />
+                  <ReferenceArea key={s.startM} x1={s.startM / 1000} x2={s.endM / 1000} fill="#F59E0B" fillOpacity={0.18} ifOverflow="hidden" />
                 ))}
-                {selected && <ReferenceArea x1={selected.startM / 1000} x2={selected.endM / 1000} fill="#123B68" fillOpacity={0.08} />}
+                {p.range && <ReferenceArea x1={p.range.startM / 1000} x2={p.range.endM / 1000} fill="#123B68" fillOpacity={0.06} ifOverflow="hidden" />}
+                {selected && <ReferenceArea x1={selected.startM / 1000} x2={selected.endM / 1000} fill="#123B68" fillOpacity={0.08} ifOverflow="hidden" />}
                 {p.metric === "grade" && <ReferenceLine y={0} stroke="#94A3B8" />}
-                <HoverLine hover={p.hover} endM={end} />
+                <HoverLine hover={p.hover} startM={from} endM={to} />
                 <Tooltip
                   cursor={false}
                   formatter={(v, name) => [

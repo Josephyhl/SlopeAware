@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, Flag, Mountain, Snowflake, Spline, Thermometer, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
 import { routeHighlights, SHARP_RADIUS_M, STEEP_PCT } from "../lib/coverage";
-import { grade, label, pct } from "../lib/format";
+import { grade, label, pct, share } from "../lib/format";
 import type { Coverage } from "../services/types";
 import { severityOf } from "../services/analysis";
 import type { Conditions, RouteAnalysis, Severity } from "../types";
@@ -9,9 +9,9 @@ import { modelHeadline, StatusPill, type ModelState } from "./ModelCard";
 import { EstimateBadge, InDetailSection, SEVERITY_CLASS, SeverityDot, SimBadge, Skeleton } from "./ui";
 
 /** A section of detail that starts closed; its header says enough to skip it. */
-export function DetailSection({ title, summary, badge, defaultOpen = false, children }: { title: string; summary?: ReactNode; badge?: ReactNode; defaultOpen?: boolean; children: ReactNode }) {
+export function DetailSection({ title, summary, badge, defaultOpen = false, open = defaultOpen, onOpen, children }: { title: string; summary?: ReactNode; badge?: ReactNode; defaultOpen?: boolean; open?: boolean; onOpen?: (open: boolean) => void; children: ReactNode }) {
   return (
-    <details open={defaultOpen} className="group rounded-2xl bg-white ring-1 ring-slate-200/80 [&[open]]:ring-slate-300/80">
+    <details open={open} onToggle={onOpen && ((e) => onOpen(e.currentTarget.open))} className="group rounded-2xl bg-white ring-1 ring-slate-200/80 [&[open]]:ring-slate-300/80">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 hover:bg-canvas/60 [&::-webkit-details-marker]:hidden">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -80,7 +80,7 @@ function Headline({ analysis, model }: { analysis: RouteAnalysis; model?: ModelS
           <div className="text-[13px] font-semibold leading-tight text-slate-500">No estimate</div>
         )}
         <div className="mt-1 flex justify-end gap-1">
-          <StatusPill status={h.status} />
+          {h.coveredShare === null ? <StatusPill status={h.status} /> : <span className="whitespace-nowrap text-[11px] text-slate-500">on {share(h.coveredShare)} of the route</span>}
         </div>
       </div>
     );
@@ -100,17 +100,25 @@ function Headline({ analysis, model }: { analysis: RouteAnalysis; model?: ModelS
 }
 
 /** The few things to know before driving, with everything else in the sections below. */
-export function TripSummary({ analysis, model, coverage, onSelectSegment }: { analysis: RouteAnalysis; model?: ModelState; coverage?: Coverage | null; onSelectSegment: (id: number) => void }) {
+export function TripSummary({ analysis, model, coverage, onSelectSegment, onApproach }: { analysis: RouteAnalysis; model?: ModelState; coverage?: Coverage | null; onSelectSegment: (id: number) => void; onApproach?: () => void }) {
   const s = analysis.summary;
   const v = verdict(analysis);
   const c = analysis.weather.conditions;
   const h = routeHighlights(analysis);
   const approach = [
-    `up to ${grade(h.approach.maxGradePct)} grade`,
+    h.approach.maxGradePct === null ? "grade unknown" : `up to ${grade(h.approach.maxGradePct)} grade`,
     h.approach.unpaved && "unpaved",
     h.approach.privateRoad && "private road, plowing unknown",
     !h.approach.privateRoad && h.approach.unknownMaintenance && "winter maintenance unknown",
   ].filter(Boolean);
+  const approachText = (
+    <>
+      <Flag size={13} className="mt-0.5 shrink-0 text-slate-400" aria-hidden />
+      <span className="text-slate-600">
+        <span className="font-medium text-navy">Final {+(h.approach.lengthM / 1000).toFixed(1)} km to the destination:</span> {approach.join(" · ")}
+      </span>
+    </>
+  );
   const sections = analysis.bundle.sections;
   const analysed = sections ? sections.analysedM / sections.distanceM : 1;
   const modelShare = coverage ? (coverage.classes.supported?.share ?? 0) + (coverage.classes.limited?.share ?? 0) : null;
@@ -165,17 +173,23 @@ export function TripSummary({ analysis, model, coverage, onSelectSegment }: { an
           <Fact icon={<Spline size={12} />} label="Sharp curves" value={String(h.sharpCurves)} sub={`radius under ${SHARP_RADIUS_M} m`} />
         </div>
 
-        <div className="flex items-start gap-2 rounded-xl bg-canvas px-3 py-2 text-[12px] leading-snug">
-          <Flag size={13} className="mt-0.5 shrink-0 text-slate-400" aria-hidden />
-          <span className="text-slate-600">
-            <span className="font-medium text-navy">Final {+(h.approach.lengthM / 1000).toFixed(1)} km to the destination:</span> {approach.join(" · ")}
-          </span>
-        </div>
+        {onApproach ? (
+          <button type="button" onClick={onApproach} className="flex w-full items-start gap-2 rounded-xl bg-canvas px-3 py-2 text-left text-[12px] leading-snug transition hover:bg-ice/60">
+            {approachText}
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1 font-medium text-primary">
+              Final approach <ChevronRight size={14} aria-hidden />
+            </span>
+          </button>
+        ) : (
+          <div className="flex items-start gap-2 rounded-xl bg-canvas px-3 py-2 text-[12px] leading-snug">{approachText}</div>
+        )}
 
         {(analysed < 0.999 || (modelShare !== null && modelShare < 0.999)) && (
           <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] leading-snug text-amber-900 ring-1 ring-amber-200">
-            {analysed < 0.999 && `Full analysis on ${pct(analysed)} of the route. `}
-            {modelShare !== null && modelShare < 0.999 && `The model has a value on ${pct(modelShare)} of the route. `}
+            {analysed < 0.999 && `Full analysis on ${share(analysed)} of the route. `}
+            {modelShare !== null && modelShare < 0.999 && `The model has a value on ${share(modelShare)} of the route. `}
+            {!!coverage?.classes.physics?.m && `Another ${share(coverage.classes.physics.share)} was simulated instead. `}
+            {!!coverage?.classes.conditional?.m && `On ${share(coverage.classes.conditional.share)} the result depends on a road material that no source names. `}
             Uncovered stretches are not assumed to be safe; see Data coverage.
           </p>
         )}
@@ -198,6 +212,10 @@ export function TripSummary({ analysis, model, coverage, onSelectSegment }: { an
             <span className="text-[11px] font-medium text-primary">Show</span>
             <ChevronRight size={14} className="text-primary" aria-hidden />
           </button>
+        )}
+
+        {model?.status === "ready" && model.data.assumed.length > 0 && (
+          <p className="rounded-xl bg-canvas px-3 py-2 text-[11.5px] leading-snug text-slate-600">This result rests on what you assumed about the road; see Your assumptions.</p>
         )}
 
         <p className="flex items-center gap-1.5 text-[11px] text-slate-400">

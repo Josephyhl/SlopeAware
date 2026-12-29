@@ -110,7 +110,7 @@ function WeatherBody({ analysis, snapshot }: { analysis: RouteAnalysis; snapshot
           </thead>
           <tbody className="divide-y divide-slate-100">
             {w.locations.map((l) => (
-              <tr key={l.label}>
+              <tr key={l.distanceM}>
                 <td className="py-1 leading-tight text-navy">
                   {short(l.label)}
                   <span className="block text-[11px] text-slate-400">km {(l.distanceM / 1000).toFixed(1)}</span>

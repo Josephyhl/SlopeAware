@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from slopeaware.ml import frozen
-from slopeaware.pipeline import Context, section_estimates, sections
+from slopeaware.pipeline import Context, merging, section_estimates, sections
 from slopeaware.pipeline import segmented as sg
 from slopeaware.pipeline.wording import describe
 from tests.test_model_integration import STRAIGHT, VEHICLE, needs_release
@@ -14,9 +14,10 @@ from tests.test_pipeline import NOW, FakeClient, dem  # noqa: F401
 DEPARTURE = pd.Timestamp("2026-12-26T12:00Z")
 
 
-def test_full_mode_splits_into_equal_sections_of_at_most_40_km():
-    cores = sections.plan(330_000.0, "full")
-    assert len(cores) == 9 and cores[0][0] == 0 and cores[-1][1] == 330_000.0
+@pytest.mark.parametrize("length_m, n", [(330_000.0, 9), (500_000.0, 13)])
+def test_full_mode_splits_into_equal_sections_of_at_most_40_km(length_m, n):
+    cores = sections.plan(length_m, "full")
+    assert len(cores) == n and cores[0][0] == 0 and cores[-1][1] == length_m
     assert max(b - a for a, b in cores) <= sections.SECTION_M
     assert all(b == c for (_, b), (c, _) in zip(cores, cores[1:]))
 
@@ -70,7 +71,7 @@ def _second_section_fails(dem, tmp_path, monkeypatch):  # noqa: F811
         calls.append(k["eta"])
         res = real(ctx, lat, lon, *a, **k)
         second = k["eta"] > pd.Timestamp(DEPARTURE)  # sections overlap, so not by call order
-        return res | {"terrain": None} if second else res
+        return res | {"terrain": None, "model_inputs": None} if second else res
 
     monkeypatch.setattr(sg, "analyze", flaky)
     monkeypatch.setattr(sections, "RETRY_S", 0.0)
@@ -87,7 +88,7 @@ def test_a_section_that_fails_twice_is_reported_as_failed(dem, tmp_path, small, 
 @needs_release
 def test_a_failed_section_is_named_in_the_estimate_coverage(dem, tmp_path, small, monkeypatch):  # noqa: F811
     _, out = _second_section_fails(dem, tmp_path, monkeypatch)
-    gap, total = out["sections"]["basic"], out["sections"]["distance_m"]
+    gap, total = section_estimates.unassessed(out["sections"]), out["sections"]["distance_m"]
     est = section_estimates.estimate(out["model_inputs"], [VEHICLE], "open_meteo", total, gap)
     cov = est["results"][0]["scenarios"][0]["coverage"]
     assert cov["sections"][-1]["reasons"] == [section_estimates.FAILED_REASON]
@@ -124,8 +125,8 @@ def test_last_mile_reports_the_rest_as_basic_and_gives_no_route_value(dem, tmp_p
     out = _run(dem, tmp_path, mode="last_mile", last_km=1)
     total = out["sections"]["distance_m"]
     assert out["sections"]["basic"] == [{"start_m": 0.0, "end_m": total - 1000.0, "failed": False}]
-    basic = out["sections"]["basic"]
-    est = section_estimates.estimate(out["model_inputs"], [VEHICLE], "open_meteo", total, basic)
+    gaps = section_estimates.unassessed(out["sections"])
+    est = section_estimates.estimate(out["model_inputs"], [VEHICLE], "open_meteo", total, gaps)
     for s in est["results"][0]["scenarios"]:
         assert s["lower"] is None and s["upper"] is None
         assert s["coverage"]["classes"]["basic"]["m"] == pytest.approx(total - 1000.0, abs=0.1)
@@ -152,3 +153,13 @@ def sg_driver():
     from slopeaware.vehicle.speed_profile import DRIVERS
 
     return DRIVERS["typical"]
+
+
+def test_long_profiles_keep_grade_peaks_and_sharp_curves():
+    n = 1000
+    t = {"distanceM": [5.0 * i for i in range(n)], "elevationM": [0.0] * n,
+         "rawElevationM": [0.0] * n, "gradePct": [1.0] * n, "radiusM": [None] * n}  # fmt: skip
+    t["gradePct"][501], t["radiusM"][503], t["radiusM"][705] = -12.0, -14.0, 300.0
+    out = merging._decimate(t, limit=100)
+    assert -12.0 in out["gradePct"] and -14.0 in out["radiusM"]
+    assert 300.0 not in out["radiusM"] and len(out["distanceM"]) <= 102

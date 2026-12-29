@@ -101,6 +101,13 @@ export interface RoadAttributes {
   material: Material;
   materialSource: string;
   pavement: "paved" | "unpaved" | "unknown";
+  /** What the source calls the surface: a material, earth, rock, only "paved" or "unpaved", or "unknown". */
+  surfaceType: string;
+  surfaceStatus: "confirmed" | "inferred" | "unknown";
+  /** The original values: the OSM surface tag, the VTrans surface type and the OSM track grade. */
+  surfaceTag: string | null;
+  vtransSurface: string | null;
+  tracktype: string | null;
   smoothness: string | null;
   lanes: number | null;
   speedLimitMph: number | null;
@@ -111,6 +118,8 @@ export interface RoadAttributes {
   hgv: string | null;
   maxlengthM: number | null;
   oneway: string | null;
+  /** OSM's kind of service road, such as "driveway". */
+  service: string | null;
   bridge: boolean;
   conditionalRestrictions: { key: string; value: string; condition: string; seasonal: boolean }[];
   jurisdiction: string;
@@ -376,6 +385,47 @@ export interface Bundle {
   timings: Record<string, number> | null;
   /** Live analyses: which stretches had a full analysis and which only basic terrain. */
   sections?: RouteSections | null;
+  /** Live analyses: the last 1, 3 and 5 km, or the whole route where it is shorter. */
+  approach?: Approach[] | null;
+}
+
+/** The last stretch before the destination, summarised by the backend from the full 5 m profile. */
+export interface Approach {
+  lengthM: number;
+  startM: number;
+  endM: number;
+  wholeRoute: boolean;
+  terrain: {
+    maxUphillGradePct: number;
+    maxUphillAtM: number;
+    maxDownhillGradePct: number;
+    maxDownhillAtM: number;
+    meanAbsGradePct: number;
+    netGradePct: number;
+    elevationGainM: number;
+    elevationLossM: number;
+  } | null;
+  curves: { atM: number; radiusM: number; turn: string }[];
+  road: {
+    surfaces: { type: string; status: RoadAttributes["surfaceStatus"]; pavement: string | null; distanceM: number }[];
+    unpavedM: number;
+    /** Road classes, with OSM's kind of service road such as "driveway". */
+    classes: { highway: string | null; service: string | null; distanceM: number }[];
+    responsibilityM: Record<string, number>;
+    restrictions: { kind: "private" | "seasonal_closure" | "conditional"; value: string | null; source: string | null; startM: number; endM: number }[];
+  } | null;
+  stops: { atM: number; kind: string; gradeAheadPct: number | null; hillStart: boolean }[];
+  /** Range of the reconstructed surface at arrival, per provider and maintenance scenario. */
+  surface: Partial<Record<ForecastProvider, Record<string, ApproachSurface>>> | null;
+  demanding: { startM: number; endM: number; factors: { kind: "steep_uphill" | "steep_downhill" | "sharp_curve" | "surface" | "hill_start"; value: number | string | null; turn?: string }[] }[];
+  missing: { what: "elevation" | "road" | "material" | "surface_state" | "winter_policy"; distanceM: number }[];
+}
+
+export interface ApproachSurface {
+  snowCm: [number, number] | null;
+  iceMm: [number, number] | null;
+  waterMm: [number, number] | null;
+  temperatureC: [number, number] | null;
 }
 
 export type AnalysisMode = "full" | "mountain" | "last_mile";
@@ -395,7 +445,7 @@ export interface RouteSections {
   basic: { startM: number; endM: number; failed?: boolean }[];
 }
 
-export type CoverageClass = "supported" | "limited" | "outside" | "insufficient" | "basic";
+export type CoverageClass = "supported" | "limited" | "physics" | "conditional" | "outside" | "insufficient" | "basic";
 export interface Coverage {
   distanceM: number;
   classes: Record<CoverageClass, { label: string; m: number; share: number }>;
@@ -428,7 +478,26 @@ export interface ModelReason {
   message: string;
   /** The message in plain words, from the backend. */
   text?: string;
+  /** What the reason is about, to group the reasons of many windows. */
+  cause?: string;
   where: string;
+}
+
+/** The model's answer for one window, or why it has none. */
+export interface ModelWindow {
+  startM: number;
+  endM: number;
+  status: Applicability;
+  value: number | null;
+  reasons: ModelReason[];
+}
+
+/** A material or maintenance state the user takes for true on one stretch. Source data stays as it is. */
+export interface Assumption {
+  startM: number;
+  endM: number;
+  material: Material | null;
+  maintenance: string | null;
 }
 
 export interface ModelScenario {
@@ -445,6 +514,17 @@ export interface ModelScenario {
   partial?: ModelPartial | null;
   reasons: ModelReason[];
   coverage?: Coverage | null;
+  windowValues: ModelWindow[];
+}
+
+/** Every vehicle's largest window value on the road where all of them have one. */
+export interface CommonCoverage {
+  scenario: string;
+  comparedM: number;
+  comparedShare: number;
+  /** One per vehicle, in the order of the request; empty when no window is shared. */
+  values: { lower: number; upper: number; status: Applicability }[];
+  excluded: { startM: number; endM: number; reasons: string[] }[];
 }
 
 export interface ModelPartial {
@@ -472,6 +552,11 @@ export interface ModelEstimate {
   limitations: string[];
   inferenceS: number;
   departureUtc: string;
+  /** Only with several vehicles. */
+  comparison: CommonCoverage[];
+  /** Where the request's assumptions took effect. */
+  assumed: Assumption[];
+  unspecifiedUnpaved: UnnamedStretch[];
 }
 
 export interface SimulatorCheck {
@@ -499,7 +584,7 @@ export interface SpeedProfile {
 }
 
 export interface ModelService {
-  estimate(analysisId: string, vehicles: Vehicle[], provider: ForecastProvider): Promise<ModelEstimate>;
+  estimate(analysisId: string, vehicles: Vehicle[], provider: ForecastProvider, assumptions?: Assumption[]): Promise<ModelEstimate>;
   speedProfile?(analysisId: string, cruiseKmh: number): Promise<SpeedProfile>;
 }
 
@@ -541,6 +626,39 @@ export interface SimSection {
   reasons: string[];
 }
 
+/** The simulator's answer for one window: a rate with its 95% interval, or what limits it. */
+export interface SimWindow {
+  startM: number;
+  endM: number;
+  status: string;
+  reason: string | null;
+  rate: number | null;
+  low: number | null;
+  high: number | null;
+  text: string | null;
+}
+
+/** What the simulator says where the model has no estimate. Its rates never mix with model values. */
+export interface Fallback {
+  /** The route by the method that can judge it. */
+  coverage: Coverage;
+  windows: SimWindow[];
+  /** Unpaved road without a named material, under each material it could have. */
+  conditional: ConditionalStretch[];
+  notRun: { windows: number; distanceM: number };
+}
+
+/** Unpaved road whose material no source names, and how certain it is that it is unpaved. */
+export interface UnnamedStretch {
+  startM: number;
+  endM: number;
+  status: "confirmed" | "inferred";
+}
+
+export interface ConditionalStretch extends UnnamedStretch {
+  scenarios: { material: Material; model: { status: Applicability; value: number | null; reasons: string[] }; physics: SimWindow | null }[];
+}
+
 export interface SimVehicleResult {
   vehicle: Vehicle;
   route: Record<SimCategory, SimRate | null>;
@@ -549,7 +667,7 @@ export interface SimVehicleResult {
   /** Expected simulated distance over any limit and its share of the simulated road. */
   length: { exceededM: number; share: number | null } | null;
   coverage: { simulatedM: number; share: number; sections: SimSection[] };
-  windows: { startM: number; endM: number; status: string; reason: string | null; rate: number | null }[];
+  windows: SimWindow[];
   mappedShare: number | null;
   signalStops: number;
   computeS: number;
@@ -575,7 +693,9 @@ export interface SimProgress {
 }
 
 export interface PhysicsService {
-  simulate(analysisId: string, vehicles: Vehicle[], surface: SimSurface, trials: SimTrials, onProgress: (p: SimProgress) => void, signal?: AbortSignal): Promise<SimulationResult>;
+  simulate(analysisId: string, vehicles: Vehicle[], surface: SimSurface, trials: SimTrials, onProgress: (p: SimProgress) => void, signal?: AbortSignal, assumptions?: Assumption[]): Promise<SimulationResult>;
+  /** Simulates only what the model cannot judge; `complete` lifts the limit on how much of it. */
+  withoutEstimate?(analysisId: string, vehicle: Vehicle, scenario: string, provider: ForecastProvider, assumptions: Assumption[], complete: boolean, signal?: AbortSignal): Promise<Fallback>;
 }
 
 export interface Services {

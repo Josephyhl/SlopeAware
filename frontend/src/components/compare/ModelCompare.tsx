@@ -1,16 +1,16 @@
 import { Calculator } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useRequest } from "../../hooks/useRequest";
-import { label, pct } from "../../lib/format";
-import type { ModelScenario } from "../../services/types";
+import { km, label, pct, share } from "../../lib/format";
 import type { Vehicle } from "../../types";
-import { overall, Reasons, scenarioLabel, STATUS_LABEL, StatusPill } from "../ModelCard";
+import { NO_ASSUMPTIONS } from "../Assumptions";
+import { ExcludedList, overall, scenarioLabel, STATUS_LABEL, StatusPill, worst } from "../ModelCard";
 import { VEHICLE_OPTIONS } from "../Planner";
 import { Disclosure, Select, SimBadge, Skeleton } from "../ui";
 import { type CompareProps, EMPTY, Helps, Meaning, type Option, points, same, SetupGrid, setupWords, SideBySide, TIRES, usePick } from "./setups";
 
 /** One batch request to the frozen model; terrain, weather and surface come from the finished analysis. */
-export default function ModelCompare({ services, analysis, vehicle, provider = "open_meteo", onVehicle }: CompareProps) {
+export default function ModelCompare({ services, analysis, vehicle, provider = "open_meteo", assumptions = NO_ASSUMPTIONS, onVehicle }: CompareProps) {
   const [scenario, setScenario] = useState("none");
   const [picked, setPicked] = usePick(vehicle);
   const id = analysis?.bundle.analysisId ?? null;
@@ -21,8 +21,8 @@ export default function ModelCompare({ services, analysis, vehicle, provider = "
     if (!id || !service) return null;
     const v = JSON.parse(base) as Vehicle;
     const vehicles = VEHICLE_OPTIONS.drivetrain.flatMap((d) => TIRES.map((t) => ({ ...v, drivetrain: d, tireType: t })));
-    return () => service.estimate(id, vehicles, provider);
-  }, [service, id, base, provider]);
+    return () => service.estimate(id, vehicles, provider, assumptions);
+  }, [service, id, base, provider, assumptions]);
   const request = useRequest(start);
 
   if (!analysis || !id) return <p className={EMPTY}>Analyze the route first. The comparison reuses its terrain, weather and surface.</p>;
@@ -36,15 +36,14 @@ export default function ModelCompare({ services, analysis, vehicle, provider = "
   const { data } = request;
 
   const options = data.results[0].scenarios.map((s) => s.scenario);
-  const find = (v: Vehicle): ModelScenario | null => {
-    const r = data.results.find((r) => r.vehicle.drivetrain === v.drivetrain && r.vehicle.tireType === v.tireType);
-    return r?.scenarios.find((s) => s.scenario === scenario) ?? null;
-  };
-  const status = overall(data.results.flatMap((r) => r.scenarios.filter((s) => s.scenario === scenario)));
-  const any = data.results.some((r) => r.scenarios.some((s) => s.scenario === scenario && s.lower !== null));
+  // Every value covers the same road: the windows where all setups have one.
+  const common = data.comparison.find((c) => c.scenario === scenario);
+  const find = (v: Vehicle) => common?.values[data.results.findIndex((r) => r.vehicle.drivetrain === v.drivetrain && r.vehicle.tireType === v.tireType)] ?? null;
+  const any = !!common?.values.length;
+  const status = any ? worst(common.values.map((s) => s.status)) : overall(data.results.flatMap((r) => r.scenarios.filter((s) => s.scenario === scenario)));
   const option = (v: Vehicle): Option | null => {
     const s = find(v);
-    return s && s.lower !== null ? { vehicle: v, value: s.lower } : null;
+    return s && { vehicle: v, value: s.lower };
   };
   const mine = find(vehicle);
   const baseOpt = option(vehicle);
@@ -56,7 +55,7 @@ export default function ModelCompare({ services, analysis, vehicle, provider = "
   const pick = pickV ? option(pickV) : null;
   const theirs = pickV ? find(pickV) : null;
   const windowKm = data.windows.length ? data.windows.reduce((a, w) => a + (w.endM - w.startM), 0) / data.windows.length / 1000 : 0;
-  const sum = (s: ModelScenario | null) => (s?.upper == null ? "—" : pct(s.upper));
+  const sum = (s: { upper: number } | null) => (s ? pct(s.upper) : "—");
 
   return (
     <div className="space-y-4">
@@ -64,6 +63,7 @@ export default function ModelCompare({ services, analysis, vehicle, provider = "
         <p className="text-xs leading-snug text-slate-500">
           Same route, departure and surface. Your setup: {label(vehicle.vehicleType)}, {setupWords(vehicle)},{" "}
           {label(vehicle.transmission).toLowerCase()}, {vehicle.speedKmh} km/h.
+          {assumptions.length > 0 && ` Your ${assumptions.length} assumption${assumptions.length > 1 ? "s" : ""} about the road apply to every setup.`}
         </p>
         <div className="flex shrink-0 items-center gap-1.5">
           <SimBadge>Model v{data.model.version}</SimBadge>
@@ -89,15 +89,23 @@ export default function ModelCompare({ services, analysis, vehicle, provider = "
       {!any ? (
         <div className={`${EMPTY} space-y-2 text-left`}>
           <p className="text-[13px] font-medium text-navy">No comparison: {STATUS_LABEL[status].toLowerCase()}</p>
-          <Reasons
-            reasons={data.results[0].scenarios
-              .find((s) => s.scenario === scenario)!
-              .reasons.filter((r) => r.status === "outside" || r.status === "insufficient")
-              .slice(0, 4)}
-          />
+          <p>
+            There is no stretch where the model has a value for every setup. The physics simulator under Plan can compare up to four vehicles where it has
+            friction data.
+          </p>
+          {common && <ExcludedList excluded={common.excluded} />}
         </div>
       ) : (
         <>
+          {common.excluded.length > 0 && (
+            <details className="rounded-xl bg-amber-50 px-3 py-2 text-xs leading-snug text-amber-900 ring-1 ring-amber-200">
+              <summary className="cursor-pointer">
+                Compared on {share(common.comparedShare)} of the route ({km(common.comparedM)}), where every setup has a value. The other{" "}
+                {km(common.excluded.reduce((m, x) => m + x.endM - x.startM, 0))} are left out; setups can differ there too.
+              </summary>
+              <ExcludedList excluded={common.excluded} />
+            </details>
+          )}
           <SetupGrid
             cell={(d, t) => {
               const s = find({ ...vehicle, drivetrain: d, tireType: t });

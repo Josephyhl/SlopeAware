@@ -6,6 +6,18 @@ import type { RoadAttributes, RoadControl, RoadData, RoadFixture } from "./types
 
 type Raw = RoadFixture["intervals"][number];
 
+/** Results from before surface types were kept only know the material and whether it is paved. */
+const surfaceOf = (r: Raw) => {
+  const type = (r.surface_type as string | undefined) ?? (r.material !== "unknown" ? (r.material as string) : ((r.pavement as string | null) ?? "unknown"));
+  return {
+    surfaceType: type,
+    surfaceStatus: (r.surface_status as RoadAttributes["surfaceStatus"] | undefined) ?? (type === "unknown" ? "unknown" : r.osm_confidence === "low" ? "inferred" : "confirmed"),
+    surfaceTag: (r.surface_tag as string | null | undefined) ?? null,
+    vtransSurface: (r.vtrans_surface as string | null | undefined) ?? null,
+    tracktype: (r.tracktype as string | null | undefined) ?? null,
+  };
+};
+
 const interval = (r: Raw): RoadAttributes => ({
   startM: r.start_m as number,
   endM: r.end_m as number,
@@ -18,6 +30,7 @@ const interval = (r: Raw): RoadAttributes => ({
   material: r.material as RoadAttributes["material"],
   materialSource: r.material_source as string,
   pavement: r.pavement as RoadAttributes["pavement"],
+  ...surfaceOf(r),
   smoothness: r.smoothness as string | null,
   lanes: r.lanes as number | null,
   speedLimitMph: r.speed_limit_mph as number | null,
@@ -28,6 +41,7 @@ const interval = (r: Raw): RoadAttributes => ({
   hgv: r.hgv as string | null,
   maxlengthM: r.maxlength_m as number | null,
   oneway: r.oneway as string | null,
+  service: (r.service as string | null | undefined) ?? null,
   bridge: r.bridge as boolean,
   conditionalRestrictions: r.conditional_restrictions as RoadAttributes["conditionalRestrictions"],
   jurisdiction: r.jurisdiction as string,

@@ -34,6 +34,12 @@ surface states built from the route's own data. A final step shorter than half t
 merged into the previous one before curvature is computed. A 0.27 m end step had made a 25 m
 hairpin look like a 3.4 m one.
 
+Since Phase 13 a window is cut in two or more where its road alone keeps it out of the domain: a
+bend or grade beyond the training range, or too much unknown or untrained material. The difficult
+stretch gets a window of at least 100 m and the model judges the road on both sides of it. Pieces
+shorter than the shortest training road stay with the difficult stretch. Each piece is described
+and checked like any other window. Windows without such a stretch keep their values.
+
 A route event happens if any window has one. With window values `p`, the route value is therefore
 at least `max(p)` and at most `min(1, sum(p))`, whatever the dependence between windows. These are
 the Fréchet bounds of a union. They hold for exact window values, but not for model estimates.
@@ -81,6 +87,14 @@ are compared with the 17,125 eligible training rows only.
 | Insufficient data | Surface state unknown on any part; material unknown on more than 20%; an input missing that was never missing in training | No |
 | Outside training domain | Any physical input beyond the training minimum or maximum; untrained material on more than 5%; speed outside 5–40 km/h; a tire and device pair no eligible training row had; snow chains or socks on a road that is not fully snow- or ice-covered asphalt (the only place they were simulated) | No |
 
+The coverage of a route puts every metre in one class: the two statuses with an estimate, then
+"Physics simulation only" and "Depends on the assumed material" (both from the
+[simulator](physics_simulator_demo_10c6e.md#7-where-the-model-has-no-estimate), only where the model
+has no estimate), then outside the domain, insufficient data, and basic terrain only. Only the first
+two count as model coverage. A user may state a material where no source confirms one, or a
+maintenance state, for a stretch. The estimate is then recomputed for the affected windows, is
+never better than limited, and names the assumption.
+
 A blocked window no longer hides the rest of the route. Each scenario also carries its window
 values (null where blocked) and, when the route has no estimate, a partial block: the largest
 window value and capped sum over the usable windows, the share of the route they cover, and every
@@ -103,7 +117,8 @@ also returns the maintenance range, the model name, version and hash, and the li
 inputs stay in the API process's memory; a restarted server answers 422
 `model_inputs_unavailable` and the analysis must be rerun. The planner card shows the range,
 scenario table, reasons and limitations. Compare sends the 16 drivetrain × tire combinations in one
-request. No window values are drawn on the map.
+request and ranks them on the windows where every one of them has an estimate, with the distance
+compared and the road left out. No window values are drawn on the map.
 
 ## Simulator agreement on the five routes
 
@@ -178,6 +193,43 @@ scenarios and 3 smoothings. Peak resident memory was 431 MB in the main process 
 the four pipeline and simulator worker processes. The simulator takes a median 0.30 s per window
 and 2.0 s per route.
 
-**Not shown.** Real-world validation would need observed road states and vehicle outcomes, which
+## Snow-free gravel and dirt
+
+In Phase 13 the app put two numbers side by side for one stretch of an unpaved road in New Hampshire
+(km 3.6–5.3 of a 10.9 km route, assumed gravel, 21 m bend, wet; SUV, AWD, all-season tires,
+30 km/h): 0.9 % from the model and 9 % from the [simulator](physics_simulator_demo_10c6e.md#7-where-the-model-has-no-estimate).
+Both describe the same window. Its geometry, elevation, material, water, temperature and departure
+were compared and are equal. The assumed speed is not: the model takes a steady speed, the simulator
+a driver who slows for the bend.
+
+| On that window | Any limit exceeded |
+|---|---|
+| Model v1.0 | 0.9 % |
+| Simulator that labelled the training data, steady 30 km/h | 27.7 % |
+| phys-exp2, steady 30 km/h | 27.6 % |
+| phys-exp2 as in the app, slowing to 23.5 km/h | 11.4 % |
+| The same with the app's 500 trials | 9.0 % (95 % interval 6.8–11.8 %) |
+
+Simulator rows are means of three runs of 2,000 trials, except the last. The physics version makes
+no difference here and the number of trials little. At the speed the model assumes, its error is
+27 points, more than the two numbers in the app suggest.
+
+**Cause.** 1,170 of the 30,000 training roads are mostly gravel or dirt, and every one of them has
+snow on it. The applicability check compares each input with its own range. It cannot see that a
+combination, here gravel without snow, never occurred, so the window passes with limited confidence.
+
+**Extent.** On the 16 recorded routes of Phase 13, 388 windows have a model value that the training
+simulator can check. On 353 paved windows without snow or ice the two differ by at most 0.4 points.
+Of the four gravel windows without snow, three agree near zero. The fourth is wet with a 24 m bend:
+1.1 % by the model, 11.6 % by the training simulator and 10.2 % by phys-exp2.
+
+A model value on wet gravel or dirt with a sharp bend is therefore too low to rely on. The model, its
+data and the applicability rules were not changed. Treating unpaved road without snow as outside the
+domain would leave these stretches to the simulator, and is a decision for later. The friction of wet
+gravel is an assumed value in both simulators, not a measurement.
+
+## Not shown
+
+Real-world validation would need observed road states and vehicle outcomes, which
 this project does not have. The five routes do not cover rain-on-snow, freezing rain, deep snow or
 unpaved climbs. The insufficient-data path was exercised by tests, not by these routes.

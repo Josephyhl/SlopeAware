@@ -28,11 +28,12 @@ def _densify(lat, lon, step_m):
     return np.array(out_lat), np.array(out_lon)
 
 
-def structure_spans(lat, lon, distance_m, ways, max_offset_m=6.0, min_length_m=5.0):
-    """Along-route extent of each bridge or tunnel way that the route runs along.
+def structure_spans(lat, lon, distance_m, ways, max_offset_m=6.0, min_length_m=5.0, gap_m=20.0):
+    """Along-route extents of each bridge or tunnel way that the route runs along.
 
     Ways that only cross the route (an overpass or underpass) collapse to a near-zero extent
-    and are dropped.
+    and are dropped. A way can meet the route in several places, as in the loop of an
+    interchange: hits farther apart than gap_m are separate extents.
     """
     lat, lon, distance_m = (np.asarray(v, float) for v in (lat, lon, distance_m))
     spans = []
@@ -59,11 +60,14 @@ def structure_spans(lat, lon, distance_m, ways, max_offset_m=6.0, min_length_m=5
             i = gap.argmin()
             if gap[i] <= max_offset_m:
                 hits.append(distance_m[near[i]])
-        if hits and max(hits) - min(hits) >= min_length_m:
+        hits = np.unique(hits)
+        for run in np.split(hits, np.flatnonzero(np.diff(hits) > gap_m) + 1):
+            if not len(run) or run[-1] - run[0] < min_length_m:
+                continue
             spans.append(
                 {
-                    "start_m": float(min(hits)),
-                    "end_m": float(max(hits)),
+                    "start_m": float(run[0]),
+                    "end_m": float(run[-1]),
                     "kind": kind,
                     "source": "osm",
                     "osm_way": way.get("id"),

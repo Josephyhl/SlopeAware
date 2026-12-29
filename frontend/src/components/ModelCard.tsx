@@ -1,6 +1,6 @@
 import { AlertTriangle, RotateCw } from "lucide-react";
 import type { RequestState } from "../hooks/useRequest";
-import { label, pct } from "../lib/format";
+import { label, pct, rate, share, span as routeSpan } from "../lib/format";
 import type { Applicability, ModelEstimate, ModelPartial, ModelReason, ModelScenario, SpeedMode } from "../services/types";
 import { SimBadge, Skeleton } from "./ui";
 
@@ -30,14 +30,32 @@ const SCENARIO_LABEL: Record<string, string> = {
 };
 export const scenarioLabel = (s: string) => SCENARIO_LABEL[s] ?? s;
 const ORDER: Applicability[] = ["supported", "limited", "insufficient", "outside"];
-const worst = (xs: Applicability[]) => xs.reduce<Applicability>((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a), "supported");
+export const worst = (xs: Applicability[]) => xs.reduce<Applicability>((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a), "supported");
 
-const span = (lower: number, upper: number) => (pct(lower) === pct(upper) ? pct(lower) : `${pct(lower)}–${pct(upper)}`);
+const span = (lower: number, upper: number) => (rate(lower) === rate(upper) ? rate(lower) : `${rate(lower)}–${rate(upper)}`);
 export const bounds = (s: ModelScenario) => (s.lower === null || s.upper === null ? null : span(s.lower, s.upper));
 /** The largest single-window value: shown instead of route bounds until those are validated. */
-export const largest = (s: ModelScenario) => (s.lower === null ? null : pct(s.lower));
+export const largest = (s: ModelScenario) => (s.lower === null ? null : rate(s.lower));
 
 const km = (m: number) => (m / 1000).toFixed(1);
+
+/** The road a value leaves out, with every reason. */
+export function ExcludedList({ excluded }: { excluded: ModelPartial["excluded"] }) {
+  return (
+    <ul className="scrollbar-thin mt-2 max-h-72 space-y-1.5 overflow-y-auto text-left text-xs leading-snug text-slate-600">
+      {excluded.map((x) => (
+        <li key={x.startM}>
+          <span className="font-medium text-navy">Not estimated: km {routeSpan(x.startM, x.endM)}</span>
+          {x.reasons.map((r) => (
+            <span key={r} className="block">
+              {r}
+            </span>
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** Supported sections of a route whose other sections stop the estimate. */
 export function PartialResult({ partials }: { partials: ModelPartial[] }) {
@@ -48,23 +66,13 @@ export function PartialResult({ partials }: { partials: ModelPartial[] }) {
       <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Partial diagnostic · supported sections only</p>
       <div className="mt-1 text-[22px] font-semibold leading-none tabular-nums text-navy">{span(Math.min(...lows), Math.max(...lows))}</div>
       <p className="mt-1 text-[11.5px] leading-snug text-slate-600">
-        Largest window value over maintenance scenarios, on at least {pct(first.coveredShare)} of the route ({km(first.coveredM)} km). The excluded sections can only add exceedances, so this
+        Largest window value over maintenance scenarios, on at least {share(first.coveredShare)} of the route ({km(first.coveredM)} km). The excluded sections can only add exceedances, so this
         is not a value for the whole route.
       </p>
-      <ul className="mt-2 space-y-1">
-        {first.excluded.map((x) => (
-          <li key={x.startM} className="flex gap-2 text-[11.5px] leading-snug">
-            <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ring-1 ${STATUS_CLASS.outside}`} />
-            <span className="text-slate-600">
-              <span className="font-medium text-navy">
-                Not estimated: km {km(x.startM)}–{km(x.endM)}
-              </span>{" "}
-              · {x.reasons[0]}
-              {x.reasons.length > 1 && ` (+${x.reasons.length - 1} more)`}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <details className="mt-1 text-xs">
+        <summary className="cursor-pointer font-medium text-navy">Excluded sections ({first.excluded.length})</summary>
+        <ExcludedList excluded={first.excluded} />
+      </details>
     </div>
   );
 }
@@ -99,12 +107,14 @@ export function overall(scenarios: ModelScenario[]) {
 /** The card's headline, for the trip summary: range of largest window values and overall status. */
 export function modelHeadline(data: ModelEstimate) {
   const presets = data.results[0].scenarios.filter((s) => s.scenario !== "custom");
-  const lows = presets.flatMap((s) => (s.lower === null ? [] : [s.lower]));
+  const whole = presets.flatMap((s) => (s.lower === null ? [] : [s.lower]));
+  const partials = whole.length ? [] : presets.flatMap((s) => (s.partial ? [{ ...s.partial, share: s.coverage ? s.partial.coveredM / s.coverage.distanceM : s.partial.coveredShare }] : []));
+  const lows = whole.length ? whole : partials.map((p) => p.lower);
   return {
     range: lows.length ? span(Math.min(...lows), Math.max(...lows)) : null,
-    top: lows.length ? Math.max(...lows) : null,
+    /** Set when the range holds for a part of the route only. */
+    coveredShare: partials.length ? Math.min(...partials.map((p) => p.share)) : null,
     status: overall(presets),
-    diagnostic: !data.simulatorCheck.routeBoundsValidated,
   };
 }
 
@@ -193,7 +203,7 @@ export default function ModelCard({ state, onRetry, speedMode = "constant" }: { 
         </>
       ) : (
         <div className="mt-2">
-          <p className="text-[15px] font-semibold text-navy">No model estimate for this route</p>
+          <p className="text-[15px] font-semibold text-navy">{partials.length ? "No model estimate for the whole route" : "No model estimate for this route"}</p>
           <p className="mt-1 text-[12px] leading-snug text-slate-600">
             {status === "outside"
               ? "Part of the route lies outside the roads the model was trained on, so any number would be an extrapolation."

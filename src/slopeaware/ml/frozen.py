@@ -27,6 +27,7 @@ STATUSES = ("supported", "limited", "insufficient", "outside")
 BLOCKING = ("insufficient", "outside")
 USER = (*CATEGORIES, "speed_kmh")
 SPEED_KMH = (5.0, 40.0)
+OTHER_SPEED = "Training speeds were 5–40 km/h"
 # Shares of a window above which data gaps or untrained materials stop the estimate.
 MAX_UNKNOWN_MATERIAL = 0.2
 MAX_UNTRAINED_MATERIAL = 0.05
@@ -142,6 +143,24 @@ def domain():
     return dom
 
 
+def road_limits():
+    """What a road alone may not exceed for an estimate, for `pipeline.model.divide`; None if the
+    release is not installed."""
+    try:
+        dom = domain()
+    except (ModelUnavailable, FileNotFoundError):
+        return None
+    slack = 1e-9
+    return {
+        "climb_pct": dom["max"]["max_uphill_grade_pct"] + slack,
+        "descent_pct": dom["max"]["max_downhill_grade_pct"] + slack,
+        "curvature_per_m": dom["max"]["max_abs_curvature_per_m"] + slack,
+        "length_m": dom["min"]["total_distance_m"],
+        "unknown_material": MAX_UNKNOWN_MATERIAL,
+        "untrained_material": MAX_UNTRAINED_MATERIAL,
+    }
+
+
 def _fmt(v):
     return f"{v:.4g}"
 
@@ -173,6 +192,10 @@ class Ranges:
         return [np.flatnonzero(row) for row in ~(inside | missing)]
 
 
+def _share(x):
+    return f"{x:.0%}" if round(100 * x) else "under 1%"
+
+
 def check(row, info, dom, noticed=None):
     """(status, reasons) for one window under one scenario, before the vehicle is known.
 
@@ -185,17 +208,22 @@ def check(row, info, dom, noticed=None):
 
     unknown_state = row["_unknown_state_share"]
     if unknown_state > 0:
-        add("insufficient", f"Surface state unknown on {unknown_state:.0%} of the length")
-    if info["unknown_material_share"] > MAX_UNKNOWN_MATERIAL:
-        add("insufficient", f"Surface material unknown on {info['unknown_material_share']:.0%}")
-    elif info["unknown_material_share"] > 0:
-        add("limited", f"Surface material unknown on {info['unknown_material_share']:.0%}")
+        text = f"Surface state unknown on {_share(unknown_state)} of the length"
+        add("insufficient", text, "surface_state")
+    unknown = info["unknown_material_share"]
+    if unknown > 0:
+        status = "insufficient" if unknown > MAX_UNKNOWN_MATERIAL else "limited"
+        add(status, f"Surface material unknown on {_share(unknown)}", "unknown_material")
     if info["untrained_material_share"] > 0:
         add(
             "outside" if info["untrained_material_share"] > MAX_UNTRAINED_MATERIAL else "limited",
-            f"{', '.join(info['untrained_materials'])} on {info['untrained_material_share']:.0%}; "
+            f"{', '.join(info['untrained_materials'])} on "
+            f"{_share(info['untrained_material_share'])}; "
             "training roads were asphalt, gravel or dirt",
+            "untrained_material",
         )
+    if info.get("assumed_share"):
+        add("limited", f"Rests on an assumption for {_share(info['assumed_share'])}", "assumption")
     at = info.get("at_m", {})
     for name, r in (dom if noticed is None else dom.iloc[noticed]).iterrows():
         v = row[name]
@@ -223,15 +251,18 @@ def check(row, info, dom, noticed=None):
         elif v < r.p01 or v > r.p99:
             add("limited", f"{name} = {_fmt(v)}{here}, beyond 98% of training roads", name)
     if info["traffic_signals"]:
-        add("limited", f"{info['traffic_signals']} traffic signal(s); stops there are not modelled")
+        text = f"{info['traffic_signals']} traffic signal(s); stops there are not modelled"
+        add("limited", text, "traffic_signals")
     if row["estimated_snow_depth_cm"] >= DEEP_SNOW_CM:
-        add("limited", "Snow 20 cm or deeper, where test errors were largest")
+        add("limited", "Snow 20 cm or deeper, where test errors were largest", "deep_snow")
     if row["paved_ratio"] > 0 and row["unpaved_ratio"] > 0:
-        add("limited", "Mixed paved and unpaved surface, where test errors were higher")
+        text = "Mixed paved and unpaved surface, where test errors were higher"
+        add("limited", text, "mixed_surface")
     if 0 < row["estimated_icy_ratio"] < 1:
-        add("limited", "Ice on part of the length; partial ice was rare in training")
+        add("limited", "Ice on part of the length; partial ice was rare in training", "partial_ice")
     if abs(row["estimated_surface_temperature_c"]) <= 1:
-        add("limited", "Surface within 1 °C of freezing, where test errors were higher")
+        text = "Surface within 1 °C of freezing, where test errors were higher"
+        add("limited", text, "near_freezing")
     status = max((r["status"] for r in reasons), key=STATUSES.index, default="supported")
     return status, reasons
 
@@ -300,7 +331,7 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
         speed_ok = SPEED_KMH[0] <= v["speed_kmh"] <= SPEED_KMH[1]
         scenarios = []
         for scenario in scenario_names:
-            status, reasons, blocking = [], [], []
+            status, reasons, own = [], [], []
             for w in windows:
                 s, rs = checks[(scenario, w.index)]
                 where = f"km {w.start_m / 1000:.1f}–{w.end_m / 1000:.1f}"
@@ -310,7 +341,7 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
                 ]
                 status.append(worst([s, *(e["status"] for e in extra)]))
                 reasons += [r | {"where": where} for r in [*rs, *extra]]
-                blocking.append([r["message"] for r in [*rs, *extra] if r["status"] in BLOCKING])
+                own.append([*rs, *extra])
             per_window = dict(zip(STATUSES, (status.count(s) for s in STATUSES)))
             values = np.array([clipped[(n, scenario, 10.0, w.index)] for w in windows])
             spreads = np.array(
@@ -325,7 +356,7 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
                 route_status.append("outside")
                 reasons.append(
                     {"status": "outside", "feature": "speed_kmh", "where": "route",
-                     "message": "Training speeds were 5–40 km/h"}
+                     "message": OTHER_SPEED}
                 )  # fmt: skip
             spread = float(spreads.max())
             if spread > SMOOTHING_SPREAD:
@@ -339,6 +370,8 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
             whole = overall not in BLOCKING
             completeness = float(min(complete[(n, scenario, 10.0, w.index)] for w in windows))
             usable &= speed_ok
+            merged, place = merge_reasons(reasons)
+            stopped = [] if speed_ok else [place["outside", OTHER_SPEED]]
             scenarios.append(
                 {
                     "scenario": scenario,
@@ -354,13 +387,14 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
                             "status": status[i],
                             "value": float(values[i]) if usable[i] else None,
                             "smoothing_spread": round(float(spreads[i]), 3),
+                            "reasons": [*stopped, *(place[same_reason(r)] for r in own[i])],
                         }
                         for i, w in enumerate(windows)
                     ],
-                    "partial": None if whole else _partial(windows, values, usable, blocking),
+                    "partial": None if whole else _partial(windows, values, usable, own),
                     "completeness": round(completeness, 3),
                     "smoothing_spread": round(spread, 3),
-                    "reasons": _merge(reasons),
+                    "reasons": merged,
                 }
             )
         preset = [s for s in scenarios if s["scenario"] != "custom"]
@@ -388,7 +422,7 @@ def estimate(rows, windows, vehicles, provider="open_meteo"):
     }
 
 
-def _partial(windows, values, usable, blocking):
+def _partial(windows, values, usable, own):
     """Bounds over the supported windows only, when others stop the route estimate.
 
     They describe the covered sections, not the route: an excluded section can only add events.
@@ -403,18 +437,28 @@ def _partial(windows, values, usable, blocking):
         "covered_m": covered,
         "covered_share": round(covered / total, 3),
         "excluded": [
-            {"start_m": w.start_m, "end_m": w.end_m, "reasons": list(dict.fromkeys(b))}
-            for w, u, b in zip(windows, usable, blocking)
+            {
+                "start_m": w.start_m,
+                "end_m": w.end_m,
+                "reasons": list(dict.fromkeys(r["message"] for r in rs if r["status"] in BLOCKING)),
+            }
+            for w, u, rs in zip(windows, usable, own)
             if not u
         ],
     }
 
 
-def _merge(reasons):
-    """One entry per message, listing every place it applies."""
+def same_reason(reason):
+    """What two reasons have in common when they differ only in the place."""
+    return reason["status"], reason["message"]
+
+
+def merge_reasons(reasons):
+    """One entry per message, worst first, listing every place it applies; and the position of
+    each entry by `same_reason`."""
     merged = {}
     for r in reasons:
-        key = (r["status"], r["message"])
-        merged.setdefault(key, r | {"where": []})["where"].append(r["where"])
+        merged.setdefault(same_reason(r), r | {"where": []})["where"].append(r["where"])
     order = sorted(merged.values(), key=lambda r: -STATUSES.index(r["status"]))
-    return [r | {"where": ", ".join(dict.fromkeys(r["where"]))} for r in order]
+    out = [r | {"where": ", ".join(dict.fromkeys(r["where"]))} for r in order]
+    return out, {same_reason(r): i for i, r in enumerate(out)}

@@ -27,27 +27,29 @@ python scripts/routes/real_terrain.py --offline
 
 Processing keeps the raw bilinear values and builds the road profile in steps:
 
-1. Bridge gaps of up to 25 m; longer gaps are an error.
+1. Bridge gaps of up to 25 m. In a route analysis a longer gap stays unknown and costs only its own length; the scripts treat it as an error.
 2. Replace isolated spikes more than 1 m off a 25 m rolling median.
-3. Interpolate across bridges between the abutments. Bridges come from OpenStreetMap ways and from DEM dips bounded by sample-to-sample grades above 25%.
+3. Interpolate across bridges between the abutments. Bridges come from OpenStreetMap ways and from DEM dips bounded by sample-to-sample grades above 25%. Where the DEM's cut continues past the mapped end of a bridge, the interpolation reaches up to 20 m farther, to the end of the step. A dip is looked for before and after spikes are replaced, and a bridge the route passes only at two separate places is two bridges.
 4. Smooth with a Gaussian-weighted local linear fit (σ 5 m), which keeps constant grades exact.
 
 Grade is measured over a centred 30 m window. On the Stowe route the 10–50 m windows give 11.3–11.8% for the steepest climb and 10.6–11.4% for the steepest descent; 100 m flattens them to 10.9% and 9.5%. 30 m spans several DEM pixels and a few metres of centreline error without hiding short pitches. Shorter windows overstate grade wherever the OpenStreetMap centreline drifts across a crowned or banked road.
 
 Reliable curve radii come from the heading change over 20 m and 40 m windows and are kept only where the two agree within 25% for at least 10 m. Isolated polyline vertices fail that test.
 
+The rules for bridge ends, dips and separate passes were added in Phase 13. The research road library uses the same processing. Its stored roads are unchanged, but a library generated again would differ slightly near bridges.
+
 The DEM is bare earth, not the road deck. Bridges, tunnels, retaining walls and deep cuts can all differ from the surface you drive on. Outputs are written to `data/processed/stowe_terrain.{csv,geojson}`, `data/processed/stowe_terrain_summary.json`, `outputs/stowe_elevation_diagnostics*.png` and the frontend fixture.
 
 ## Real road attributes
 
-`slopeaware.roads` matches OpenStreetMap ways (one Overpass request for the route's bounding box) and VTrans road centerlines to the route. Matching is a Viterbi pass over every 5 m sample: candidates within 15 m are scored by offset and heading difference, switching ways costs more unless they share a node, and an explicit unmatched state absorbs gaps. Parallel roads, side streets at intersections, footways and ski pistes therefore do not capture the route. Route geometry and distance are left unchanged; attributes are assigned to intervals that keep the OSM way ID, original tags, matching confidence, source and retrieval time.
+`slopeaware.roads` matches OpenStreetMap ways (one Overpass request for the route's bounding box) and VTrans road centerlines to the route. Matching is a Viterbi pass over every 5 m sample: candidates within 15 m are scored by offset and heading difference, switching ways costs more unless they share a node, and an explicit unmatched state absorbs gaps. A single unmatched sample at the junction of two connected roads goes to the nearer one with low confidence. Parallel roads, side streets at intersections, footways and ski pistes therefore do not capture the route. Route geometry and distance are left unchanged; attributes are assigned to intervals that keep the OSM way ID, original tags, matching confidence, source and retrieval time.
 
 ```sh
 python scripts/routes/real_road_attributes.py            # after scripts/routes/real_terrain.py
 python scripts/routes/real_road_attributes.py --offline
 ```
 
-Material comes only from explicit OSM `surface` tags. A bare `surface=paved` stays material unknown, and nothing is inferred from road class. Public access and two-way traffic are inferred from the highway class and are marked `inferred`, separate from tagged values.
+Material comes only from explicit sources: OSM `surface` tags, and in Vermont the VTrans surface type where OSM has none. Whether a road is paved is kept apart from its material. A bare `surface=paved` or `surface=unpaved` says the first and leaves the material unknown, and nothing is inferred from road class. Public access and two-way traffic are inferred from the highway class and are marked `inferred`, separate from tagged values.
 
 Winter maintenance keeps policy, snow priority, plowing events, treatment events, current surface condition and seasonal closures apart. VTrans jurisdiction places 88.8% of the distance on state highway under the [VTrans Snow and Ice Control Plan](https://vtrans.vermont.gov/operations/winter-maintenance) (version 9/25/2025, approved 10/30/2025). Corridor priorities exist only as the 1:1,000,000 map on page 10 of that plan; read by hand, VT 108 from Stowe village to the Smugglers' Notch winter closure is Priority 3 (medium traffic), so the state section carries priority 3 with medium confidence and the document, page and hash in its provenance. The village streets are Town Class 1 roads with no published priority, and stay unknown. A priority is intended level of service, not evidence that the road was plowed or salted. The [Plow Finder](https://plowtrucks.vtrans.vermont.gov) shows live positions without history and no Town of Stowe dataset was found, so plowing, treatment and surface condition stay unknown.
 

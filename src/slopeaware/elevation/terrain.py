@@ -157,7 +157,7 @@ def curvature_statistics(d, x, y, grade, sharp_radius_m=SHARP_RADIUS_M, steep_pc
         "reliable_curve_fraction": float(np.isfinite(radius[curved]).mean())
         if curved.any()
         else 1.0,
-        "sharpest_reliable_curves": _local_minima(d, radius, count=3, separation_m=100),
+        "sharpest_reliable_curves": sharpest_curves(d, radius, count=3, separation_m=100),
         "sharp_radius_m": sharp_radius_m,
         "sharp_distance_m": float(lengths[sharp_i].sum()),
         "steep_on_sharp_distance_m": float(lengths[sharp_i & steep_i].sum()),
@@ -168,7 +168,7 @@ def curvature_statistics(d, x, y, grade, sharp_radius_m=SHARP_RADIUS_M, steep_pc
     }, radius
 
 
-def _local_minima(d, radius, count, separation_m):
+def sharpest_curves(d, radius, count, separation_m):
     out = []
     for i in np.argsort(np.nan_to_num(np.abs(radius), nan=np.inf)):
         if len(out) == count or not np.isfinite(radius[i]):

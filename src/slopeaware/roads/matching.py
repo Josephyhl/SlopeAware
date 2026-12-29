@@ -132,11 +132,13 @@ def match_route(
         gap, seg = _segment_distances(x[idx], y[idx], fx[:-1], fy[:-1], fx[1:], fy[1:])
         diff = np.angle(np.exp(1j * (heading[idx] - seg)))
         aligned = np.minimum(np.abs(diff), np.pi - np.abs(diff))
-        ok = (gap <= max_offset_m) & (np.degrees(aligned) <= max_heading_deg)
+        ok = gap <= max_offset_m
         rows = idx[ok]
         offset[rows, j] = gap[ok]
         turn[rows, j] = np.degrees(aligned[ok])
         fwd[rows, j] = np.abs(diff[ok]) < np.pi / 2
+        ok &= np.degrees(aligned) <= max_heading_deg
+        rows = idx[ok]
         cost[rows, j] = 0.5 * (gap[ok] / sigma_m) ** 2 + (np.degrees(aligned[ok]) / 15.0) ** 2
 
     connected = np.eye(m, dtype=bool)
@@ -155,6 +157,14 @@ def match_route(
     np.fill_diagonal(trans, 0.0)
     path = _best_path(emit, trans)
     path[path == m] = -1
+    # Where the route turns sharply from one road into another, the heading at the junction fits
+    # neither, although the sample lies on both: it goes to the nearer one.
+    for i in np.flatnonzero(path[1:-1] < 0) + 1:
+        a, b = path[i - 1], path[i + 1]
+        if a >= 0 and b >= 0 and connected[a, b]:
+            nearer = min(a, b, key=lambda j: offset[i, j])
+            if np.isfinite(offset[i, nearer]):
+                path[i] = nearer
 
     rows = np.arange(n)
     chosen = np.where(path >= 0, path, 0)
@@ -165,7 +175,7 @@ def match_route(
     rival[rows, chosen] = np.inf
     rival[np.where(path[:, None] >= 0, connected[chosen], False)] = np.inf
     best_rival = rival.min(axis=1)
-    own = np.where(path >= 0, cost[rows, chosen], np.inf)
+    own = 0.5 * (off / sigma_m) ** 2 + (hd / 15.0) ** 2
     ambiguous = (path >= 0) & (best_rival <= own + 1.0)
     confidence = np.where(
         path < 0,

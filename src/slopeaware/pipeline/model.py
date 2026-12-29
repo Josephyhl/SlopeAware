@@ -22,7 +22,7 @@ from ..roads.surface import SurfaceMaterial
 from ..surface import reconstruction as rc
 from ..surface.maintenance import MaintenanceEvent
 from ..terrain.curvature import point_curvature
-from ..terrain.features import interval_grades
+from ..terrain.features import interval_grades, run_bounds
 from ..terrain.geometry import RoadGeometry
 from ..terrain.profile import RoadProfile
 from ..vehicle.speed_profile import road_profile
@@ -36,6 +36,8 @@ SCENARIOS = ("none", *(f"plowed_{k}h" for k in rc.PLOW_HOURS))
 # terrain radius, and 5 m and 15 m are kept to show how much the choice matters.
 SMOOTHING_M = (10.0, 5.0, 15.0)
 TRAINED_MATERIALS = {"asphalt", "gravel", "dirt"}
+CUT_M = 100.0  # shortest stretch cut out of a window: a bend with the road leading into it
+KEYS = ["provider", "scenario", "smoothing_m", "window"]
 PLACEHOLDER = dict(
     vehicle_type="sedan",
     drivetrain="fwd",
@@ -90,11 +92,15 @@ def observation(scenario, end, events):
     )  # fmt: skip
 
 
-def window_edges(d, window_m=WINDOW_M):
-    n = max(1, int(np.ceil(d[-1] / window_m - 1e-9)))
-    idx = np.unique(np.searchsorted(d, np.linspace(0, d[-1], n + 1)))
-    idx[-1] = len(d) - 1
-    return idx
+def window_edges(d, window_m=WINDOW_M, z=None):
+    """First sample of every equal window, and the last one. With `z`, a stretch without
+    elevation becomes a window of its own."""
+    known = np.ones(len(d), bool) if z is None else np.isfinite(z)
+    idx = [np.array([0, len(d) - 1])]
+    for a, b in zip(*run_bounds(known)):
+        n = max(1, int(np.ceil((d[b - 1] - d[a]) / window_m - 1e-9)))
+        idx.append(np.minimum(np.searchsorted(d, np.linspace(d[a], d[b - 1], n + 1)), b - 1))
+    return np.unique(np.concatenate(idx))
 
 
 def window_index(d, i, j, spacing):
@@ -194,10 +200,21 @@ def windows(d, rows, controls, unit_at, window_m=WINDOW_M, edges=None):
             "signal_positions_m": tuple(
                 sorted({round(c["at_m"] - a, 3) for c in here if c["kind"] == "traffic_signals"})
             ),
+            "assumed_share": share(
+                lambda r: r.get("assumed_material") or r.get("assumed_maintenance")
+            ),
             "right_of_way_width_share": share(lambda r: r.get("width_basis") == "right_of_way"),
         }
         out.append(Window(n, a, b, sec_rows, cuts, sec_units, stops, info))
     return out
+
+
+def windows_at(src, edges_m, rows=None):
+    """Windows of a section (its `source`) between the samples at `edges_m`."""
+    d = src["points"].distance_m
+    edges = np.searchsorted(d, sorted(edges_m))
+    rows = src["rows"] if rows is None else rows
+    return windows(d, rows, src["controls"], src["unit_at"], edges=edges)
 
 
 @dataclass
@@ -214,19 +231,22 @@ class Physical:
 
 
 def physical(points, frame, z, wins, unit_inputs, end, events):
-    """Yield ((provider, scenario, smoothing_m, window), Physical) for every combination."""
+    """Yield ((provider, scenario, smoothing_m, window), Physical) for every combination.
+
+    Windows without a complete elevation profile are left out."""
     d = points.distance_m
-    if not np.isfinite(z).all():
-        raise ValueError("Elevation has gaps; the model needs a complete profile")
     spacing = float(np.median(np.diff(d)))
     shapes = {
         s: smoothed(frame.x_m.to_numpy(), frame.y_m.to_numpy(), spacing, s) for s in SMOOTHING_M
     }
+    # An interval with assumed maintenance keeps it under every scenario.
     scenarios = {s for u in unit_inputs.values() for p in u.values() for s in p["states"]}
     observed = {s: observation(s, end, events) for s in scenarios}
     for w in wins:
         i, j = np.searchsorted(d, [w.start_m, w.end_m])
         idx = window_index(d, i, j, spacing)
+        if not np.isfinite(z[idx]).all():
+            continue
         dw = d[idx] - d[i]
         profile = RoadProfile(dw, z[idx])
         shapes_here = {s: geometry(dw, x[idx], y[idx]) for s, (x, y) in shapes.items()}
@@ -234,15 +254,15 @@ def physical(points, frame, z, wins, unit_inputs, end, events):
         for provider in ("open_meteo", "nws"):
             weather = unit_inputs[main_unit][provider]["weather"]
             for scenario in unit_inputs[main_unit][provider]["states"]:
-                obs = observed[scenario]
+                treated = [r.get("assumed_maintenance") or scenario for r in w.rows]
                 parts = [
-                    _interval(r, p - w.start_m, q - w.start_m, obs)
-                    for p, q, r in zip(w.cuts, w.cuts[1:], w.rows)
+                    _interval(r, p - w.start_m, q - w.start_m, observed[t])
+                    for p, q, r, t in zip(w.cuts, w.cuts[1:], w.rows, treated)
                 ]
                 surface = SurfaceProfile(float(dw[-1]), tuple(parts), w.stops)
                 states = {
-                    part.start_distance_m: unit_inputs[u][provider]["states"][scenario]
-                    for part, u in zip(surface.intervals, w.units)
+                    part.start_distance_m: unit_inputs[u][provider]["states"][t]
+                    for part, u, t in zip(surface.intervals, w.units, treated)
                 }
                 unknown = sum(
                     p.end_distance_m - p.start_distance_m
@@ -281,23 +301,29 @@ def _frame(records, index):
     return x
 
 
-def locate(points, frame, z, wins, sigma=SMOOTHING_M[0]):
-    """Route position of each window's grade and curvature extremes, named in the reasons."""
+def _shapes(points, frame, z, wins, sigma=SMOOTHING_M[0]):
+    """(window, distances, curvature per point, grade per interval) as the model sees them, for
+    every window with a complete elevation profile."""
     d = points.distance_m
     spacing = float(np.median(np.diff(d)))
     x, y = smoothed(frame.x_m.to_numpy(), frame.y_m.to_numpy(), spacing, sigma)
     for w in wins:
         i, j = np.searchsorted(d, [w.start_m, w.end_m])
         idx = window_index(d, i, j, spacing)
-        dw = d[idx] - d[i]
-        k = abs(point_curvature(geometry(dw, x[idx], y[idx])))
-        g = interval_grades(RoadProfile(dw, z[idx]))
-        at = d[idx]
+        if np.isfinite(z[idx]).all():
+            dw = d[idx] - d[i]
+            k = point_curvature(geometry(dw, x[idx], y[idx]))
+            yield w, d[idx], k, interval_grades(RoadProfile(dw, z[idx]))
+
+
+def locate(points, frame, z, wins):
+    """Route position of each window's grade and curvature extremes, named in the reasons."""
+    for w, at, k, g in _shapes(points, frame, z, wins):
         w.info["at_m"] = {
             "max_uphill_grade_pct": float(at[np.argmax(g)]),
             "max_downhill_grade_pct": float(at[np.argmin(g)]),
-            "max_abs_curvature_per_m": float(at[np.argmax(k)]),
-            "min_turn_radius_m": float(at[np.argmax(k)]),
+            "max_abs_curvature_per_m": float(at[np.argmax(abs(k))]),
+            "min_turn_radius_m": float(at[np.argmax(abs(k))]),
         }
 
 
@@ -325,7 +351,7 @@ def route_speed(source, cruise_kmh, driver, step_m=10.0):
             if c["kind"] == "stop" and c["applies_to_travel_direction"] is not False
         }
     )
-    p = road_profile(g, RoadProfile(d, source["z"]), stops, cruise_kmh / 3.6, driver)
+    p = road_profile(g, None, stops, cruise_kmh / 3.6, driver)
     grid = np.r_[np.arange(0, d[-1], step_m), d[-1]]
     local = np.interp(grid, p.edges_m, p.edge_mps) * 3.6
     return {"distance_m": grid, "local_kmh": local, "stops_m": stops, **p.summary()}
@@ -344,7 +370,8 @@ def build(
     frame indexed by (provider, scenario, smoothing_m, window) and the Window objects. With a
     process pool the windows are shared out in `parts` runs of neighbours.
     """
-    wins = windows(points.distance_m, rows, controls, unit_at)
+    d = points.distance_m
+    wins = windows(d, rows, controls, unit_at, edges=window_edges(d, z=z))
     locate(points, frame, z, wins)
     end = pd.Timestamp(departure)
     parts = min(parts, len(wins))
@@ -364,6 +391,143 @@ def build(
             got = job.result()
             records += got[0]
             index += got[1]
+    if not records:
+        raise ValueError("No part of the route has a complete elevation profile")
     x = _frame(records, index)
-    x.index.names = ["provider", "scenario", "smoothing_m", "window"]
+    x.index.names = KEYS
     return x, wins
+
+
+def _good_runs(at, bad, least_m):
+    """[start, end) interval runs outside `bad`, once every bad run is at least CUT_M long and
+    good runs shorter than `least_m` are given up."""
+    for a, b in zip(*run_bounds(bad.copy())):
+        pad = max(0.0, CUT_M - (at[b] - at[a])) / 2
+        bad |= (at[1:] > at[a] - pad) & (at[:-1] < at[b] + pad)
+    return [(a, b) for a, b in zip(*run_bounds(~bad)) if at[b] - at[a] >= least_m]
+
+
+def divide(inputs, limits):
+    """The inputs with every window that its road alone keeps from the model cut in pieces.
+
+    A junction turn or a short steep driveway would otherwise hide up to WINDOW_M of road that
+    the model can judge. `limits` are the model's own (ml.frozen.road_limits), the pieces are
+    checked like any window, and windows without such a stretch keep their values.
+    """
+    if limits is None:
+        return inputs
+    src, wins = inputs["source"], inputs["windows"]
+    cuts = set()
+    while wins:
+        found = set()
+        for w, at, k, g in _shapes(src["points"], src["frame"], src["z"], wins):
+            mid = (at[1:] + at[:-1]) / 2
+            bad = (g > limits["climb_pct"]) | (-g > limits["descent_pct"])
+            bad |= abs(k[1:] + k[:-1]) / 2 > limits["curvature_per_m"]
+            unknown = w.info["unknown_material_share"] > limits["unknown_material"]
+            untrained = w.info["untrained_material_share"] > limits["untrained_material"]
+            for a, b, r in zip(w.cuts, w.cuts[1:], w.rows):
+                if unknown if r["material"] == "unknown" else untrained:
+                    bad |= (mid > a) & (mid < b) & (r["material"] not in TRAINED_MATERIALS)
+            if bad.any():
+                for a, b in _good_runs(at, bad, limits["length_m"]):
+                    found |= {float(at[a]), float(at[b])} - {w.start_m, w.end_m}
+        if not found - cuts:
+            break
+        cuts |= found
+        wins = windows_at(src, {float(e) for w in wins for e in (w.start_m, w.end_m)} | cuts)
+    return rebuilt(inputs, wins) if cuts else inputs
+
+
+def rebuilt(inputs, wins):
+    """The inputs on other windows; a window that is the same as before keeps its values."""
+    src = inputs["source"]
+
+    def same(w):
+        return w.start_m, w.end_m
+
+    before = {same(w): w for w in inputs["windows"]}
+    kept, new = {}, []
+    for w in wins:
+        old = before.get(same(w))
+        if old and old.rows == w.rows and old.cuts == w.cuts:
+            kept[old.index] = w.index
+            w.info = old.info
+        else:
+            new.append(w)
+    rows = inputs["rows"]
+    rows = rows[rows.index.get_level_values("window").isin(kept)].rename(kept, level="window")
+    locate(src["points"], src["frame"], src["z"], new)
+    records, index = _window_records(
+        src["points"], src["frame"], src["z"], new, src["units"], inputs["departure"], src["events"]
+    )
+    if records:
+        fresh = _frame(records, index)
+        fresh.index.names = KEYS
+        rows = pd.concat([rows, fresh]) if len(rows) else fresh
+    return inputs | {"rows": rows, "windows": wins}
+
+
+PAVED = {"asphalt", "concrete"}
+
+
+def _allows(row, material):
+    """Whether the sources leave room for assuming `material` here."""
+    if row["surface_type"] == "rock":
+        return False
+    if row["surface_status"] == "confirmed" and row["material"] != "unknown":
+        return False
+    paved = {"paved": True, "unpaved": False}.get(row["pavement"])
+    return paved is None or paved == (material in PAVED)
+
+
+def assumed_rows(rows, assumptions):
+    """Road rows with the assumptions put in, and the stretches where they took effect.
+
+    A material replaces only what no source confirms. The rows given are not changed.
+    """
+    applied = []
+    for a in assumptions:
+        out = []
+        for r in rows:
+            lo, hi = max(r["start_m"], a["start_m"]), min(r["end_m"], a["end_m"])
+            change = {}
+            if a.get("material") and _allows(r, a["material"]):
+                change["material"] = change["assumed_material"] = a["material"]
+            if a.get("maintenance"):
+                change["assumed_maintenance"] = a["maintenance"]
+            if hi <= lo or not change:
+                out.append(r)
+                continue
+            for s, e, extra in ((r["start_m"], lo, {}), (lo, hi, change), (hi, r["end_m"], {})):
+                if e > s:
+                    out.append(r | {"start_m": s, "end_m": e} | extra)
+            applied.append(
+                {
+                    "start_m": lo,
+                    "end_m": hi,
+                    "material": change.get("material"),
+                    "maintenance": change.get("assumed_maintenance"),
+                    "source": {k: r[k] for k in ("surface_type", "surface_status")},
+                }
+            )
+        rows = out
+    return rows, applied
+
+
+def assume(inputs, assumptions, limits):
+    """The inputs under assumed materials and maintenance, and where these took effect. Only the
+    windows they touch are built again."""
+    src = inputs["source"]
+    rows, applied = assumed_rows(src["rows"], assumptions)
+    if not applied:
+        return inputs, []
+    d = src["points"].distance_m
+    edges = {float(e) for w in inputs["windows"] for e in (w.start_m, w.end_m)}
+    planned = d[window_edges(d, z=src["z"])]
+    for a, b in zip(planned, planned[1:]):  # undo cuts that the assumption may make needless
+        if any(x["start_m"] < b and x["end_m"] > a for x in applied):
+            edges -= {e for e in edges if a < e < b}
+    src = src | {"rows": rows}
+    out = rebuilt(inputs | {"source": src}, windows_at(src, edges))
+    return divide(out, limits), applied

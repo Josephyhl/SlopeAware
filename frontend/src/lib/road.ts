@@ -1,13 +1,14 @@
 import type { RoadAttributes } from "../services/types";
 
 export type RoadOverlayId = "material" | "class" | "winter" | "access";
-export type Overlay = "demand" | RoadOverlayId | "snow" | "ice" | "surface";
+export type Overlay = "demand" | "coverage" | RoadOverlayId | "snow" | "ice" | "surface";
 
 export const OVERLAYS: { id: Overlay; label: string }[] = [
   { id: "demand", label: "Demand (demo heuristic)" },
   { id: "surface", label: "Surface condition (estimate)" },
   { id: "snow", label: "Road snow depth (estimate)" },
   { id: "ice", label: "Ice thickness (estimate)" },
+  { id: "coverage", label: "Analysis coverage" },
   { id: "material", label: "Road material" },
   { id: "class", label: "Road classification" },
   { id: "winter", label: "Winter maintenance" },
@@ -25,23 +26,40 @@ export interface Category {
 const UNKNOWN = "#94A3B8";
 const cat = (key: string, label: string, color: string, unknown = false): Category => ({ key, label, color, unknown });
 
-const MATERIAL: Record<string, [string, string]> = {
+const SURFACE: Record<string, [string, string]> = {
   asphalt: ["Asphalt", "#123B68"],
   concrete: ["Concrete", "#64748B"],
   paving_stones: ["Paving stones", "#475569"],
   gravel: ["Gravel", "#B45309"],
-  compacted: ["Compacted gravel", "#C2410C"],
+  compacted: ["Compacted material", "#C2410C"],
   fine_gravel: ["Fine gravel", "#D97706"],
   dirt: ["Dirt", "#92400E"],
+  earth: ["Earth", "#7C2D12"],
   ground: ["Ground", "#78350F"],
   sand: ["Sand", "#CA8A04"],
+  rock: ["Rock", "#57534E"],
+  paved: ["Paved, material unspecified", "#60A5FA"],
+  unpaved: ["Unpaved, material unspecified", "#F59E0B"],
+  unknown: ["Material unknown", UNKNOWN],
 };
 
+export const surfaceLabel = (type: string) => (SURFACE[type] ?? [type])[0];
+
 export function materialCategory(r: RoadAttributes): Category {
-  if (r.material !== "unknown") return cat(r.material, ...MATERIAL[r.material]);
-  if (r.pavement === "paved") return cat("paved", "Paved, material untagged", "#60A5FA", true);
-  if (r.pavement === "unpaved") return cat("unpaved", "Unpaved, material untagged", "#F59E0B", true);
-  return cat("unknown", "Material unknown", UNKNOWN, true);
+  const [name, color] = SURFACE[r.surfaceType] ?? SURFACE.unknown;
+  return cat(r.surfaceType, name, color, ["paved", "unpaved", "unknown"].includes(r.surfaceType));
+}
+
+/** Where the surface comes from, with the source's own value: "Confirmed: OSM surface=gravel, VTrans gravel." */
+export function surfaceEvidence(r: RoadAttributes): string {
+  const said = [
+    r.surfaceTag && `OSM surface=${r.surfaceTag}`,
+    r.tracktype && `OSM tracktype=${r.tracktype}`,
+    r.vtransSurface && `VTrans ${r.vtransSurface}`,
+  ].filter(Boolean);
+  if (!said.length) return "No source names the surface.";
+  const status = { confirmed: "Confirmed", inferred: "Inferred", unknown: "Not conclusive" }[r.surfaceStatus];
+  return `${status}: ${said.join(", ")}.`;
 }
 
 const CLASS: Record<string, [string, string]> = {
@@ -56,11 +74,14 @@ const CLASS: Record<string, [string, string]> = {
   track: ["Track", "#B45309"],
 };
 
-export function classCategory(r: RoadAttributes): Category {
+export function classCategory(r: Pick<RoadAttributes, "highway">): Category {
   if (!r.highway) return cat("unknown", "Unmatched", UNKNOWN, true);
   const [label, color] = CLASS[r.highway] ?? [r.highway, "#A5B4FC"];
   return cat(r.highway, label, color);
 }
+
+/** "Service, driveway": the class with OSM's kind of service road. */
+export const roadClass = (r: Pick<RoadAttributes, "highway" | "service">) => [classCategory(r).label, r.service?.replaceAll("_", " ")].filter(Boolean).join(", ");
 
 export function winterCategory(r: RoadAttributes): Category {
   const w = r.winter;

@@ -298,6 +298,7 @@ def run_json(fr):
         "snowCm": series(fr.snow_depth_cm, 1),
         "iceMm": series(fr.ice_thickness_mm),
         "waterMm": series(fr.liquid_water_mm, 1),
+        "temperatureC": series(fr.surface_temperature_c.where(fr.snow_depth_cm.notna()), 1),
         "condition": [CONDITIONS.index(c) for c in fr.condition],
     }
 

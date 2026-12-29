@@ -1,9 +1,11 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
-import { grade, label, pct } from "../lib/format";
-import { accessCategory, classCategory, materialCategory, winterCategory } from "../lib/road";
+import type { JudgedSection } from "../lib/coverage";
+import { grade, label, pct, span } from "../lib/format";
+import { accessCategory, classCategory, materialCategory, roadClass, surfaceEvidence, winterCategory } from "../lib/road";
 import type { Segment } from "../types";
 import { CONDITION, fmtCm, fmtMm, fmtRange, MAINTENANCE_LABEL } from "../lib/surface";
+import { CoverageDot, SectionFacts } from "./Coverage";
 import { EstimateBadge, RealBadge, SeverityDot } from "./ui";
 
 type Value = ReactNode | null;
@@ -17,7 +19,8 @@ const JURISDICTION: Record<string, string> = {
   private: "Private",
 };
 
-export default function SegmentCard({ segment, onClose }: { segment: Segment; onClose: () => void }) {
+/** Everything known about one stretch: the measurements, and in live analyses how each part of it was judged. */
+export default function SegmentCard({ segment, sections, demand, onClose }: { segment: Segment; sections: JudgedSection[]; demand: boolean; onClose: () => void }) {
   const r = segment.road;
   const terrain: [string, Value][] = [
     ["Max grade", grade(segment.maxGradePct)],
@@ -32,8 +35,8 @@ export default function SegmentCard({ segment, onClose }: { segment: Segment; on
   const stops = segment.controls.filter((c) => c.kind !== "crossing");
   const road: [string, Value][] = [
     ["Road", r.name || r.ref ? [r.name, r.ref].filter(Boolean).join(" · ") : null],
-    ["Class", known(classCategory(r), classCategory(r).label)],
-    ["Material", segment.materials.length > 1 ? segment.materials.map(label).join(" → ") : known(material, material.label)],
+    ["Class", known(classCategory(r), roadClass(r))],
+    ["Material", segment.materials.length > 1 ? segment.materials.map(label).join(" → ") : material.key === "unknown" ? null : material.label],
     ["Speed limit", r.speedLimitMph === null ? null : `${r.speedLimitMph} mph`],
     ["Lanes", r.lanes],
     ["Jurisdiction", JURISDICTION[r.jurisdiction] ?? null],
@@ -42,7 +45,7 @@ export default function SegmentCard({ segment, onClose }: { segment: Segment; on
     ["Access", access.key === "vehicle" ? [r.hgv === "no" && "No HGV", r.maxlengthM !== null && `${Math.round(r.maxlengthM / 0.3048)} ft max`].filter(Boolean).join(", ") : known(access, access.label)],
   ];
   const notes = [
-    material.unknown && material.key === "paved" && "Tagged paved without a material.",
+    surfaceEvidence(r),
     r.vtransSpeedLimitMph !== null && r.speedLimitMph !== null && r.vtransSpeedLimitMph !== r.speedLimitMph && `VTrans lists ${r.vtransSpeedLimitMph} mph.`,
     r.winter.snowPriorityLabel && `${r.winter.snowPriorityLabel} on the VTrans corridor map (${r.winter.snowPriorityConfidence} confidence); a service target, not a plowing record.`,
     r.accessSource === "inferred" && "Public access inferred from the road class.",
@@ -63,12 +66,18 @@ export default function SegmentCard({ segment, onClose }: { segment: Segment; on
     segment.bridge && "Bridge decks cool faster than roads on ground; the model does not include that.",
   ].filter(Boolean);
   return (
-    <div role="dialog" aria-label="Segment details" className="scrollbar-thin max-h-[calc(100vh-2rem)] w-72 animate-fade-up overflow-y-auto rounded-2xl bg-white p-4 shadow-panel">
+    <div role="dialog" aria-label="Segment details" className="scrollbar-thin max-h-[calc(100vh-24rem)] w-72 animate-fade-up overflow-y-auto rounded-2xl bg-white p-4 shadow-panel md:max-h-[calc(100vh-2rem)]">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-[13px] font-semibold text-navy">
-            <SeverityDot severity={segment.severity} />
-            {label(segment.severity)} demand <span className="font-normal text-slate-400">(demo)</span>
+            {demand ? (
+              <>
+                <SeverityDot severity={segment.severity} />
+                {label(segment.severity)} demand <span className="font-normal text-slate-400">(demo)</span>
+              </>
+            ) : (
+              "Selected stretch"
+            )}
           </div>
           <div className="text-xs tabular-nums text-slate-500">
             km {(segment.startM / 1000).toFixed(2)} – {(segment.endM / 1000).toFixed(2)}
@@ -78,6 +87,16 @@ export default function SegmentCard({ segment, onClose }: { segment: Segment; on
           <X size={15} />
         </button>
       </div>
+      {sections.map((s) => (
+        <div key={s.startM} className="mt-3 rounded-xl bg-canvas px-3 py-2 text-[11.5px]">
+          <div className="mb-0.5 flex items-center gap-1.5 text-[12px] font-semibold text-navy">
+            <CoverageDot cls={s.cls} />
+            {s.label}
+            {sections.length > 1 && <span className="font-normal text-slate-500">km {span(s.startM, s.endM)}</span>}
+          </div>
+          <SectionFacts section={s} />
+        </div>
+      ))}
       <Rows title="Terrain" badge={<RealBadge>USGS 3DEP</RealBadge>} rows={terrain} />
       {segment.bridge && <Note>Includes a bridge; its elevation is interpolated, not measured.</Note>}
       <Rows title="Road" badge={<RealBadge>OSM · VTrans</RealBadge>} rows={road} />

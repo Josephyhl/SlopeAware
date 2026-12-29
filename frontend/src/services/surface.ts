@@ -110,7 +110,7 @@ export function surfaceForecast(
     const part = intervalAt(s, forwardOf(route, p.distanceM, total) * (s.intervals[s.intervals.length - 1].endM / total));
     const base = { maintenance, jurisdiction, unit: part.unit };
     if (part.unit < 0) return { ...unknown, ...base, status: "not_analysed" };
-    if (rd.material === "unknown") return { ...unknown, ...base, status: "unknown_material" };
+    if (rd.material === "unknown" && rd.pavement === "unknown") return { ...unknown, ...base, status: "unknown_material" };
     // On long routes each section is read at its own arrival hour.
     const at = part.hour ?? hour;
     const e = estimateAt(s, part.unit, at, maintenance, provider);

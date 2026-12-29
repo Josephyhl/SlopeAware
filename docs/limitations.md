@@ -21,7 +21,9 @@ surface on bridges and in tunnels.
 
 The surface reconstruction is uncalibrated: it has been compared with public road sensors (Phase
 10C.4C) but not tuned to them, so its ranges are scenario ranges, not confidence intervals, and on
-maintained roads it overstates snow and ice. The model has no longwave radiation, conduction,
+maintained roads it overstates snow and ice. The version behind the frozen model drains water at 0.5
+per hour, so heavy rain leaves films of 10–25 mm, deeper than the 9.37 mm in the training data; a
+later drainage law gives thinner films ([10C.5B](surface_water_10c5b.md)) but is not used by v1.0. The model has no longwave radiation, conduction,
 traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained
 after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and
 the grid cells do not match the road elevation.
@@ -29,8 +31,14 @@ the grid cells do not match the road elevation.
 ## Frozen model
 
 The frozen model inherits all of this and adds its own error. Its window error on real routes is
-about three times its synthetic test error, it assumes one steady speed, and it is withheld on
-junctions, wide arterials, very steep or untrained surfaces.
+about three times its synthetic test error, and larger on gravel or dirt without snow, which no
+training road had ([details](model_applicability.md#snow-free-gravel-and-dirt)). It assumes one
+steady speed, and it is withheld on
+junctions, wide arterials, very steep or untrained surfaces. Where it is withheld the app may show a
+result of the experimental simulator, which has its own gaps: no friction data for sand, paving
+stones, unknown material, or wet unpaved roads other than gravel on all-season tires
+([coverage](route_coverage_13.md)). Results under an assumed material describe that assumption, not
+the road.
 
 ## Use
 

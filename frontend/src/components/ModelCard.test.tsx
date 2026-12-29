@@ -16,7 +16,8 @@ describe("PartialResult", () => {
     expect(screen.getByText(/supported sections only/i)).toBeInTheDocument();
     expect(screen.getByText(/at least 80% of the route/)).toBeInTheDocument();
     expect(screen.getByText("Not estimated: km 17.2–19.1")).toBeInTheDocument();
-    expect(screen.getByText(/24\.81 at km 19\.1/)).toHaveTextContent("(+1 more)");
+    expect(screen.getByText(/24\.81 at km 19\.1/)).toBeInTheDocument();
+    expect(screen.getByText("radius")).toBeInTheDocument();
   });
 });
 

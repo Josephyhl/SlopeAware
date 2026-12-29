@@ -3,6 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Crosshair, Layers, Minus, Palette, Plus } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { coverageCategory, type JudgedSection, type Span } from "../lib/coverage";
 import { bounds, nearestDistance, pointAt, sliceLine } from "../lib/geo";
 import type { Hover } from "../lib/hover";
 import { CATEGORY, type Category, categoryShare, OVERLAYS, type Overlay } from "../lib/road";
@@ -28,13 +29,17 @@ interface Props {
   legend: { top?: number; bottom?: number; left: number };
   selectedSegment: number | null;
   hover: Hover;
+  /** A stretch chosen in a list, such as the final approach. */
+  range?: Span | null;
   focus: { coordinates: LonLat[]; nonce: number } | null;
   padding: { top: number; right: number; bottom: number; left: number };
   attributionBottom: number;
   onSelectSegment: (id: number | null) => void;
   /** False in live analyses, where no demand estimate exists. */
   demand?: boolean;
-  /** Stretches without a full analysis or a model value, dashed on top of any overlay. */
+  /** Live analyses: how each section was judged. */
+  sections?: JudgedSection[] | null;
+  /** Stretches without a result, or with one per assumed material only, dashed on top of any overlay. */
   gaps?: { startM: number; endM: number; label: string }[] | null;
   /** Legend text for the dashed gaps. */
   gapLabel?: string;
@@ -117,6 +122,8 @@ export default function RouteMap(props: Props) {
             ),
           }
         : empty;
+    if (mode === "coverage")
+      return { type: "FeatureCollection" as const, features: (latest.current.sections ?? []).map((s) => lineFeature(sliceLine(r.coordinates, r.distanceAlongM, s.startM, s.endM), { color: coverageCategory(s).color, unknown: false })) };
     if (!rd) return empty;
     return {
       type: "FeatureCollection" as const,
@@ -131,6 +138,11 @@ export default function RouteMap(props: Props) {
     const { route: r, gaps } = latest.current;
     if (!r || !gaps?.length) return empty;
     return { type: "FeatureCollection" as const, features: gaps.map((g) => lineFeature(sliceLine(r.coordinates, r.distanceAlongM, g.startM, g.endM), { label: g.label })) };
+  }, []);
+
+  const rangeData = useCallback(() => {
+    const { route: r, range } = latest.current;
+    return r && range ? lineFeature(sliceLine(r.coordinates, r.distanceAlongM, range.startM, range.endM)) : empty;
   }, []);
 
   const hotspotData = useCallback(() => {
@@ -152,9 +164,11 @@ export default function RouteMap(props: Props) {
       m.addSource("route", { type: "geojson", data: routeData() });
       m.addSource("segments", { type: "geojson", data: segmentData() });
       m.addSource("road", { type: "geojson", data: roadData() });
+      m.addSource("range", { type: "geojson", data: rangeData() });
       m.addSource("gaps", { type: "geojson", data: gapData() });
       m.addSource("hotspots", { type: "geojson", data: hotspotData() });
       m.addSource("cursor", { type: "geojson", data: empty });
+      m.addLayer({ id: "range", type: "line", source: "range", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#123B68", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 14, 16, 24], "line-opacity": 0.35 } });
       m.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 7, 16, 13] } });
       m.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#2563EB", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 4, 16, 8] } });
       m.addLayer({
@@ -179,7 +193,7 @@ export default function RouteMap(props: Props) {
       m.setFilter("segment-selected", ["==", ["get", "id"], sel ?? -1]);
       showOverlay(m);
     },
-    [routeData, segmentData, roadData, gapData, hotspotData, showOverlay],
+    [routeData, segmentData, roadData, rangeData, gapData, hotspotData, showOverlay],
   );
 
   const fit = useCallback((animate = true) => {
@@ -311,9 +325,9 @@ export default function RouteMap(props: Props) {
 
   useEffect(() => {
     if (!focus) return;
-    // Leave room for the segment card that opens beside the map controls.
-    const pad = latest.current.padding;
-    const room = window.innerWidth >= 768 ? { right: pad.right + 300 } : { top: pad.top + 280 };
+    // Leave room for the segment card, when it is open beside the map controls.
+    const { padding: pad, selectedSegment: card } = latest.current;
+    const room = card === null ? {} : window.innerWidth >= 768 ? { right: pad.right + 300 } : { top: pad.top + 280 };
     map.current?.fitBounds(bounds(focus.coordinates), { padding: { ...pad, ...room }, maxZoom: 15, duration: 600 });
   }, [focus]);
 
@@ -326,7 +340,11 @@ export default function RouteMap(props: Props) {
   useEffect(() => {
     const m = map.current;
     if (m && ready && m.getLayer("segments")) showOverlay(m);
-  }, [overlay, road, route, props.profile, ready, showOverlay]);
+  }, [overlay, road, route, props.profile, props.sections, ready, showOverlay]);
+
+  useEffect(() => {
+    if (ready) (map.current?.getSource("range") as GeoJSONSource | undefined)?.setData(rangeData());
+  }, [props.range, route, ready, rangeData]);
 
   useEffect(() => {
     if (ready) (map.current?.getSource("gaps") as GeoJSONSource | undefined)?.setData(gapData());
@@ -360,8 +378,8 @@ export default function RouteMap(props: Props) {
   }, [pointed, route, ready]);
 
   const info = useMemo(
-    () => (hover && props.profile ? hoverInfo(hover.d, props.profile, segments, props.road, demand) : null),
-    [hover, props.profile, segments, props.road, demand],
+    () => (hover && props.profile ? hoverInfo(hover.d, props.profile, segments, props.road, demand, props.sections) : null),
+    [hover, props.profile, segments, props.road, demand, props.sections],
   );
   // Beside the pointer, flipped to stay inside the map.
   const card = (() => {
@@ -400,7 +418,7 @@ export default function RouteMap(props: Props) {
           </div>
           {menuOpen && segments && (
             <div role="radiogroup" aria-label="Map overlay" className="absolute right-12 top-0 w-52 rounded-xl bg-white p-1 shadow-float">
-              {OVERLAYS.filter((o) => demand || o.id !== "demand").map((o) => (
+              {OVERLAYS.filter((o) => (demand || o.id !== "demand") && (props.sections || o.id !== "coverage")).map((o) => (
                 <button
                   key={o.id}
                   type="button"
@@ -428,7 +446,7 @@ export default function RouteMap(props: Props) {
           </MapButton>
         </div>
       </div>
-      {segments && <Legend overlay={overlay} road={road} profile={props.profile} gaps={props.gaps?.length ? (props.gapLabel ?? "No full analysis or model value") : null} hotspots={!!props.hotspots?.length} style={props.legend} />}
+      {segments && <Legend overlay={overlay} road={road} profile={props.profile} sections={props.sections ?? null} gaps={props.gaps?.length ? (props.gapLabel ?? "No result, or only per material") : null} hotspots={!!props.hotspots?.length} style={props.legend} />}
       {styleError && (
         <div role="status" className="absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-white px-4 py-2 text-xs text-slate-600 shadow-float">
           {styleError}
@@ -440,7 +458,7 @@ export default function RouteMap(props: Props) {
 
 const DEMAND: Category[] = (["low", "moderate", "high"] as const).map((k) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), color: SEVERITY_COLORS[k], unknown: false }));
 
-const Legend = memo(function Legend({ overlay, road, profile, gaps, hotspots, style }: { overlay: Overlay; road: RoadData | null; profile: ProfileSample[] | null; gaps: string | null; hotspots: boolean; style: Props["legend"] }) {
+const Legend = memo(function Legend({ overlay, road, profile, sections, gaps, hotspots, style }: { overlay: Overlay; road: RoadData | null; profile: ProfileSample[] | null; sections: JudgedSection[] | null; gaps: string | null; hotspots: boolean; style: Props["legend"] }) {
   const items =
     overlay === "demand"
       ? DEMAND
@@ -448,9 +466,11 @@ const Legend = memo(function Legend({ overlay, road, profile, gaps, hotspots, st
         ? profile
           ? categoryShare(surfaceRuns(profile, overlay), (x) => x.category)
           : []
-        : road
-          ? categoryShare(road.intervals, CATEGORY[overlay])
-          : [];
+        : overlay === "coverage"
+          ? categoryShare(sections ?? [], coverageCategory)
+          : road
+            ? categoryShare(road.intervals, CATEGORY[overlay])
+            : [];
   const ranged = isSurface(overlay) && overlay !== "surface" && profile?.some((s) => s.surface.snowRange !== null);
   const title = OVERLAYS.find((o) => o.id === overlay)!.label;
   return (
@@ -458,7 +478,7 @@ const Legend = memo(function Legend({ overlay, road, profile, gaps, hotspots, st
       <div className="mb-1 flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
         {title}
         <span className={`whitespace-nowrap rounded-full px-1.5 normal-case tracking-normal ${overlay === "demand" ? "bg-amber-50 text-amber-800" : "bg-ice text-primary"}`}>
-          {overlay === "demand" ? "Demo" : isSurface(overlay) ? "Estimate" : overlay === "winter" ? "VTrans · OSM" : "OSM"}
+          {overlay === "demand" ? "Demo" : isSurface(overlay) ? "Estimate" : overlay === "coverage" ? "Model · simulator" : overlay === "winter" ? "VTrans · OSM" : "OSM"}
         </span>
       </div>
       {ranged && <div className="mb-1 text-[11px] text-slate-500">Upper end of the maintenance range</div>}

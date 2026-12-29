@@ -195,3 +195,19 @@ Taken from the live app (Vite dev server on a local API) at 1024 × 768 (desktop
 - **Manual conditions are uniform** along the whole route, at fixed temperatures. Maintenance and snow density are scenarios, not observations. Automatic compaction is off, so reconstructed packed snow is always 0.
 - **Speed.** The simulator covers 5–60 km/h with the dsp-1 typical driver profile.
 - **The ML model remains the default.** The simulator is an experimental cross-check, not a replacement.
+
+## 7. Where the model has no estimate
+
+Since Phase 13 the app also runs the simulator by itself on the stretches the frozen model cannot
+judge, for the planned vehicle, no maintenance or the chosen scenario, and 500 trials
+(`experimental/fallback.py`). The full simulation above is unchanged.
+
+- **Own limits.** The simulator decides by its own friction data. That the model cannot judge a
+  stretch is no argument that the simulator can. A window is cut where the material changes, so
+  5 m of unknown material no longer hides 2 km.
+- **Apart from the model.** The two kinds of result are never added, averaged or ranked together.
+- **Unpaved without a named material.** The stretch is run as gravel, dirt, compacted and fine
+  gravel, by both methods, with everything else unchanged. Each result names its material. They are
+  neither averaged nor used as bounds, and the stretch counts as "Depends on the assumed material".
+- **Bounded.** At most 100 windows run without being asked, those nearest the destination first.
+  The rest is listed with its distance and runs on request. Results share the window cache.
