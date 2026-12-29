@@ -192,6 +192,10 @@ class Ranges:
         return [np.flatnonzero(row) for row in ~(inside | missing)]
 
 
+def _share(x):
+    return f"{x:.0%}" if round(100 * x) else "under 1%"
+
+
 def check(row, info, dom, noticed=None):
     """(status, reasons) for one window under one scenario, before the vehicle is known.
 
@@ -204,21 +208,22 @@ def check(row, info, dom, noticed=None):
 
     unknown_state = row["_unknown_state_share"]
     if unknown_state > 0:
-        text = f"Surface state unknown on {unknown_state:.0%} of the length"
+        text = f"Surface state unknown on {_share(unknown_state)} of the length"
         add("insufficient", text, "surface_state")
     unknown = info["unknown_material_share"]
     if unknown > 0:
         status = "insufficient" if unknown > MAX_UNKNOWN_MATERIAL else "limited"
-        add(status, f"Surface material unknown on {unknown:.0%}", "unknown_material")
+        add(status, f"Surface material unknown on {_share(unknown)}", "unknown_material")
     if info["untrained_material_share"] > 0:
         add(
             "outside" if info["untrained_material_share"] > MAX_UNTRAINED_MATERIAL else "limited",
-            f"{', '.join(info['untrained_materials'])} on {info['untrained_material_share']:.0%}; "
+            f"{', '.join(info['untrained_materials'])} on "
+            f"{_share(info['untrained_material_share'])}; "
             "training roads were asphalt, gravel or dirt",
             "untrained_material",
         )
     if info.get("assumed_share"):
-        add("limited", f"Rests on an assumption for {info['assumed_share']:.0%}", "assumption")
+        add("limited", f"Rests on an assumption for {_share(info['assumed_share'])}", "assumption")
     at = info.get("at_m", {})
     for name, r in (dom if noticed is None else dom.iloc[noticed]).iterrows():
         v = row[name]

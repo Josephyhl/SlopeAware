@@ -20,12 +20,12 @@ cd frontend && npm run dev                                      # Live mode at h
 | `POST /api/routes` | OSRM routes (with alternatives) between two points; each has an id, its time zone and whether it can be analysed |
 | `POST /api/analysis` | Starts a job for a route id, departure and optional custom maintenance events (202) |
 | `GET /api/analysis/{id}/status` | Status, current stage and progress |
-| `GET /api/analysis/{id}` | Status plus the result |
+| `GET /api/analysis/{id}` | Status plus the result, including a summary of the last 1, 3 and 5 km (`approach`) |
 | `DELETE /api/analysis/{id}` | Cancels a queued or running job |
-| `POST /api/analysis/{id}/estimate` | Frozen v1.0 model for up to 24 vehicles on a finished analysis: applicability status, maintenance range, diagnostic window bounds and the measured simulator disagreement (`simulator_check`) |
+| `POST /api/analysis/{id}/estimate` | Frozen v1.0 model for up to 24 vehicles on a finished analysis: applicability status, maintenance range, diagnostic window bounds, coverage by class with every reason, a comparison on the road all vehicles share, and the measured simulator disagreement (`simulator_check`). Optional `assumptions` state a material or maintenance for a stretch |
 | `GET /api/suggest?q=` | Address suggestions while typing (Photon) |
 | `GET /api/analysis/{id}/speed` | Assumed geometry-adjusted speed along the route; a simulation input, not advice |
-| `POST /api/analysis/{id}/simulate` | Starts an experimental physics simulation for up to 4 vehicles with 500 or 2,000 trials (202) |
+| `POST /api/analysis/{id}/simulate` | Starts an experimental physics simulation for up to 4 vehicles with 500 or 2,000 trials (202). With `scope: "without_estimate"` it runs only where the frozen model has no estimate for one vehicle, at most 100 windows unless `complete` is set |
 | `GET /api/simulation/{sid}` | Simulation status, progress and result |
 | `DELETE /api/simulation/{sid}` | Cancels a simulation |
 

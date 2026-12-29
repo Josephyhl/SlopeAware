@@ -14,9 +14,10 @@ from tests.test_pipeline import NOW, FakeClient, dem  # noqa: F401
 DEPARTURE = pd.Timestamp("2026-12-26T12:00Z")
 
 
-def test_full_mode_splits_into_equal_sections_of_at_most_40_km():
-    cores = sections.plan(330_000.0, "full")
-    assert len(cores) == 9 and cores[0][0] == 0 and cores[-1][1] == 330_000.0
+@pytest.mark.parametrize("length_m, n", [(330_000.0, 9), (500_000.0, 13)])
+def test_full_mode_splits_into_equal_sections_of_at_most_40_km(length_m, n):
+    cores = sections.plan(length_m, "full")
+    assert len(cores) == n and cores[0][0] == 0 and cores[-1][1] == length_m
     assert max(b - a for a, b in cores) <= sections.SECTION_M
     assert all(b == c for (_, b), (c, _) in zip(cores, cores[1:]))
 
