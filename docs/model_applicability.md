@@ -85,7 +85,7 @@ are compared with the 17,125 eligible training rows only.
 | Supported | Every input inside the 1st–99th training percentile and no condition below | Yes |
 | Limited confidence | An input beyond the 1st or 99th percentile but within the training range; unknown material on up to 20%; untrained material on up to 5%; width imputed; traffic signals; snow 20 cm or deeper; mixed paved and unpaved surface; partial ice; surface within 1 °C of freezing; window values moving by more than 0.05 between 5, 10 and 15 m smoothing; road width or maintenance observation coverage beyond the training range (neither is read by the simulator) | Yes, labelled |
 | Insufficient data | Surface state unknown on any part; material unknown on more than 20%; an input missing that was never missing in training | No |
-| Outside training domain | Any physical input beyond the training minimum or maximum; untrained material on more than 5%; speed outside 5–40 km/h; a tire and device pair no eligible training row had; snow chains or socks on a road that is not fully snow- or ice-covered asphalt (the only place they were simulated) | No |
+| Outside training domain | Any physical input beyond the training minimum or maximum; untrained material on more than 5%; mostly gravel or dirt without snow ([why](#snow-free-gravel-and-dirt)); speed outside 5–40 km/h; a tire and device pair no eligible training row had; snow chains or socks on a road that is not fully snow- or ice-covered asphalt (the only place they were simulated) | No |
 
 The coverage of a route puts every metre in one class: the two statuses with an estimate, then
 "Physics simulation only" and "Depends on the assumed material" (both from the
@@ -215,18 +215,61 @@ no difference here and the number of trials little. At the speed the model assum
 27 points, more than the two numbers in the app suggest.
 
 **Cause.** 1,170 of the 30,000 training roads are mostly gravel or dirt, and every one of them has
-snow on it. The applicability check compares each input with its own range. It cannot see that a
-combination, here gravel without snow, never occurred, so the window passes with limited confidence.
+snow over its whole length. The applicability check compared each input with its own range. It could
+not see that a combination, here gravel without snow, never occurred, so the window passed with
+limited confidence.
 
-**Extent.** On the 16 recorded routes of Phase 13, 388 windows have a model value that the training
+**Extent before the rule.** On the 16 recorded routes, 388 windows had a model value that the training
 simulator can check. On 353 paved windows without snow or ice the two differ by at most 0.4 points.
 Of the four gravel windows without snow, three agree near zero. The fourth is wet with a 24 m bend:
 1.1 % by the model, 11.6 % by the training simulator and 10.2 % by phys-exp2.
 
-A model value on wet gravel or dirt with a sharp bend is therefore too low to rely on. The model, its
-data and the applicability rules were not changed. Treating unpaved road without snow as outside the
-domain would leave these stretches to the simulator, and is a decision for later. The friction of wet
-gravel is an assumed value in both simulators, not a measurement.
+Six more windows are gravel under ice without snow. The training simulator could evaluate five of
+them; the model is up to 17 points above it and 12 below. The friction of wet gravel
+is an assumed value in both simulators, not a measurement.
+
+**Rule since Phase 13.1.** A window has no model estimate if `gravel_ratio + dirt_ratio` is above 0.5
+and `estimated_snow_covered_ratio` is 0. `frozen.domain()` evaluates the same condition on the 17,125
+eligible training rows: 424 are mostly gravel or dirt, none of them without snow. The simulator is
+asked instead, as for any other window outside the domain. The model and its values elsewhere are
+unchanged. The effect on the recorded routes is in
+[route_coverage_13.md](route_coverage_13.md#gravel-and-dirt-without-snow-131).
+
+## Other combinations absent from training
+
+Phase 13.1 counted 1,282 pairs of 53 conditions (material, surface state, temperature, maintenance,
+geometry, speed, vehicle) in the eligible training rows. The table lists what never occurs although
+at least 5 rows would be expected if the two conditions were independent. "Expected" is that number.
+Combinations of three or more conditions were not searched.
+
+| Never in training | Expected | Why | Stopped by a rule |
+|---|---|---|---|
+| A straight road with a bend | 1,857 | By definition | Not needed |
+| Slush on a surface below −4 °C (liquid water: 3 rows) | 819 | Physics | Not needed |
+| Chains or socks on road without snow or ice, on unpaved road, or with other than all-season tires | 69–195 | Design | Yes |
+| Chains or socks on ice without snow | 57 | 17 such rows, none eligible | **No** |
+| Chains or socks on a private road or one without winter maintenance | 132, 48 | Design | No |
+| Summer tires on a private road | 421 | Design | No |
+| Summer tires on any gravel or dirt | 470 | Design | Only without snow |
+| 7–35 % dirt without snow | 229 | No friction data for any of the 421 such rows. 7–35 % gravel without snow occurs 107 times | No |
+| Mostly gravel or dirt with snow on part of it, with slush, or warmer than −4 °C | 17, 28, 121 | Design | Only without snow |
+| Mostly dirt with ice | 50 | No friction data | Only without snow |
+| Between 35 % and all of the road unpaved | – | Design | Only above 50 % without snow |
+
+No further rule was added. Three of the combinations without a rule can occur on the 16 recorded
+routes where the model gives a value, depending on the vehicle. They were compared with the training
+simulator:
+
+- **Snow chains on ice without snow** (18 windows, 20.8 km near Mount Snow with NWS weather): the
+  model is always too high, by 15 points on average (20 % against 4 %), by more than 10 on six
+  windows and by 61 on the worst. Without chains the mean error on the same windows is 8 points.
+  Socks were not checked.
+- **Summer tires on a private road** (3 windows, 5.2 km, no snow or ice): at most 0.2 points apart.
+- **Summer tires on partly gravel road** (1 icy window, 1.8 km): the training simulator could not
+  evaluate it.
+
+The other combinations did not occur there and are untested. A model value on one of them is an
+extrapolation.
 
 ## Not shown
 

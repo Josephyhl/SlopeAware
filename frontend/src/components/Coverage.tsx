@@ -48,12 +48,16 @@ const withoutRate = (w: SimWindow | null) => (w?.reason === "unresolved" ? "No f
 
 /** How a section was judged, its result by each method, and every reason that limits it. */
 export function SectionFacts({ section: s }: { section: JudgedSection }) {
+  const cases = s.conditional.flatMap((c) => c.scenarios);
   return (
     <div className="space-y-1 leading-snug text-slate-500">
       <p className="text-slate-600">
         {METHOD[s.cls]}.{s.model !== null && ` Largest window value ${rate(s.model)}.`}
       </p>
       {s.physics && s.cls === "physics" && <p className="text-slate-600">Simulated, hardest window: a vehicle limit exceeded in {simulated(s.physics)}. This is not a model value.</p>}
+      {[...new Set(cases.flatMap((x) => (x.model.value === null ? x.model.reasons : [])))].map((r) => (
+        <p key={r}>Model: {r}</p>
+      ))}
       {s.conditional.map((c) => (
         <table key={c.startM} className="w-full text-left">
           <caption className="pb-0.5 text-left">
@@ -79,8 +83,9 @@ export function SectionFacts({ section: s }: { section: JudgedSection }) {
       ))}
       {s.conditional.length > 0 && (
         <p>
-          Each material is a case by itself: the results are not a range and are not averaged. The model assumes a steady speed and the simulator a driver who
-          slows for sharp curves and stops, so the two columns can differ.
+          Each material is a case by itself: the results are not a range and are not averaged.
+          {cases.some((x) => x.model.value !== null) &&
+            " The model assumes a steady speed and the simulator a driver who slows for sharp curves and stops, so the two columns can differ."}
         </p>
       )}
       {s.reasons.map((r) => (

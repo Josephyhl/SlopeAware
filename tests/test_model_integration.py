@@ -144,6 +144,7 @@ DOM = pd.DataFrame(
     },
     index=["steep_distance_m", "avg_road_width_m"],
 )
+DOM.attrs = {"snow_free_unpaved": False}
 INFO = dict(
     unknown_material_share=0.0,
     untrained_material_share=0.0,
@@ -158,10 +159,13 @@ def status(row=None, **info):
         avg_road_width_m=6.0,
         _unknown_state_share=0.0,
         estimated_snow_depth_cm=1.0,
+        estimated_snow_covered_ratio=1.0,
         estimated_icy_ratio=0.0,
         estimated_surface_temperature_c=-5.0,
         paved_ratio=1.0,
         unpaved_ratio=0.0,
+        gravel_ratio=0.0,
+        dirt_ratio=0.0,
     )
     return frozen.check(pd.Series(base | (row or {})), INFO | info, DOM)
 
@@ -185,6 +189,21 @@ def test_applicability_statuses_and_reasons():
     assert status({"estimated_icy_ratio": 0.4})[0] == "limited"
     assert status({"estimated_icy_ratio": 1.0})[0] == "supported"
     assert status({"estimated_surface_temperature_c": 0.5})[0] == "limited"
+
+
+def test_gravel_or_dirt_without_snow_is_outside_unless_training_had_it(monkeypatch):
+    bare = {"gravel_ratio": 0.6, "estimated_snow_covered_ratio": 0.0}
+    s, [reason] = status(bare)
+    assert s == "outside" and "no road in the training dataset" in reason["message"]
+    assert status(bare | {"gravel_ratio": 0.3, "dirt_ratio": 0.3})[0] == "outside"
+    assert status(bare | {"estimated_icy_ratio": 1.0})[0] == "outside"
+    for trained in ({"gravel_ratio": 0.5}, {"estimated_snow_covered_ratio": 1.0}):
+        assert status(bare | trained) == ("supported", [])
+    # Nothing is said about snow where the surface is unknown.
+    unknown = status(bare | {"_unknown_state_share": 1.0})[1]
+    assert [r["feature"] for r in unknown] == ["surface_state"]
+    monkeypatch.setitem(DOM.attrs, "snow_free_unpaved", True)
+    assert status(bare) == ("supported", [])
 
 
 @needs_release

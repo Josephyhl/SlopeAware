@@ -6,7 +6,8 @@ cannot judge it, the experimental simulator is asked. Where that has no data eit
 why. Over 16 recorded routes (1,382 km) the model covers 717 km instead of 676 km. The simulator
 adds 381 km, reported apart from the model. 107 km of fully analysed road have no result, 100 of
 them on one route through a snowstorm. In the last kilometre before the destination the model covers
-9.5 of 15.8 km instead of 6.0.
+9.5 of 15.8 km instead of 6.0. Phase 13.1 then gave 14.2 km of gravel without snow from the model to
+the simulator ([below](#gravel-and-dirt-without-snow-131)); all other figures here are from Phase 13.
 
 No model was retrained, no training limit or physics parameter was changed, and no measured value
 was clamped. Simulated values are shares of simulated trials over a vehicle limit, not the
@@ -68,6 +69,28 @@ asphalt, 434 of the 484 km get a result, marked as resting on that assumption.
 Of 1,926 values the model gave before, none was lost and 1,896 are identical. The other 30 lie next
 to a corrected bridge or junction and moved by at most 0.00014.
 
+### Gravel and dirt without snow (13.1)
+
+No training road was mostly gravel or dirt without snow, so the model no longer judges such windows
+([rule and evidence](model_applicability.md#snow-free-gravel-and-dirt)). All of them have friction
+data, so the simulator took over every kilometre and no gap was added.
+
+| km | Model, 13 → 13.1 | Simulator only | Depends on material | None |
+| --- | --- | --- | --- | --- |
+| Boston → driveway | 177.4 → 174.4 | 159.5 → 162.5 | 0 | 0.2 |
+| Same driveway, short approach | 18.8 → 15.8 | 0.15 → 3.2 | 0 | 0.15 |
+| Mount Snow, mountain mode | 53.6 → 45.5 | 3.7 → 11.8 | 0 | 1.7 |
+| Other 13 routes | 466.9 | 217.4 | 12.2 | 105.3 |
+| **All** | **716.8 → 702.6** | **380.8 → 395.0** | **12.2** | **107.3** |
+| Last 5 km of each | 54.0 → 44.6 | 4.8 → 14.2 | 6.3 | 10.8 |
+| Last 1 km of each | 9.5 → 7.9 | 0.2 → 1.8 | 2.0 | 4.1 |
+
+The 8.1 km near Mount Snow are gravel under ice without snow. Of 8,600 window values (two vehicles,
+every maintenance scenario, both weather sources), 180 are withheld and the other 8,420 are identical.
+Where the material is only assumed to be gravel or dirt, the model gives no value either: on the New
+Hampshire route the results per material now come from the simulator alone, and assumed dirt has none
+where it is wet.
+
 ## The final approach
 
 The last kilometre of Boston → driveway: 853 m of confirmed gravel and 147 m of driveway without a
@@ -78,10 +101,8 @@ driveway stays without a result.
 
 The New Hampshire route is tagged `surface=unpaved` all the way. The app shows the weather's effect
 on its surface, and results for each material the road could have. On its hardest stretch (km
-3.6–5.3) gravel exceeds a limit in 9 % of simulated trials and 0.9 % by the model. Dirt gets the
-model's 0.9 % only, because there is no friction data for wet dirt. The gap between 9 % and 0.9 %
-is an error of the model on snow-free gravel, not of the coverage: see
-[model_applicability.md](model_applicability.md#snow-free-gravel-and-dirt).
+3.6–5.3) gravel exceeded a limit in 9 % of simulated trials and 0.9 % by the model. That gap was an
+error of the model on snow-free gravel, not of the coverage, and led to Phase 13.1.
 
 ## Corrected defects (13H)
 
@@ -99,9 +120,7 @@ duplicates, no artificial reversals), and heights in section overlaps (within 0.
 on a motorway at km 13.0 has no mapped structure near enough to justify a correction. The
 driveway's 23.5 % is real as far as the lidar shows.
 
-**Model limitations, unchanged.** No training road was gravel or dirt without snow, and the model
-is too low on wet gravel with a sharp bend. That includes km 335.2–336.9 of Boston → driveway: 1.1 %
-by the model, 10 % by the simulator. In heavy rain the surface model behind v1.0 holds 10–25 mm of water
+**Model limitation, unchanged.** In heavy rain the surface model behind v1.0 holds 10–25 mm of water
 because it drains 0.5 per hour. Training stopped at 9.37 mm, so 115 km of Boston → driveway stay
 outside the model. See [limitations](limitations.md).
 

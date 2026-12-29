@@ -14,19 +14,23 @@ from tests.test_pipeline import NOW, FakeClient, dem, osm_body  # noqa: F401
 from tests.test_route_coverage import DEPARTURE, assert_accounts_for_all
 
 ASPHALT = {"highway": "secondary", "surface": "asphalt"}
+PRECIPITATION = ("precipitation", "snowfall", "weather_code")
 
 
 class Roads(FakeClient):
     """The straight test road, cut at shares of its length into ways with the given tags."""
 
-    def __init__(self, dem, ways, down=()):  # noqa: F811
+    def __init__(self, dem, ways, down=(), snow=True):  # noqa: F811
         super().__init__(dem)
-        self.ways, self.down = ways, down
+        self.ways, self.down, self.snow = ways, down, snow
 
     def get_json(self, url, params=None, max_age_s=...):
         if any(name in url for name in self.down):
             raise GeoServiceError("HTTP 504")
         body = super().get_json(url, params, max_age_s)
+        if "open-meteo" in url and not self.snow:
+            for cell in body:
+                cell["hourly"] |= {k: [0.0] * len(cell["hourly"][k]) for k in PRECIPITATION}
         if "overpass" not in url:
             return body
         lat, lon = STRAIGHT["lat"], STRAIGHT["lon"]
@@ -43,26 +47,33 @@ def road(kind="unclassified", **tags):
     return {"highway": kind} | tags
 
 
-GRAVEL, UNSPECIFIED = road(surface="gravel"), road(surface="unpaved")
+GRAVEL, DIRT, UNSPECIFIED = (road(surface=s) for s in ("gravel", "dirt", "unpaved"))
 MIXED = [(0.5, ASPHALT), (0.3, GRAVEL), (0.2, UNSPECIFIED)]
 
 
 @pytest.fixture
 def analysed(dem, tmp_path):  # noqa: F811
-    def run(ways, down=(), points=slice(None)):
-        ctx = Context(client=Roads(dem, ways, down), dem_cache=tmp_path / "cache", workers=2)
+    def run(ways, down=(), points=slice(None), snow=True):
+        client = Roads(dem, ways, down, snow)
+        ctx = Context(client=client, dem_cache=tmp_path / "cache", workers=2)
         lat, lon = STRAIGHT["lat"][points], STRAIGHT["lon"][points]
         return sg.analyze_route(ctx, lat, lon, DEPARTURE, 600.0, now=NOW)
 
     return run
 
 
+def judged(out, **vehicle):
+    """The simulator's results where the model has none."""
+    asked = request(vehicles=[VEHICLE | vehicle])
+    gaps = [*out["sections"]["basic"], *out["sections"].get("incomplete", [])]
+    total = out["sections"]["distance_m"]
+    return fallback.run(out["model_inputs"], total, gaps, asked, Simulate())
+
+
 def covered(out, **vehicle):
     """Kilometres per class, model first and then the simulator; every metre is in one class."""
     total = out["sections"]["distance_m"]
-    asked = request(vehicles=[VEHICLE | vehicle])
-    gaps = [*out["sections"]["basic"], *out["sections"].get("incomplete", [])]
-    result = fallback.run(out["model_inputs"], total, gaps, asked, Simulate())
+    result = judged(out, **vehicle)
     assert_accounts_for_all(result["coverage"], total)
     shares = {k: c["m"] / total for k, c in result["coverage"]["classes"].items()}
     return {k: round(v, 1) for k, v in shares.items() if v > 0}
@@ -74,7 +85,7 @@ def covered(out, **vehicle):
     [
         ([(1, ASPHALT)], {"limited": 1}),
         ([(1, GRAVEL)], {"limited": 1}),
-        ([(1, road(surface="dirt"))], {"limited": 1}),
+        ([(1, DIRT)], {"limited": 1}),
         ([(1, UNSPECIFIED)], {"conditional": 1}),
         (MIXED, {"limited": 0.8, "conditional": 0.2}),
     ],
@@ -84,6 +95,25 @@ def test_coverage_by_kind_of_road(analysed, ways, expected):
     out = analysed(ways)
     assert not out["errors"]
     assert covered(out) == expected
+
+
+@needs_release
+@pytest.mark.parametrize(
+    "tags, expected", [(ASPHALT, "limited"), (GRAVEL, "physics"), (DIRT, "physics")]
+)
+def test_without_snow_only_the_paved_road_keeps_the_model(analysed, tags, expected):
+    assert covered(analysed([(1, tags)], snow=False)) == {expected: 1}
+
+
+@needs_release
+def test_an_assumed_material_without_snow_is_named_as_untrained(analysed):
+    stretches = judged(analysed([(1, UNSPECIFIED)], snow=False))["conditional"]
+    assert stretches
+    for stretch in stretches:
+        for case in stretch["scenarios"][:2]:
+            causes = [r["cause"] for r in case["model"]["reasons"]]
+            assert case["model"]["value"] is None and causes == ["Gravel or dirt without snow"]
+            assert case["physics"]["status"] == "simulated"
 
 
 @needs_release

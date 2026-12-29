@@ -11,7 +11,7 @@ results under an assumed material are neither averaged nor taken as bounds.
 
 from dataclasses import replace
 
-from ..ml.frozen import ModelUnavailable
+from ..ml.frozen import BLOCKING, ModelUnavailable
 from ..pipeline import model
 from ..pipeline.section_estimates import assessed, coverage, estimate, unassessed
 from ..pipeline.wording import cause, describe
@@ -128,6 +128,8 @@ def _conditional(parts, total, vehicle, request, simulate, only, settled):
                 {"start_m": w.start_m, "end_m": w.end_m, "status": status, "scenarios": []},
             )
             why = [judged["reasons"][i] for i in v["reasons"]]
+            if v["value"] is None:
+                why = [r for r in why if r["status"] in BLOCKING]
             stretch["scenarios"].append(
                 {
                     "material": material,

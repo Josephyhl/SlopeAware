@@ -139,8 +139,15 @@ def domain():
         "combinations": set(zip(x.tire_type, x.traction_device)),
         "device_bare_max": float((devices.estimated_dry_ratio + devices.estimated_wet_ratio).max()),
         "device_asphalt_min": float(devices.asphalt_ratio.min()),
+        "snow_free_unpaved": bool(snow_free_unpaved(x).any()),
     }
     return dom
+
+
+def snow_free_unpaved(x):
+    """Whether a window, or each training road, is mostly gravel or dirt with no snow on it, as
+    the model's inputs define snow: a window under ice alone counts too."""
+    return (x["gravel_ratio"] + x["dirt_ratio"] > 0.5) & (x["estimated_snow_covered_ratio"] == 0)
 
 
 def road_limits():
@@ -210,6 +217,12 @@ def check(row, info, dom, noticed=None):
     if unknown_state > 0:
         text = f"Surface state unknown on {_share(unknown_state)} of the length"
         add("insufficient", text, "surface_state")
+    elif snow_free_unpaved(row) and not dom.attrs["snow_free_unpaved"]:
+        text = (
+            "Mostly gravel or dirt without snow: no road in the training dataset had this "
+            "combination of material and snow"
+        )
+        add("outside", text, "snow_free_unpaved")
     unknown = info["unknown_material_share"]
     if unknown > 0:
         status = "insufficient" if unknown > MAX_UNKNOWN_MATERIAL else "limited"
@@ -217,7 +230,7 @@ def check(row, info, dom, noticed=None):
     if info["untrained_material_share"] > 0:
         add(
             "outside" if info["untrained_material_share"] > MAX_UNTRAINED_MATERIAL else "limited",
-            f"{', '.join(info['untrained_materials'])} on "
+            f"{', '.join(map(label, info['untrained_materials']))} on "
             f"{_share(info['untrained_material_share'])}; "
             "training roads were asphalt, gravel or dirt",
             "untrained_material",
