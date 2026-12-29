@@ -91,6 +91,21 @@ Where the material is only assumed to be gravel or dirt, the model gives no valu
 Hampshire route the results per material now come from the simulator alone, and assumed dirt has none
 where it is wet.
 
+### Snow chains on ice without snow (13.2)
+
+The model no longer judges snow chains there either
+([evidence](model_applicability.md#snow-chains-and-socks-on-ice)). Only Mount Snow has such road. The
+table is for the same vehicle with chains, no maintenance:
+
+| km, all 16 routes | Model, 13.1 → 13.2 | Simulator only | Depends on material | None |
+| --- | --- | --- | --- | --- |
+| NWS weather | 20.8 → 0 | 74.2 → 95.0 | 1.3 | 1,120.8 |
+| Open-Meteo weather | 2.5 → 0 | 60.3 → 62.8 | 0 | 1,154.3 |
+
+The road without a result is almost all without snow or ice, where neither method has data for chains.
+It did not change. The 100 values withheld were every model value with chains on these routes; the
+4,310 without a device or with socks are identical, and so is their coverage.
+
 ## The final approach
 
 The last kilometre of Boston → driveway: 853 m of confirmed gravel and 147 m of driveway without a

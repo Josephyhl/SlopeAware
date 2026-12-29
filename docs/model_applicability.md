@@ -85,7 +85,7 @@ are compared with the 17,125 eligible training rows only.
 | Supported | Every input inside the 1st–99th training percentile and no condition below | Yes |
 | Limited confidence | An input beyond the 1st or 99th percentile but within the training range; unknown material on up to 20%; untrained material on up to 5%; width imputed; traffic signals; snow 20 cm or deeper; mixed paved and unpaved surface; partial ice; surface within 1 °C of freezing; window values moving by more than 0.05 between 5, 10 and 15 m smoothing; road width or maintenance observation coverage beyond the training range (neither is read by the simulator) | Yes, labelled |
 | Insufficient data | Surface state unknown on any part; material unknown on more than 20%; an input missing that was never missing in training | No |
-| Outside training domain | Any physical input beyond the training minimum or maximum; untrained material on more than 5%; mostly gravel or dirt without snow ([why](#snow-free-gravel-and-dirt)); speed outside 5–40 km/h; a tire and device pair no eligible training row had; snow chains or socks on a road that is not fully snow- or ice-covered asphalt (the only place they were simulated) | No |
+| Outside training domain | Any physical input beyond the training minimum or maximum; untrained material on more than 5%; mostly gravel or dirt without snow ([why](#snow-free-gravel-and-dirt)); speed outside 5–40 km/h; a tire and device pair no eligible training row had; snow chains or socks on anything but asphalt fully covered in snow or ice; snow chains on ice without snow ([why](#snow-chains-and-socks-on-ice)) | No |
 
 The coverage of a route puts every metre in one class: the two statuses with an estimate, then
 "Physics simulation only" and "Depends on the assumed material" (both from the
@@ -247,7 +247,7 @@ Combinations of three or more conditions were not searched.
 | A straight road with a bend | 1,857 | By definition | Not needed |
 | Slush on a surface below −4 °C (liquid water: 3 rows) | 819 | Physics | Not needed |
 | Chains or socks on road without snow or ice, on unpaved road, or with other than all-season tires | 69–195 | Design | Yes |
-| Chains or socks on ice without snow | 57 | 17 such rows, none eligible | **No** |
+| Chains or socks on ice without snow | 57 | 17 such rows, none eligible | Chains, since 13.2 |
 | Chains or socks on a private road or one without winter maintenance | 132, 48 | Design | No |
 | Summer tires on a private road | 421 | Design | No |
 | Summer tires on any gravel or dirt | 470 | Design | Only without snow |
@@ -256,20 +256,46 @@ Combinations of three or more conditions were not searched.
 | Mostly dirt with ice | 50 | No friction data | Only without snow |
 | Between 35 % and all of the road unpaved | – | Design | Only above 50 % without snow |
 
-No further rule was added. Three of the combinations without a rule can occur on the 16 recorded
-routes where the model gives a value, depending on the vehicle. They were compared with the training
-simulator:
+Phase 13.1 added no further rule. Three of the combinations can occur on the 16 recorded routes where
+the model gave a value, depending on the vehicle. They were compared with the training simulator:
 
-- **Snow chains on ice without snow** (18 windows, 20.8 km near Mount Snow with NWS weather): the
-  model is always too high, by 15 points on average (20 % against 4 %), by more than 10 on six
-  windows and by 61 on the worst. Without chains the mean error on the same windows is 8 points.
-  Socks were not checked.
+- **Chains or socks on ice without snow** (18 windows, 20.8 km near Mount Snow with NWS weather): see
+  below.
 - **Summer tires on a private road** (3 windows, 5.2 km, no snow or ice): at most 0.2 points apart.
 - **Summer tires on partly gravel road** (1 icy window, 1.8 km): the training simulator could not
   evaluate it.
 
 The other combinations did not occur there and are untested. A model value on one of them is an
 extrapolation.
+
+### Snow chains and socks on ice
+
+All 447 eligible training rows with chains and all 423 with socks have snow over the whole road.
+Phase 13.2 compared the model with the training simulator (2,000 trials, steady speed, same inputs)
+on the Mount Snow windows and on 36 asphalt windows of 10 other recorded routes. Those were put under
+ice (1 mm water equivalent at −5 °C, 5 mm at −2 °C) and, as a control, under packed snow with and
+without ice below, each with four vehicles. Errors are model minus simulator, in points:
+
+| All-season tires with | No device | Chains | Socks |
+|---|---|---|---|
+| Ice alone, 10 routes (288 runs each): mean error | +1 | **+13** | +2 |
+| – mean absolute error | 8 | **15** | 8 |
+| – more than 10 too high | 20 % | **37 %** | 15 % |
+| Packed snow, same windows: mean absolute error | 6 | 3 | 4 |
+| Ice alone, Mount Snow (18 windows): mean error | +3 | **+15** | +17 |
+| – mean absolute error | 8 | **15** | 18 |
+
+With chains the model is too high for each of the four vehicles. Since Phase 13.2 it gives no value
+there and the simulator is asked instead. This is temporary, until a model is trained on such roads.
+With socks the evidence is mixed: as good as without a device on the other routes, twice the error on
+Mount Snow. No rule was added for them.
+
+**The app's simulator disagrees in the other direction.** On the 18 Mount Snow windows phys-exp2 gives
+40 % with chains, against 20 % by the model and 4 % by the training simulator. The cause is its ice
+friction, taken from vehicle tests ([ice_friction_10c6b2.md](ice_friction_10c6b2.md)) and scaled by an
+assumed ratio for chains and socks: with the older ice friction it gives 4 % too. This is not specific
+to chains. Without a device the three values are 82, 43 and 40 %, with socks 80, 31 and 14 %. On ice
+the model repeats the higher friction it was trained with, which no applicability rule can detect.
 
 ## Not shown
 
