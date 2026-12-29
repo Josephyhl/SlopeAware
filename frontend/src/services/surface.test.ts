@@ -78,6 +78,14 @@ describe("reconstructed surface", () => {
     expect(first.surface.snowCm).toBeNull();
   });
 
+  it("shows the weather on a road known to be unpaved although its material is not", async () => {
+    const intervals = STOWE_BUNDLE.road!.intervals.map((r) => (r.material === "unknown" ? { ...r, pavement: "unpaved" as const } : r));
+    const bundle = { ...STOWE_BUNDLE, road: { ...STOWE_BUNDLE.road!, intervals } };
+    const a = await analyzeRoute(bundle, demoRoute(A, B), DEFAULT_DEPARTURE, vehicle, DEFAULT_ASSUMPTIONS, "open_meteo", estimates);
+    expect(a.profile[1].surface.status).toBe("estimated");
+    expect(a.profile[1].surface.snowCm).not.toBeNull();
+  });
+
   it("mirrors the surface on the reversed route", async () => {
     const forward = await analyze(A, B);
     const back = await analyze(B, A);

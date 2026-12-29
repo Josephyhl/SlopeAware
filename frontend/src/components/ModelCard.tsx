@@ -1,6 +1,6 @@
 import { AlertTriangle, RotateCw } from "lucide-react";
 import type { RequestState } from "../hooks/useRequest";
-import { label, pct, rate, span as routeSpan } from "../lib/format";
+import { label, pct, rate, share, span as routeSpan } from "../lib/format";
 import type { Applicability, ModelEstimate, ModelPartial, ModelReason, ModelScenario, SpeedMode } from "../services/types";
 import { SimBadge, Skeleton } from "./ui";
 
@@ -66,7 +66,7 @@ export function PartialResult({ partials }: { partials: ModelPartial[] }) {
       <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Partial diagnostic · supported sections only</p>
       <div className="mt-1 text-[22px] font-semibold leading-none tabular-nums text-navy">{span(Math.min(...lows), Math.max(...lows))}</div>
       <p className="mt-1 text-[11.5px] leading-snug text-slate-600">
-        Largest window value over maintenance scenarios, on at least {pct(first.coveredShare)} of the route ({km(first.coveredM)} km). The excluded sections can only add exceedances, so this
+        Largest window value over maintenance scenarios, on at least {share(first.coveredShare)} of the route ({km(first.coveredM)} km). The excluded sections can only add exceedances, so this
         is not a value for the whole route.
       </p>
       <details className="mt-1 text-xs">

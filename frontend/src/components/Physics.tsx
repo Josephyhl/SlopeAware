@@ -1,6 +1,6 @@
 import { AlertTriangle, Loader2, Play, Plus, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { label, pct, rate, span } from "../lib/format";
+import { label, pct, rate, share, span } from "../lib/format";
 import type { Assumption, ForecastProvider, PhysicsService, SimCategory, SimRate, SimCondition, SimDensity, SimProgress, SimSection, SimSurface, SimTrials, SimulationResult, SimVehicleResult } from "../services/types";
 import type { Vehicle } from "../types";
 import { scenarioLabel } from "./ModelCard";
@@ -314,7 +314,7 @@ function Results({ result, stale, onFocusRange }: { result: SimulationResult; st
         </div>
         <div className="text-right">
           <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Simulated</div>
-          <div className="text-[17px] font-semibold tabular-nums text-navy">{pct(first.coverage.share)}</div>
+          <div className="text-[17px] font-semibold tabular-nums text-navy">{share(first.coverage.share)}</div>
           <div className="text-[11px] text-slate-500">of the route</div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { Calculator } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useRequest } from "../../hooks/useRequest";
-import { km, label, pct } from "../../lib/format";
+import { km, label, pct, share } from "../../lib/format";
 import type { Assumption } from "../../services/types";
 import type { Vehicle } from "../../types";
 import { ExcludedList, overall, scenarioLabel, STATUS_LABEL, StatusPill, worst } from "../ModelCard";
@@ -102,7 +102,7 @@ export default function ModelCompare({ services, analysis, vehicle, provider = "
           {common.excluded.length > 0 && (
             <details className="rounded-xl bg-amber-50 px-3 py-2 text-xs leading-snug text-amber-900 ring-1 ring-amber-200">
               <summary className="cursor-pointer">
-                Compared on {pct(common.comparedShare)} of the route ({km(common.comparedM)}), where every setup has a value. The other{" "}
+                Compared on {share(common.comparedShare)} of the route ({km(common.comparedM)}), where every setup has a value. The other{" "}
                 {km(common.excluded.reduce((m, x) => m + x.endM - x.startM, 0))} are left out; setups can differ there too.
               </summary>
               <ExcludedList excluded={common.excluded} />

@@ -34,8 +34,9 @@ The frozen model inherits all of this and adds its own error. Its window error o
 about three times its synthetic test error, it assumes one steady speed, and it is withheld on
 junctions, wide arterials, very steep or untrained surfaces. Where it is withheld the app may show a
 result of the experimental simulator, which has its own gaps: no friction data for sand, paving
-stones, wet gravel or dirt, or unknown material ([coverage](route_coverage_13.md)). Results under an
-assumed material describe that assumption, not the road.
+stones, unknown material, or wet unpaved roads other than gravel on all-season tires
+([coverage](route_coverage_13.md)). Results under an assumed material describe that assumption, not
+the road.
 
 ## Use
 

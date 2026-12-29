@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { type RouteCoverage, SIMULATED_KMH } from "../hooks/useModelRequests";
 import { type CauseGroup, COVERAGE_COLOR, COVERAGE_ORDER, type JudgedSection, METHOD } from "../lib/coverage";
-import { km, label, pct, rate, span } from "../lib/format";
+import { km, label, rate, share, span } from "../lib/format";
 import type { AnalysisMode, Coverage, RouteSections, SimWindow } from "../services/types";
 import { scenarioLabel } from "./ModelCard";
 import { DetailSection } from "./Summary";
@@ -32,7 +32,7 @@ export function CoverageClasses({ coverage, all = false }: { coverage: Coverage;
           <Dot color={COVERAGE_COLOR[c]} />
           <span className="flex-1">{coverage.classes[c].label}</span>
           <span className="tabular-nums">
-            {km(coverage.classes[c].m)} · {pct(coverage.classes[c].share)}
+            {km(coverage.classes[c].m)} · {share(coverage.classes[c].share)}
           </span>
         </li>
       ))}
@@ -182,7 +182,7 @@ export function CoverageSection({ sections, judged, onFocusRange }: { sections: 
   const classes = judged?.coverage.classes;
   const modelShare = classes ? classes.supported.share + classes.limited.share : null;
   const physicsShare = classes?.physics?.share ?? 0;
-  const summary = [sections && `Full analysis on ${pct(analysedShare)}`, modelShare !== null && `model value on ${pct(modelShare)}`, physicsShare > 0 && `simulated ${pct(physicsShare)}`].filter(Boolean).join(" · ");
+  const summary = [sections && `Full analysis on ${share(analysedShare)}`, modelShare !== null && `model value on ${share(modelShare)}`, physicsShare > 0 && `simulated ${share(physicsShare)}`].filter(Boolean).join(" · ");
 
   return (
     <DetailSection title="Data coverage" summary={summary} defaultOpen={analysedShare < 1 || (modelShare !== null && modelShare < 0.999)}>

@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, Flag, Mountain, Snowflake, Spline, Thermometer, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
 import { routeHighlights, SHARP_RADIUS_M, STEEP_PCT } from "../lib/coverage";
-import { grade, label, pct } from "../lib/format";
+import { grade, label, pct, share } from "../lib/format";
 import type { Coverage } from "../services/types";
 import { severityOf } from "../services/analysis";
 import type { Conditions, RouteAnalysis, Severity } from "../types";
@@ -80,7 +80,7 @@ function Headline({ analysis, model }: { analysis: RouteAnalysis; model?: ModelS
           <div className="text-[13px] font-semibold leading-tight text-slate-500">No estimate</div>
         )}
         <div className="mt-1 flex justify-end gap-1">
-          {h.coveredShare === null ? <StatusPill status={h.status} /> : <span className="whitespace-nowrap text-[11px] text-slate-500">on {pct(h.coveredShare)} of the route</span>}
+          {h.coveredShare === null ? <StatusPill status={h.status} /> : <span className="whitespace-nowrap text-[11px] text-slate-500">on {share(h.coveredShare)} of the route</span>}
         </div>
       </div>
     );
@@ -186,9 +186,9 @@ export function TripSummary({ analysis, model, coverage, onSelectSegment, onAppr
 
         {(analysed < 0.999 || (modelShare !== null && modelShare < 0.999)) && (
           <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] leading-snug text-amber-900 ring-1 ring-amber-200">
-            {analysed < 0.999 && `Full analysis on ${pct(analysed)} of the route. `}
-            {modelShare !== null && modelShare < 0.999 && `The model has a value on ${pct(modelShare)} of the route. `}
-            {!!coverage?.classes.physics?.m && `Another ${pct(coverage.classes.physics.share)} was simulated instead. `}
+            {analysed < 0.999 && `Full analysis on ${share(analysed)} of the route. `}
+            {modelShare !== null && modelShare < 0.999 && `The model has a value on ${share(modelShare)} of the route. `}
+            {!!coverage?.classes.physics?.m && `Another ${share(coverage.classes.physics.share)} was simulated instead. `}
             Uncovered stretches are not assumed to be safe; see Data coverage.
           </p>
         )}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Coverage, Fallback, ModelWindow } from "../services/types";
 import type { RouteAnalysis } from "../types";
 import { clipCoverage, coverageGaps, judgedSections, judgedWithin, rejectionCauses, routeHighlights } from "./coverage";
+import { share } from "./format";
 
 const sample = (d: number, g: number, r: number | null = null) => ({ distanceM: d, gradePct: g, radiusM: r });
 const road = (startM: number, endM: number, extra = {}) => ({ startM, endM, pavement: "paved", access: null, winter: { responsibility: "state" }, ...extra });
@@ -75,5 +76,9 @@ describe("judged sections", () => {
     const last = clipCoverage(coverage, 2500, 4000);
     expect(last.sections.map((s) => [s.startM, s.endM])).toEqual([[2500, 3000], [3000, 4000]]);
     expect([last.classes.insufficient.share, last.classes.basic.share]).toEqual([1 / 3, 2 / 3]);
+  });
+
+  it("never rounds a part of the route to nothing or to all of it", () => {
+    expect([0, 0.003, 0.4, 0.997, 1].map(share)).toEqual(["0%", "<1%", "40%", ">99%", "100%"]);
   });
 });
