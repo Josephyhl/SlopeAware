@@ -66,12 +66,13 @@ def _ask(client, host, count, threads=8):
 
 
 def test_a_listed_host_overlaps_up_to_its_limit_and_keeps_the_spacing():
-    slow = Slow(0.1)
-    client = GeoClient(session=slow, host_min_interval_s={"a": 0.02}, host_overlap={"a": 3})
+    # With the clock stopped, each request waits for exactly its own turn.
+    slow, waits = Slow(0.1), []
+    client = GeoClient(session=slow, host_min_interval_s={"a": 0.02}, host_overlap={"a": 3},
+                       clock=lambda: 0.0, sleep=waits.append)  # fmt: skip
     _ask(client, "a", 9)
-    starts = [t for _, t in slow.starts]
     assert slow.most["a"] == 3
-    assert np.diff(starts).min() > 0.015
+    assert sorted(waits) == pytest.approx([0.02 * n for n in range(1, 9)])
 
 
 def test_other_hosts_stay_at_one_request_with_a_pause_after_each():
