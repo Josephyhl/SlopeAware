@@ -374,13 +374,14 @@ def test_structure_spans_keep_parallel_bridges_and_drop_crossings():
 
 
 def test_a_bridge_that_the_route_also_passes_elsewhere_keeps_its_length():
-    # East over the bridge, then a loop that comes back across the same way.
+    # East over the bridge, mapped 3 m beside the route, then a loop that comes back across it and
+    # is nearer to the middle of the bridge than the first pass.
     x = np.r_[
         np.arange(0, 301.0), np.full(100, 300.0), np.arange(300, 70, -1.0), np.full(200, 70.0)
     ]
     y = np.r_[np.zeros(301), np.arange(1, 101.0), np.full(230, 100.0), np.arange(100, -100, -1.0)]
     lat, lon = 44.5 + y / 111_120, -72.7 + x / 79_480
-    ends = [{"lat": 44.5, "lon": -72.7 + v / 79_480} for v in (50, 100)]
+    ends = [{"lat": 44.5 + 3 / 111_120, "lon": -72.7 + v / 79_480} for v in (50, 100)]
     way = {"id": 1, "tags": {"highway": "motorway_link", "bridge": "yes"}, "geometry": ends}
     spans = structure_spans(lat, lon, np.arange(len(x), dtype=float), [way])
     assert spans[0]["start_m"] == pytest.approx(50, abs=2)
