@@ -193,6 +193,43 @@ scenarios and 3 smoothings. Peak resident memory was 431 MB in the main process 
 the four pipeline and simulator worker processes. The simulator takes a median 0.30 s per window
 and 2.0 s per route.
 
-**Not shown.** Real-world validation would need observed road states and vehicle outcomes, which
+## Snow-free gravel and dirt
+
+In Phase 13 the app put two numbers side by side for one stretch of an unpaved road in New Hampshire
+(km 3.6–5.3 of a 10.9 km route, assumed gravel, 21 m bend, wet; SUV, AWD, all-season tires,
+30 km/h): 0.9 % from the model and 9 % from the [simulator](physics_simulator_demo_10c6e.md#7-where-the-model-has-no-estimate).
+Both describe the same window. Its geometry, elevation, material, water, temperature and departure
+were compared and are equal. The assumed speed is not: the model takes a steady speed, the simulator
+a driver who slows for the bend.
+
+| On that window | Any limit exceeded |
+|---|---|
+| Model v1.0 | 0.9 % |
+| Simulator that labelled the training data, steady 30 km/h | 27.7 % |
+| phys-exp2, steady 30 km/h | 27.6 % |
+| phys-exp2 as in the app, slowing to 23.5 km/h | 11.4 % |
+| The same with the app's 500 trials | 9.0 % (95 % interval 6.8–11.8 %) |
+
+Simulator rows are means of three runs of 2,000 trials, except the last. The physics version makes
+no difference here and the number of trials little. At the speed the model assumes, its error is
+27 points, more than the two numbers in the app suggest.
+
+**Cause.** 1,170 of the 30,000 training roads are mostly gravel or dirt, and every one of them has
+snow on it. The applicability check compares each input with its own range. It cannot see that a
+combination, here gravel without snow, never occurred, so the window passes with limited confidence.
+
+**Extent.** On the 16 recorded routes of Phase 13, 388 windows have a model value that the training
+simulator can check. On 353 paved windows without snow or ice the two differ by at most 0.4 points.
+Of the four gravel windows without snow, three agree near zero. The fourth is wet with a 24 m bend:
+1.1 % by the model, 11.6 % by the training simulator and 10.2 % by phys-exp2.
+
+A model value on wet gravel or dirt with a sharp bend is therefore too low to rely on. The model, its
+data and the applicability rules were not changed. Treating unpaved road without snow as outside the
+domain would leave these stretches to the simulator, and is a decision for later. The friction of wet
+gravel is an assumed value in both simulators, not a measurement.
+
+## Not shown
+
+Real-world validation would need observed road states and vehicle outcomes, which
 this project does not have. The five routes do not cover rain-on-snow, freezing rain, deep snow or
 unpaved climbs. The insufficient-data path was exercised by tests, not by these routes.

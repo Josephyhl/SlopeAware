@@ -79,7 +79,9 @@ driveway stays without a result.
 The New Hampshire route is tagged `surface=unpaved` all the way. The app shows the weather's effect
 on its surface, and results for each material the road could have. On its hardest stretch (km
 3.6–5.3) gravel exceeds a limit in 9 % of simulated trials and 0.9 % by the model. Dirt gets the
-model's 0.9 % only, because there is no friction data for wet dirt.
+model's 0.9 % only, because there is no friction data for wet dirt. The gap between 9 % and 0.9 %
+is an error of the model on snow-free gravel, not of the coverage: see
+[model_applicability.md](model_applicability.md#snow-free-gravel-and-dirt).
 
 ## Corrected defects (13H)
 
@@ -97,7 +99,9 @@ duplicates, no artificial reversals), and heights in section overlaps (within 0.
 on a motorway at km 13.0 has no mapped structure near enough to justify a correction. The
 driveway's 23.5 % is real as far as the lidar shows.
 
-**Model limitation, unchanged.** In heavy rain the surface model behind v1.0 holds 10–25 mm of water
+**Model limitations, unchanged.** No training road was gravel or dirt without snow, and the model
+is too low on wet gravel with a sharp bend. That includes km 335.2–336.9 of Boston → driveway: 1.1 %
+by the model, 10 % by the simulator. In heavy rain the surface model behind v1.0 holds 10–25 mm of water
 because it drains 0.5 per hour. Training stopped at 9.37 mm, so 115 km of Boston → driveway stay
 outside the model. See [limitations](limitations.md).
 
@@ -136,6 +140,9 @@ the analysis is shown, so it delays nothing.
 - `tests/test_representative_routes.py` runs one offline route per kind of road and gap in the data.
   Longer cases use the recorded routes above.
 - Four recorded routes driven the other way have the same coverage within 0.14 km.
+- The coverage sections of all 20 runs (16 routes, 4 of them also reversed) follow one another
+  without gap or overlap and add up to the routed distance, for the model alone under every scenario
+  and provider and together with the simulator.
 - Checked in a browser on desktop and phone size: planning, coverage, assumptions, clicked places,
   comparison and the offline demo.
 

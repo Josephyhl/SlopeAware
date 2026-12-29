@@ -31,7 +31,9 @@ the grid cells do not match the road elevation.
 ## Frozen model
 
 The frozen model inherits all of this and adds its own error. Its window error on real routes is
-about three times its synthetic test error, it assumes one steady speed, and it is withheld on
+about three times its synthetic test error, and larger on gravel or dirt without snow, which no
+training road had ([details](model_applicability.md#snow-free-gravel-and-dirt)). It assumes one
+steady speed, and it is withheld on
 junctions, wide arterials, very steep or untrained surfaces. Where it is withheld the app may show a
 result of the experimental simulator, which has its own gaps: no friction data for sand, paving
 stones, unknown material, or wet unpaved roads other than gravel on all-season tires
