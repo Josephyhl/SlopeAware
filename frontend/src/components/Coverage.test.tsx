@@ -10,7 +10,7 @@ const section = (x: Partial<JudgedSection>): JudgedSection => ({ startM: 0, endM
 describe("SectionFacts", () => {
   it("lists a road of unnamed material under each material, never as one result", () => {
     const model = { status: "limited" as const, value: 0.009, reasons: [] };
-    const outside = { status: "outside" as const, value: null, reasons: ["No training data"] };
+    const outside = { status: "outside" as const, value: null, reasons: ["No road in the training dataset had this combination of material and snow."] };
     const scenarios = [
       { material: "gravel" as const, model, physics: window({ status: "simulated", rate: 0.09 }) },
       { material: "dirt" as const, model, physics: window({ reason: "unresolved" }) },
@@ -23,6 +23,7 @@ describe("SectionFacts", () => {
     expect(row("Dirt 0.9% No friction data")).toHaveLength(2);
     expect(row("Compacted gravel Not supported No result")).toHaveLength(2);
     expect(screen.getByText(/not a range and are not averaged/)).toHaveTextContent("The model assumes a steady speed");
+    expect(screen.getByText(/^Model: No road in the training dataset/)).toBeInTheDocument();
     expect(screen.queryByText(/Largest window value|This is not a model value/)).not.toBeInTheDocument();
   });
 
