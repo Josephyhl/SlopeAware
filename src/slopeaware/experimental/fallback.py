@@ -38,9 +38,9 @@ def run(parts, total, basic, request, simulate):
         only.setdefault(pi, []).append(_own(parts[pi], w))
 
     done = rs.simulated(parts, total, request, simulate, only)
-    conditional = _conditional(parts, total, vehicle, request, simulate, only)
-    found = [(w["start_m"], w["end_m"], "physics")
-             for w, out in done if out is not None and rs.summarize(out) is None]  # fmt: skip
+    settled = [w for w, out in done if out is not None and rs.summarize(out) is None]
+    conditional = _conditional(parts, total, vehicle, request, simulate, only, settled)
+    found = [(w["start_m"], w["end_m"], "physics") for w in settled]
     found += [
         (c["start_m"], c["end_m"], "conditional")
         for c in conditional
@@ -84,12 +84,15 @@ def _judged(parts, shown, vehicle, surface, total, gaps):
     return next(s for s in scenarios if s["scenario"] == surface["scenario"])
 
 
-def _conditional(parts, total, vehicle, request, simulate, only):
+def _conditional(parts, total, vehicle, request, simulate, only, settled):
     """Every stretch that is unpaved without a named material, under each material it could
-    have: the model's estimate and the simulator's, on the same road with all else unchanged."""
+    have: the model's estimate and the simulator's, on the same road with all else unchanged.
+    The windows in `settled` have a result whatever that material is."""
     unnamed = {}
     for pi, wins in only.items():
         source = parts[pi]["inputs"]["source"]
+        known = {w["span"] for w in settled if w["part"] == pi}
+        wins = [w for w in wins if (w.start_m, w.end_m) not in known]
         cut = [p for w in wins for p in rs.pieces(source, w.start_m, w.end_m)]
         cut = [p for p in cut if all(_unnamed(r) for r in p.rows)]
         if cut:

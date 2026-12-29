@@ -1,6 +1,156 @@
 # Route coverage and last-mile analysis (Phase 13)
 
-## Baseline and causes (13A)
+A route used to lose the model's estimate over up to 2 km because of one junction turn, one steep
+driveway or 5 m of unknown surface. Every stretch is now judged by itself. Where the frozen model
+cannot judge it, the experimental simulator is asked. Where that has no data either, the app says
+why. Over 16 recorded routes (1,382 km) the model covers 717 km instead of 676 km. The simulator
+adds 381 km, reported apart from the model. 107 km of fully analysed road have no result, 100 of
+them on one route through a snowstorm. In the last kilometre before the destination the model covers
+9.5 of 15.8 km instead of 6.0.
+
+No model was retrained, no training limit or physics parameter was changed, and no measured value
+was clamped. Simulated values are shares of simulated trials over a vehicle limit, not the
+probability of an accident.
+
+## Changes
+
+| Part | What it does now | Where |
+| --- | --- | --- |
+| Independent stretches (13B) | Windows are cut at bends, grades and materials the model was not trained on. Missing elevation, roads or weather cost only their own length. Every metre is in one coverage class and every reason is kept | `pipeline/model.py`, `pipeline/section_estimates.py` |
+| Unpaved roads (13C) | Paved or unpaved, the source's surface type and the simulator's material are separate, each with its status (confirmed, inferred, unknown). VTrans names the material where OSM does not | `roads/route_attributes.py` |
+| Assumptions (13D) | A user may state a material where no source confirms one, or a maintenance state, for a stretch. The result names it and is never better than limited | `pipeline/model.py` |
+| Simulator where the model stops (13E) | See [the simulator's report](physics_simulator_demo_10c6e.md#7-where-the-model-has-no-estimate) | `experimental/fallback.py` |
+| Final approach (13F) | Grades, bends, surface, access, closures, stops, demanding stretches and missing data for the last 1, 3 and 5 km | `pipeline/approach.py` |
+| App (13G) | Coverage by section and by cause, the final approach, assumptions, a result or a reason for any clicked place, and a comparison on the road all vehicles share | `frontend/src/components` |
+| Terrain and matching (13H) | Corrections below | `elevation/`, `roads/matching.py` |
+
+## After: coverage
+
+Same vehicle and weather as in the baseline. Kilometres; "None" is fully analysed road without any
+result, "Basic" was left out by the chosen mode. The simulator could be run by hand before, but the
+app never used it for a gap.
+
+| Route | km | Model before | Model after | Simulator only | Depends on material | None | Basic |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Boston → driveway | 337.1 | 173.9 | 177.4 | 159.5 | 0 | 0.2 | 0 |
+| Same driveway, short approach | 19.1 | 15.3 | 18.8 | 0.15 | 0 | 0.15 | 0 |
+| Resort approach | 12.3 | 10.5 | 12.1 | 0.2 | 0 | 0 | 0 |
+| Hotel approach | 12.3 | 12.3 | 12.3 | 0 | 0 | 0 | 0 |
+| Lincoln Gap | 14.9 | 5.6 | 10.1 | 4.2 | 0 | 0.5 | 0 |
+| flat_5 | 5.3 | 0 | 1.7 | 0.8 | 0 | 2.7 | 0 |
+| flat_20 | 19.0 | 5.7 | 7.5 | 9.6 | 0 | 1.9 | 0 |
+| mountain_12 | 12.0 | 12.0 | 12.0 | 0 | 0 | 0 | 0 |
+| mountain_32 | 32.3 | 30.4 | 32.2 | 0.1 | 0 | 0 | 0 |
+| hills_42 | 42.3 | 40.4 | 42.1 | 0.2 | 0 | 0 | 0 |
+| hills_49 | 49.2 | 41.6 | 47.0 | 2.2 | 0 | 0 | 0 |
+| long_107 | 107.0 | 87.9 | 91.5 | 15.3 | 0 | 0.2 | 0 |
+| Mount Snow, mountain mode | 224.0 | 51.9 | 53.6 | 3.7 | 0 | 1.7 | 165.0 |
+| Unspecified unpaved (New Hampshire) | 10.9 | 0 | 0 | 0 | 10.9 | 0 | 0 |
+| Under 1 km, unspecified unpaved | 0.8 | 0 | 0 | 0 | 0.8 | 0 | 0 |
+| Providence → Adirondacks | 483.6 | 188.1 | 198.4 | 184.7 | 0.5 | 100.0 | 0 |
+| **All** | **1,382.1** | **675.6** | **716.8** | **380.8** | **12.2** | **107.3** | **165.0** |
+
+All model values have limited confidence. Only the "Model" columns are model coverage. "Depends on
+material" holds results under each material the road could have, not a result for the road.
+
+The app simulates 100 windows by itself, those nearest the destination first. Only Providence →
+Adirondacks has more (179), and the table shows it after the rest was requested. Its 100 km without
+a result are 91 km of road without any surface tag, half of it under up to 107 cm of forecast snow,
+and 9 km of deep snow where too few trials could be evaluated. The forecast is real: 72 cm in 14
+hours from Open-Meteo, about half of that from NWS. If a user states that the untagged roads are
+asphalt, 434 of the 484 km get a result, marked as resting on that assumption.
+
+| Part of the route | km | Model before | Model after | Simulator only | Depends on material | None |
+| --- | --- | --- | --- | --- | --- | --- |
+| Last 5 km | 75.8 | 39.0 | 54.0 | 4.8 | 6.3 | 10.8 |
+| Last 1 km | 15.8 | 6.0 | 9.5 | 0.2 | 2.0 | 4.1 |
+
+Of 1,926 values the model gave before, none was lost and 1,896 are identical. The other 30 lie next
+to a corrected bridge or junction and moved by at most 0.00014.
+
+## The final approach
+
+The last kilometre of Boston → driveway: 853 m of confirmed gravel and 147 m of driveway without a
+surface tag, up to 23.5 % uphill over 30 m (net 4.7 %, 53 m of climb), a right turn of 14 m radius,
+no stop, winter policy unknown, and a route that ends 16 m from the requested point. It had no
+estimate at all. Now the model judges 0.81 km and the simulator 0.06 km. The 0.14 km of unknown
+driveway stays without a result.
+
+The New Hampshire route is tagged `surface=unpaved` all the way. The app shows the weather's effect
+on its surface, and results for each material the road could have. On its hardest stretch (km
+3.6–5.3) gravel exceeds a limit in 9 % of simulated trials and 0.9 % by the model. Dirt gets the
+model's 0.9 % only, because there is no friction data for wet dirt.
+
+## Corrected defects (13H)
+
+| Defect | Effect before | Correction |
+| --- | --- | --- |
+| The DEM removes a bridge farther than the map says | A false 47.7 % climb and 70 % simulated exceedance on a flat road | The deck reaches to the end of the step, at most 20 m past the mapped end |
+| Spike repair hid the rest of a dip | False steps of more than 25 % | Dips are looked for before and after the repair |
+| A ramp loop passes under and over one bridge | A 75 m bridge drawn 500 m long, 3.9 m wrong | Separate passes are separate bridges |
+| One sample at a junction matched no road | 5 m of "unknown material" at 20 turns | It joins the nearer of the two connected roads |
+| The profile sent to the app dropped short peaks | A tight bend could be missing on long routes | Peaks of grade and curvature are kept |
+| The surface state was hidden wherever the material was unknown | Unpaved roads read "100 % unknown" | Hidden only where nothing is known about the surface |
+
+Found correct and left alone: rain units and the integration of water by hand, coordinates (no
+duplicates, no artificial reversals), and heights in section overlaps (within 0.41 m). A 2.9 m step
+on a motorway at km 13.0 has no mapped structure near enough to justify a correction. The
+driveway's 23.5 % is real as far as the lidar shows.
+
+**Model limitation, unchanged.** In heavy rain the surface model behind v1.0 holds 10–25 mm of water
+because it drains 0.5 per hour. Training stopped at 9.37 mm, so 115 km of Boston → driveway stay
+outside the model. See [limitations](limitations.md).
+
+## Performance
+
+Recorded responses, Apple M1 Pro, other programs running, so differences under 10 % mean little.
+
+| Existing analysis, seconds | Before | After |
+| --- | --- | --- |
+| mountain_12, cold / warm | 0.79 / 0.73 | 0.86 / 0.97 |
+| hills_49, cold / warm | 2.36 / 2.11 | 2.59 / 2.46 |
+| long_107, cold / warm | 6.80 / 6.00 | 5.55 / 4.96 |
+| Providence → Adirondacks (484 km), cold / warm | 29.6 / 19.4 | 23.1 / 21.4 |
+| Estimate for 1 / 12 vehicles, 337 km | 0.39 / 1.50 | 0.32 / 0.98 |
+
+Analyses with more windows (26 → 32 on hills_49) take longer: 0.1–0.35 s up to 50 km, 2 s on 484 km.
+Unchanged windows are not computed again. Memory is unchanged (0.72 GB on 484 km), and the answer
+grows by 13–23 %.
+
+| Simulator for the gaps, 337 km, 101 window runs | |
+| --- | --- |
+| First run | 3.0 s, 8.9 s of CPU, 897 MB in 5 processes (416 MB idle) |
+| Same request again / another vehicle | 0.05 s / 2.4 s |
+| Cancel | stops in 0.06 s, no CPU use afterwards |
+| Server stop | 0.5 s, no process left |
+
+The first 100 windows of the 484 km route took 5.2 s on a busy machine. The simulation starts after
+the analysis is shown, so it delays nothing.
+
+## Validation
+
+- Backend suite, frontend tests, type check, lint and build pass, also from a clean checkout
+  without the model or datasets.
+- The 165 physics baselines are bit-identical, and the checksums of release v1.0 verify.
+- The HTTP API only gained optional fields. No field or endpoint was removed.
+- `tests/test_representative_routes.py` runs one offline route per kind of road and gap in the data.
+  Longer cases use the recorded routes above.
+- Four recorded routes driven the other way have the same coverage within 0.14 km.
+- Checked in a browser on desktop and phone size: planning, coverage, assumptions, clicked places,
+  comparison and the offline demo.
+
+## Still without a result
+
+- Roads whose surface no source describes at all: 98 km here, from driveways to untagged highways.
+- Deep snow in part: the model was trained up to 34 cm, and the simulator's snow data ends at 37 cm.
+  Above it a trial counts only if it already exceeds a limit.
+- Compacted gravel or dirt under water, sand and paving stones: no friction was measured.
+- Unpaved roads with chains or socks when dry.
+- Stretches left out by the mountain and last-mile modes, and routes whose weather or terrain
+  service fails.
+- Closures and private roads are shown, but nothing checks whether the road is open.
+
+## Before: baseline and causes (13A)
 
 Measured on `990ae7c` by replaying recorded provider answers, with one vehicle (SUV, AWD,
 all-season tires, automatic, 30 km/h) and no maintenance. "Boston → driveway" is the reported
@@ -13,8 +163,8 @@ and surface states. No data service failed on it.
 | Same driveway, short approach | 19.1 | 80.0 % | 20.0 % | 0 | 0 |
 | Resort approach | 12.3 | 85.7 % | 14.3 % | 0 | 0 |
 | Lincoln Gap (partly compacted gravel) | 14.9 | 37.5 % | 62.5 % | 0 | 0 |
-| flat_5 (Boston) | 5.3 | 0 | 100 % | 0 | 0 |
-| flat_20 (Boston) | 19.0 | 30.0 % | 70.0 % | 0 | 0 |
+| flat_5 (Illinois) | 5.3 | 0 | 100 % | 0 | 0 |
+| flat_20 (Illinois) | 19.0 | 30.0 % | 70.0 % | 0 | 0 |
 | mountain_12 | 12.0 | 100 % | 0 | 0 | 0 |
 | mountain_32 | 32.3 | 94.1 % | 5.9 % | 0 | 0 |
 | hills_42 | 42.3 | 95.4 % | 4.6 % | 0 | 0 |

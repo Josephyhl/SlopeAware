@@ -142,6 +142,18 @@ def test_materials_are_compared_on_the_same_road(unpaved, no_model):  # noqa: F8
                for r in w.rows if r["surface_type"] == "unpaved")  # fmt: skip
 
 
+def test_a_settled_window_is_not_judged_again_by_material(unpaved, no_model, monkeypatch):  # noqa: F811
+    """Such as one where a few metres of known road already exceed a limit in every trial."""
+    total, parts = unpaved["sections"]["distance_m"], unpaved["model_inputs"]
+    gravel = [{"start_m": 0, "end_m": total, "material": "gravel"}]
+    assumed, _ = section_estimates.assume(parts, gravel)
+    known = rs.simulated(assumed, total, request(), Simulate())
+    monkeypatch.setattr(rs, "simulated", lambda *a: known)
+    out = fallback.run(parts, total, [], request(), Simulate())
+    assert_accounts_for_all(out["coverage"], total)
+    assert out["conditional"] == [] and out["coverage"]["classes"]["physics"]["share"] == 1
+
+
 @needs_release
 def test_model_and_simulator_results_stay_apart(unpaved):  # noqa: F811
     total = unpaved["sections"]["distance_m"]
