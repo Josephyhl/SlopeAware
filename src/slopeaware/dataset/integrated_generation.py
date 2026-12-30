@@ -10,7 +10,9 @@ row of this generator and of the base dataset share road, weather, vehicle and s
 3. `signal_positions` per row: real windows from the recovered OSM sidecar (keyed by geometry
    hash, since window ids repeat across window folders), synthetic roads and windows without
    signals none;
-4. `integrated.run_one` per row in a process pool, checkpointed per batch (fingerprinted,
+4. optional copies of paved rows in icy weather with chains or socks (`devices_on_ice`), which the
+   base plan only draws in snowy weather;
+5. `integrated.run_one` per row in a process pool, checkpointed per batch (fingerprinted,
    checksummed, resumable), then the production table writer.
 
 Only train and validation rows exist in the base plan; no test split is created or read.
@@ -31,7 +33,7 @@ from .generation import peak_mib
 from .pipeline import git, pool
 from .sampling import seed
 from .v2 import MemorySampler, scan, write
-from .v2_plan import make_plan_expandable
+from .v2_plan import THIN, make_plan_expandable
 from .v2_screening import screen_rows
 from .v2_windows import load_windows
 
@@ -39,8 +41,9 @@ VERSION = "igen-1"
 KEYS = {
     "base", "physics", "snow_traction", "generator", "output_dir", "feature_version",
     "signal_positions", "screening_cache", "subset", "train", "validation", "batch_size",
-    "description", "status",
+    "description", "status", "devices_on_ice", "tier_train",
 }  # fmt: skip
+COPIED = ("train", "validation", "batch_size", "subset", "devices_on_ice")
 EXTRA_META = (
     *integrated.NAMES,
     "physics",
@@ -62,7 +65,9 @@ def load(path, root=None):
     core = {k: spec[k] for k in ("base", "physics", "snow_traction") if k in spec}
     cfg = integrated.compose(core, root)
     sidecar = root / spec["signal_positions"] if spec.get("signal_positions") else None
-    cfg |= {k: spec[k] for k in ("train", "validation", "batch_size", "subset") if k in spec}
+    cfg |= {k: spec[k] for k in COPIED if k in spec}
+    if more := spec.get("tier_train"):
+        cfg["tiers"] = [t | dict(train=more.get(t["name"], t["train"])) for t in cfg["tiers"]]
     return cfg | dict(
         output_dir=str(root / spec["output_dir"]),
         feature_version=spec.get("feature_version", cfg.get("feature_version")),
@@ -93,6 +98,23 @@ def subset(plan, spec):
         k = spec["per_priority"] if cell[0] in spec["priority"] else spec["per_other"]
         take = sorted(rng.choice(len(rows), min(k, len(rows)), replace=False))
         out += [rows[i] | dict(pilot_weight=len(rows) / len(take)) for i in take]
+    return out
+
+
+def devices_on_ice(plan):
+    """The paved rows in weather that covers a road with ice, again with chains or socks on
+    all-season tires. Road, weather, seeds and split stay those of the original."""
+    rows = [
+        r for r in plan
+        if r["material"] == "asphalt" and r["weather_family"] in THIN
+        and r["traction_device"] == "none"
+    ]  # fmt: skip
+    out = []
+    for n, r in enumerate(rows):
+        device = ("snow_chains", "snow_socks")[n % 2]
+        kit = (r["vehicle_type"], r["drivetrain"], "all_season", device, r["transmission"])
+        out.append(r | dict(scenario_id=f"{r['scenario_id']}-{device}", tire_type="all_season",
+                            traction_device=device, vehicle_id="-".join(kit)))  # fmt: skip
     return out
 
 
@@ -127,6 +149,8 @@ def build_plan(cfg, folder, workers):
         plan = screen_rows(cfg | {"reuse": cfg["screening_cache"]}, plan, roads, folder, workers)
     if cfg.get("subset"):
         plan = [r | dict(pilot_weight=weights[r["scenario_id"]]) for r in plan]
+    if cfg.get("devices_on_ice"):
+        plan += devices_on_ice(plan)
     plan = _signals(plan, cfg.get("signal_positions"))
     keep = {r["road_id"] for r in plan}
     return plan, {k: v for k, v in roads.items() if k in keep}

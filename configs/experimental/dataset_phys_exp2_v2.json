@@ -1,0 +1,14 @@
+{
+  "generator": "igen-1",
+  "base": "configs/dataset_v2_dynamic_50k.json",
+  "physics": "phys-exp2",
+  "feature_version": "7D",
+  "output_dir": "data/datasets/phys_exp2_v2",
+  "signal_positions": "data/experiments/dataset_readiness_10c6d/signal_positions.json",
+  "screening_cache": ["data/datasets/v2_dynamic_20k", "data/datasets/v2_dynamic_50k"],
+  "train": {"synthetic_roads": 4000, "real_configurations": 16000},
+  "tier_train": {"x1": {"synthetic_roads": 4000, "real_configurations": 24000}},
+  "devices_on_ice": true,
+  "status": "experimental training data of the Model V2 candidate (Phase 13.5); simulated labels, not observations",
+  "description": "The 50k plan with 36,000 more training rows, and its icy paved roads again with chains or socks, labelled by phys-exp2 with 7D features."
+}
