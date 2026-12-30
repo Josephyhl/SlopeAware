@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { coverageScenario, judgedSections, judgedWithin, rejectionCauses, type Span } from "../lib/coverage";
-import type { Assumption, Fallback, ForecastProvider, ModelEstimate, ModelService, PhysicsService, SpeedMode } from "../services/types";
+import type { Assumption, Engine, Fallback, ForecastProvider, ModelEstimate, ModelService, PhysicsService, SpeedMode } from "../services/types";
 import type { Vehicle } from "../types";
 import { useRequest } from "./useRequest";
 
@@ -30,7 +30,7 @@ export const SIMULATED_KMH = [5, 60] as const;
 /** Settings that change quickly, such as a dragged slider, start one simulation and not many. */
 const SETTLE_MS = 600;
 
-const settled = (signal: AbortSignal) => new Promise<void>((resolve) => {
+export const settled = (signal: AbortSignal) => new Promise<void>((resolve) => {
   const timer = setTimeout(resolve, SETTLE_MS);
   signal.addEventListener("abort", () => clearTimeout(timer));
 });
@@ -64,8 +64,10 @@ export function useRouteCoverage(service: PhysicsService | null | undefined, ana
     const coverage = found?.coverage ?? scenario?.coverage ?? null;
     if (!scenario || !coverage) return null;
     return {
+      engine: "ml" as Engine,
       coverage,
-      scenario: scenario.scenario,
+      /** The maintenance or the surface the coverage is for. */
+      under: scenario.scenario,
       sections: judgedSections(coverage, scenario.windowValues, found),
       within: (at: Span) => judgedWithin(coverage, scenario.windowValues, found, at),
       causes: rejectionCauses(coverage, scenario.windowValues),

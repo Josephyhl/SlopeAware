@@ -2,12 +2,12 @@
 
 An optional, experimental analysis mode in the web app: the phys-exp2 simulator runs on the real road windows of an analysed route.
 
-**Since [Phase 13.6](direct_calculation_13_6.md)** the results are calculated instead of drawn in random trials. Sections 1, 2, 6 and 7 describe the app as it is now. The measurements, runtimes and screenshots in sections 3 to 5 are those of Phase 10C.6E, with 500 or 2,000 trials.
+**Since [Phase 13.6](direct_calculation_13_6.md)** the results are calculated instead of drawn in random trials. Since Phase 13.7 they are the app's default. Sections 1, 2, 6 and 7 describe the app as it is now. The measurements, runtimes and screenshots in sections 3 to 5 are those of Phase 10C.6E, with 500 or 2,000 trials.
 
 **What the numbers are.** Every value is the share of the assumed range of tire grip, snow and red lights in which a vehicle limit is exceeded, under assumed physics. It is not a crash, accident or accessibility probability, and it is not a validated safety recommendation.
 
-**Unchanged.** Production defaults, the live ownership default (`vtrans`), the frozen v1.0 model and its artifacts, and existing datasets are all unchanged:
-- the ML model stays the default mode;
+**Unchanged in Phase 10C.6E.** Production defaults, the live ownership default (`vtrans`), the frozen v1.0 model and its artifacts, and existing datasets are all unchanged:
+- the ML model stays the default mode (until Phase 13.7);
 - no model was retrained;
 - the 100k dataset was not generated (paused);
 - automatic snow compaction stays off;
@@ -15,12 +15,16 @@ An optional, experimental analysis mode in the web app: the phys-exp2 simulator 
 
 ## 1. What the user sees
 
-After an analysis in live mode, a selector above the trip summary switches between **ML model** (the frozen v1.0 model, as before) and **Physics simulator (Experimental)**. The simulator panel offers the following.
+After an analysis in live mode the simulator runs by itself, and again after every change. Its result is the headline of the trip summary, and the final approach, the segment details, the data coverage and the Compare tab use it too. A selector switches all of them to **ML model v1.0**.
+
+**Why it is the default (Phase 13.7).** v1.0 learned from an older simulator and is about 22 points away from this one ([comparison](model_v2_13_5.md#results)). It gives nothing on bare ice and needs roads like its training roads, while the simulator only needs friction data. Neither is validated against real driving.
+
+The simulator's section offers the following.
 
 | Control | Options |
 |---|---|
 | Road surface | **From weather**: the reconstructed surface, with a maintenance scenario (none, plowed 1/3/6/12 h before, or the user's own events) and a fresh-snow density class. **Choose a condition**: dry, wet, fresh snow (depth 1–40 cm, density 60–300 kg/m³), packed snow, ice, wet ice or slush, on the whole route |
-| Vehicles | The planner's vehicle (type, drivetrain, tyres, traction device, transmission, speed), plus up to three more for comparison |
+| Vehicles | The planner's vehicle (type, drivetrain, tyres, traction device, transmission, speed), plus up to three more for comparison. The Compare tab runs every drivetrain with four tire types on the same surface |
 
 **Results:**
 - **Headline.** "Any limit exceeded", and the share of the route that was simulated.
@@ -62,7 +66,7 @@ The demo (offline) mode has no backend, so the selector does not appear there.
 - An identical request on the same analysis returns the same job.
 
 **Endpoints:**
-- `POST /api/analysis/{id}/simulate`: up to four vehicles at 5–60 km/h and a surface; returns 202 with a job. Limited to 12 per minute per client.
+- `POST /api/analysis/{id}/simulate`: up to twelve vehicles at 5–60 km/h and a surface; returns 202 with a job. Limited to 12 per minute per client.
 - `GET /api/simulation/{sid}`: status, progress, and the result once complete.
 - `DELETE /api/simulation/{sid}`: cancels a running job.
 
@@ -194,7 +198,8 @@ Taken from the live app (Vite dev server on a local API) at 1024 × 768 (desktop
 - **Coverage.** Coverage is limited by the friction data: materials or surface and tyre pairs outside it (for example some unpaved driveways under reconstructed conditions, or chains on wet pavement) are not simulated and are marked.
 - **Manual conditions are uniform** along the whole route, at fixed temperatures. Maintenance and snow density are scenarios, not observations. Automatic compaction is off, so reconstructed packed snow is always 0.
 - **Speed.** The simulator covers 5–60 km/h with the dsp-1 typical driver profile.
-- **The ML model remains the default.** The simulator is an experimental cross-check, not a replacement.
+- **Default, but still experimental.** Being the default says that it fits this app's physics better than v1.0, not that its results are right.
+- **Long comparisons.** The twelve setups of the Compare tab take up to 13 s on a route of 485 km; one vehicle takes 1.7 s.
 
 ## 7. Where the model has no estimate
 

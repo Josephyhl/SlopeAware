@@ -37,8 +37,8 @@ lower on wet ice than on cold ice ([details](ice_discrepancy_13_3.md)). It there
 without snow on it or above −1 °C, nor on gravel or dirt without snow, which no training road had. Other
 [untrained combinations](model_applicability.md#other-combinations-absent-from-training) are not
 stopped. It assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or
-untrained surfaces. Where it is withheld the app may show a
-result of the experimental simulator, which has its own gaps: no friction data for sand, paving
+untrained surfaces. The app
+therefore shows the experimental simulator by default, which has its own gaps: no friction data for sand, paving
 stones, unknown material, or wet unpaved roads other than gravel on all-season tires
 ([coverage](route_coverage_13.md)). Results under an assumed material describe that assumption, not
 the road.

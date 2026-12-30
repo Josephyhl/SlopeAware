@@ -527,15 +527,18 @@ def api(client, meta, cache, pool, n):
                 "vehicles": [v | {"speedKmh": 20 + i} for i in range(12)]}))  # fmt: skip
             speed = timed("speed", lambda: c.get(url + "speed"))
         sims = {}
-        for scope in ("route", "without_estimate"):
+        setups = [v | {"drivetrain": d, "tireType": t} for d in ("fwd", "rwd", "awd")
+                  for t in ("all_season", "all_weather", "winter", "studded_winter")]  # fmt: skip
+        for name, scope, vehicles in (("route", "route", [v]), ("12", "route", setups),
+                                      ("without_estimate", "without_estimate", [v])):  # fmt: skip
             request = {
-                "vehicles": [v],
+                "vehicles": vehicles,
                 "surface": {"mode": "reconstructed", "scenario": "none", "density": "typical"},
                 "scope": scope,
             }
             s, wall = finish(url + "simulate", request, "/api/simulation/{}")
-            times[f"simulate_{scope}"].append(wall)
-            sims[scope] = s["result"]
+            times[f"simulate_{name}"].append(wall)
+            sims[name] = s["result"]
         out["digests"] = {
             "result": digest({k: v for k, v in r.json()["result"].items()
                               if k not in ("timings", "availability", "sections")}),

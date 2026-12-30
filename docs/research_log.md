@@ -734,3 +734,7 @@ A model with 51 inputs was trained on 89,149 configurations labelled by phys-exp
 ## Simulator without random trials (Phase 13.6)
 
 The app's phys-exp2 results are calculated instead of drawn. One draw sets the grip in a trial, so the share of trials over a limit is the share of the grip range below the need; snow, mixed contacts and traffic lights are spread over fixed scenarios. Single windows differ from 2,000 trials by 0.2–0.3 points on average, whole routes by 0.16, about the trials' own random error, and a window takes 2–6 ms instead of about 130. The number of trials, the 95 % intervals, the process pool and the limit of 100 windows are gone, and traffic lights no longer turn red in the same trials everywhere. The physics and the default model v1.0 are unchanged. See [docs/direct_calculation_13_6.md](direct_calculation_13_6.md).
+
+## The simulator as the default result (Phase 13.7)
+
+The app shows the phys-exp2 result by default instead of the frozen model v1.0, which stays one click away. v1.0 learned from an older simulator, is about 22 points away from phys-exp2 and gives nothing on bare ice. The simulator runs by itself after an analysis and after every change, in 1.7 s on 485 km, and also fills the coverage, the final approach and the Compare tab, which compares twelve setups. No physics, model or data changed, and neither result is validated against real driving. See [docs/physics_simulator_demo_10c6e.md](physics_simulator_demo_10c6e.md#1-what-the-user-sees).

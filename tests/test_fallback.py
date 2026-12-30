@@ -1,5 +1,5 @@
-"""Physics results where the frozen model has no estimate: apart from it, bounded, conditional
-on a named material where the road's own is not known."""
+"""Physics results for the whole route or where the frozen model has no estimate: apart from it,
+conditional on a named material where the road's own is not known."""
 
 import time
 
@@ -9,7 +9,7 @@ import pytest
 from slopeaware.experimental import fallback
 from slopeaware.experimental import route_simulation as rs
 from slopeaware.ml.frozen import ModelUnavailable
-from slopeaware.pipeline import section_estimates
+from slopeaware.pipeline import model, section_estimates
 from tests.test_api import A, B, make, wait  # noqa: F401
 from tests.test_assumptions import unpaved  # noqa: F401
 from tests.test_model_integration import VEHICLE, needs_release, straight  # noqa: F401
@@ -84,11 +84,47 @@ def test_only_stretches_without_an_estimate_are_simulated(straight, monkeypatch)
 def test_the_same_window_has_the_same_result_in_a_whole_simulation(straight, no_model):  # noqa: F811
     parts, total = part(straight)
     alone = fallback.run(parts, total, [], request(), Simulate())
-    whole = rs.run(parts, total, [], request(), Simulate())
+    whole = fallback.run(parts, total, [], request(scope="route"), Simulate())
     for r in (*alone["results"], *whole["results"]):
         del r["compute_s"]
     assert alone["results"] == whole["results"]
     assert alone["coverage"]["sections"][0]["reasons"] == ["Model release not found."]
+    assert alone["coverage"]["classes"] == whole["coverage"]["classes"]
+    done = [w for w in whole["results"][0]["windows"] if w["status"] == "simulated"]
+    classes = whole["coverage"]["classes"]
+    assert classes["physics"]["m"] == pytest.approx(sum(w["end_m"] - w["start_m"] for w in done))
+
+
+def test_the_whole_route_is_covered_by_the_simulators_own_windows(straight):  # noqa: F811
+    """The model's windows are cut finer where its road alone would leave them out."""
+    parts, total = part(straight)
+    src = straight["source"]
+    edges = [0.0, 160.0, *(w.end_m for w in straight["windows"])]
+    finer = model.rebuilt(straight, model.windows_at(src, edges))
+    out = fallback.run(
+        [parts[0] | {"inputs": finer}], total, [], request(scope="route"), Simulate()
+    )
+    [result] = out["results"]
+    assert out["coverage"]["classes"]["physics"]["share"] == pytest.approx(
+        result["coverage"]["share"], abs=1e-3
+    )
+    assert result["coverage"]["share"] > 0
+
+
+def test_the_whole_route_is_judged_without_the_model(unpaved, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(fallback, "estimate", None)  # is not asked
+    total, parts = unpaved["sections"]["distance_m"], unpaved["model_inputs"]
+    ice = {"mode": "manual", "condition": "ice"}
+    asked = request(
+        scope="route", surface=ice, vehicles=[VEHICLE, VEHICLE | {"tire_type": "winter"}]
+    )
+    out = fallback.run(parts, total, [], asked, Simulate())
+    assert len(out["results"]) == 2
+    assert_accounts_for_all(out["coverage"], total)
+    assert not any(s["reasons"] for s in out["coverage"]["sections"])
+    scenarios = [s for c in out["conditional"] for s in c["scenarios"]]
+    assert scenarios and all(s["model"] is None and s["physics"] for s in scenarios)
+    assert out["coverage"]["classes"]["conditional"]["m"] > 0
 
 
 def test_missing_friction_data_hides_only_its_own_stretch(straight, no_model):  # noqa: F811

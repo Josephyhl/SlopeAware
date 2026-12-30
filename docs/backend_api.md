@@ -25,7 +25,7 @@ cd frontend && npm run dev                                      # Live mode at h
 | `POST /api/analysis/{id}/estimate` | Frozen v1.0 model for up to 24 vehicles on a finished analysis: applicability status, maintenance range, diagnostic window bounds, coverage by class with every reason, a comparison on the road all vehicles share, and the measured simulator disagreement (`simulator_check`). Optional `assumptions` state a material or maintenance for a stretch |
 | `GET /api/suggest?q=` | Address suggestions while typing (Photon) |
 | `GET /api/analysis/{id}/speed` | Assumed geometry-adjusted speed along the route; a simulation input, not advice |
-| `POST /api/analysis/{id}/simulate` | Starts an experimental physics simulation for up to 4 vehicles (202). With `scope: "without_estimate"` it runs only where the frozen model has no estimate for one vehicle |
+| `POST /api/analysis/{id}/simulate` | Starts an experimental physics simulation for up to 12 vehicles (202); the web app's default result. The answer also has the route's coverage by class for the first vehicle, and results under each possible material where none is named. With `scope: "without_estimate"` it runs only where the frozen model has no estimate for one vehicle |
 | `GET /api/simulation/{sid}` | Simulation status, progress and result |
 | `DELETE /api/simulation/{sid}` | Cancels a simulation |
 

@@ -163,7 +163,7 @@ def test_simulation_endpoint(make, monkeypatch):  # noqa: F811
         assert c.get("/api/simulation/none").status_code == 404
         for bad in (
             {"vehicles": [v | {"speedKmh": 100}], "surface": body["surface"]},
-            {"vehicles": [v] * 5, "surface": body["surface"]},
+            {"vehicles": [v] * 13, "surface": body["surface"]},
             {"vehicles": [v], "surface": {"mode": "manual", "condition": "lava"}},
             {"vehicles": [v], "surface": {"mode": "manual", "condition": "fresh_snow",
                                           "depth_cm": 80}},

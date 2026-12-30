@@ -1,8 +1,9 @@
 import { ChevronDown, ChevronRight, Flag, Mountain, Snowflake, Spline, Thermometer, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
 import { routeHighlights, SHARP_RADIUS_M, STEEP_PCT } from "../lib/coverage";
-import { grade, label, pct, share } from "../lib/format";
-import type { Coverage } from "../services/types";
+import type { RequestState } from "../hooks/useRequest";
+import { grade, label, pct, rateText, share } from "../lib/format";
+import type { Coverage, SimulationResult } from "../services/types";
 import { severityOf } from "../services/analysis";
 import type { Conditions, RouteAnalysis, Severity } from "../types";
 import { modelHeadline, StatusPill, type ModelState } from "./ModelCard";
@@ -67,6 +68,19 @@ function Fact({ icon, label: name, value, sub }: { icon: ReactNode; label: strin
   );
 }
 
+/** The first vehicle's rate on the part of the route the simulator can judge. */
+function SimulatedHeadline({ simulated }: { simulated: RequestState<SimulationResult> }) {
+  if (simulated.status === "loading") return <Skeleton className="h-9 w-24" />;
+  const first = simulated.status === "ready" ? simulated.data.results[0] : null;
+  const text = rateText(first?.route.route);
+  return (
+    <div className="text-right">
+      {text === "—" ? <div className="text-[13px] font-semibold leading-tight text-slate-500">No result</div> : <div className="text-[22px] font-semibold leading-none tabular-nums text-navy">{text}</div>}
+      {first && <div className="mt-1 whitespace-nowrap text-[11px] text-slate-500">on {share(first.coverage.share)} of the route</div>}
+    </div>
+  );
+}
+
 function Headline({ analysis, model }: { analysis: RouteAnalysis; model?: ModelState }) {
   if (model) {
     if (model.status === "loading") return <Skeleton className="h-9 w-24" />;
@@ -100,7 +114,7 @@ function Headline({ analysis, model }: { analysis: RouteAnalysis; model?: ModelS
 }
 
 /** The few things to know before driving, with everything else in the sections below. */
-export function TripSummary({ analysis, model, coverage, onSelectSegment, onApproach }: { analysis: RouteAnalysis; model?: ModelState; coverage?: Coverage | null; onSelectSegment: (id: number) => void; onApproach?: () => void }) {
+export function TripSummary({ analysis, model, simulated, assumed, coverage, onSelectSegment, onApproach }: { analysis: RouteAnalysis; model?: ModelState; simulated?: RequestState<SimulationResult>; assumed?: boolean; coverage?: Coverage | null; onSelectSegment: (id: number) => void; onApproach?: () => void }) {
   const s = analysis.summary;
   const v = verdict(analysis);
   const c = analysis.weather.conditions;
@@ -121,10 +135,11 @@ export function TripSummary({ analysis, model, coverage, onSelectSegment, onAppr
   );
   const sections = analysis.bundle.sections;
   const analysed = sections ? sections.analysedM / sections.distanceM : 1;
-  const modelShare = coverage ? (coverage.classes.supported?.share ?? 0) + (coverage.classes.limited?.share ?? 0) : null;
+  const byModel = coverage ? (coverage.classes.supported?.share ?? 0) + (coverage.classes.limited?.share ?? 0) : null;
+  const judged = simulated && coverage ? coverage.classes.physics.share : byModel;
   const hotspot = analysis.estimate ? [...analysis.segments].sort((a, b) => b.score - a.score)[0] : null;
-  const headline = model ? model.status !== "idle" : !!analysis.estimate;
-  const estimateBadge = model ? <SimBadge>Model v1.0</SimBadge> : analysis.estimate ? <SimBadge>Demo heuristic</SimBadge> : null;
+  const headline = simulated ? simulated.status !== "idle" : model ? model.status !== "idle" : !!analysis.estimate;
+  const estimateBadge = simulated ? <SimBadge>Physics simulator</SimBadge> : model ? <SimBadge>Model v1.0</SimBadge> : analysis.estimate ? <SimBadge>Demo heuristic</SimBadge> : null;
 
   return (
     <section aria-labelledby="summary-title" className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200/80">
@@ -148,9 +163,9 @@ export function TripSummary({ analysis, model, coverage, onSelectSegment, onAppr
               <div className="flex items-center gap-1.5 text-[13px] font-semibold text-navy">
                 Simulated exceedance {estimateBadge}
               </div>
-              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">Share of simulated trials over a vehicle limit. Not a crash probability.</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">Share of simulated {simulated ? "cases" : "trials"} over a vehicle limit. Not a crash probability.</p>
             </div>
-            <Headline analysis={analysis} model={model} />
+            {simulated ? <SimulatedHeadline simulated={simulated} /> : <Headline analysis={analysis} model={model} />}
           </div>
         )}
 
@@ -184,11 +199,11 @@ export function TripSummary({ analysis, model, coverage, onSelectSegment, onAppr
           <div className="flex items-start gap-2 rounded-xl bg-canvas px-3 py-2 text-[12px] leading-snug">{approachText}</div>
         )}
 
-        {(analysed < 0.999 || (modelShare !== null && modelShare < 0.999)) && (
+        {(analysed < 0.999 || (judged !== null && judged < 0.999)) && (
           <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] leading-snug text-amber-900 ring-1 ring-amber-200">
             {analysed < 0.999 && `Full analysis on ${share(analysed)} of the route. `}
-            {modelShare !== null && modelShare < 0.999 && `The model has a value on ${share(modelShare)} of the route. `}
-            {!!coverage?.classes.physics?.m && `Another ${share(coverage.classes.physics.share)} was simulated instead. `}
+            {judged !== null && judged < 0.999 && `The ${simulated ? "simulator" : "model"} has a value on ${share(judged)} of the route. `}
+            {!simulated && !!coverage?.classes.physics?.m && `Another ${share(coverage.classes.physics.share)} was simulated instead. `}
             {!!coverage?.classes.conditional?.m && `On ${share(coverage.classes.conditional.share)} the result depends on a road material that no source names. `}
             Uncovered stretches are not assumed to be safe; see Data coverage.
           </p>
@@ -214,7 +229,7 @@ export function TripSummary({ analysis, model, coverage, onSelectSegment, onAppr
           </button>
         )}
 
-        {model?.status === "ready" && model.data.assumed.length > 0 && (
+        {assumed && (
           <p className="rounded-xl bg-canvas px-3 py-2 text-[11.5px] leading-snug text-slate-600">This result rests on what you assumed about the road; see Your assumptions.</p>
         )}
 

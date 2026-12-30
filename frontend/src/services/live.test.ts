@@ -135,6 +135,7 @@ describe("live services", () => {
           coverage: { simulated_m: 12000, share: 1, sections: [{ start_m: 0, end_m: 12000, status: "simulated", reasons: [] }] },
           windows: [], mapped_share: 0, lights: 1, compute_s: 0.5,
         }],
+        coverage: { distance_m: 12000, classes: {}, sections: [] }, conditional: [],
       },
     };
     const calls = mockFetch((_url, init) => {

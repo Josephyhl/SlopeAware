@@ -588,7 +588,10 @@ export interface ModelService {
   speedProfile?(analysisId: string, cruiseKmh: number): Promise<SpeedProfile>;
 }
 
-/* ---- Experimental phys-exp2 physics simulator (Phase 10C.6E) ---- */
+/* ---- Experimental phys-exp2 physics simulator (Phase 10C.6E), the default since Phase 13.7 ---- */
+
+/** What judges the route: the simulator, or the frozen model with the simulator where it has no value. */
+export type Engine = "physics" | "ml";
 
 export type SimCondition = "dry" | "wet" | "fresh_snow" | "packed_snow" | "ice" | "wet_ice" | "slush";
 export type SimDensity = "light" | "typical" | "dense";
@@ -630,7 +633,7 @@ export interface SimWindow {
   text: string | null;
 }
 
-/** What the simulator says where the model has no estimate. Its rates never mix with model values. */
+/** What the simulator says by stretch, everywhere or where the model has no estimate. Its rates never mix with model values. */
 export interface Fallback {
   /** The route by the method that can judge it. */
   coverage: Coverage;
@@ -647,7 +650,8 @@ export interface UnnamedStretch {
 }
 
 export interface ConditionalStretch extends UnnamedStretch {
-  scenarios: { material: Material; model: { status: Applicability; value: number | null; reasons: string[] }; physics: SimWindow | null }[];
+  /** `model` is null when only the simulator was asked. */
+  scenarios: { material: Material; model: { status: Applicability; value: number | null; reasons: string[] } | null; physics: SimWindow | null }[];
 }
 
 export interface SimVehicleResult {
@@ -669,6 +673,8 @@ export interface SimulationResult {
   physics: string;
   distanceM: number;
   results: SimVehicleResult[];
+  /** The route by stretch, for the first vehicle. */
+  stretches: Fallback;
   limitations: string[];
   windows: number;
   runtimeS: number;

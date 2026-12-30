@@ -222,7 +222,7 @@ describe("App in live mode", () => {
 
   /** A route whose last 2.4 km the model cannot judge; the simulator can judge all but the last 400 m. */
   const classes = (m: Record<string, number>) =>
-    Object.fromEntries(Object.entries({ supported: "Model supported", limited: "Limited confidence", physics: "Physics simulation only", conditional: "Depends on the assumed material", outside: "Outside model domain", insufficient: "Insufficient data", basic: "Basic analysis only" }).map(([k, label]) => [k, { label, m: m[k] ?? 0, share: (m[k] ?? 0) / 12408 }]));
+    Object.fromEntries(Object.entries({ supported: "Model supported", limited: "Limited confidence", physics: "Physics simulator", conditional: "Depends on the assumed material", outside: "Outside model domain", insufficient: "Insufficient data", basic: "Basic analysis only" }).map(([k, label]) => [k, { label, m: m[k] ?? 0, share: (m[k] ?? 0) / 12408 }]));
   const wet = { status: "outside", feature: "min_turn_radius_m", message: "min_turn_radius_m = 10.4, training range 15.1–495", text: "Tightest curve 10.4 m is below the trained range.", cause: "Sharp bend", where: "km 10.0–12.0" };
   const partial = (vehicles: Record<string, string | number>[]) => {
     const value = (v: Record<string, string | number>) => (v.tireType === "winter" ? 0.03 : 0.08);
@@ -251,30 +251,41 @@ describe("App in live mode", () => {
       comparison: all.comparison?.map((c) => ({ ...c, compared_m: 10008, compared_share: 0.807, values: vehicles.map((v) => ({ lower: value(v), upper: 0.2, status: "limited" })), excluded: [{ start_m: 10008, end_m: 12408, reasons: [wet.text] }] })),
     };
   };
-  const simulated = {
-    id: "sim1", status: "completed", stage: "done", progress: 1, message: null, windows: 2, runtime_s: 1,
-    result: {
-      physics: "phys-exp2", distance_m: 12408, limitations: [],
-      results: [{
-        vehicle: {}, route: {}, largest: {}, critical: [], length: null, mapped_share: 0, lights: 0, compute_s: 1,
-        coverage: { simulated_m: 2000, share: 0.16, sections: [] },
-        windows: [
-          { start_m: 10008, end_m: 12008, status: "simulated", reason: null, rate: 0.12, text: null },
-          { start_m: 12008, end_m: 12408, status: "unsupported", reason: "unresolved", rate: null, text: "No source names the road material" },
-        ],
-      }],
-      coverage: {
-        distance_m: 12408,
-        classes: classes({ limited: 10008, physics: 2000, outside: 400 }),
-        sections: [
-          { start_m: 0, end_m: 10008, class: "limited", label: "Limited confidence", reasons: ["Road width unknown."] },
-          { start_m: 10008, end_m: 12008, class: "physics", label: "Physics simulation only", reasons: [wet.text] },
-          { start_m: 12008, end_m: 12408, class: "outside", label: "Outside model domain", reasons: [wet.text] },
-        ],
+  const simulated = ({ vehicles, scope }: { vehicles: Record<string, string | number>[]; scope?: string }) => {
+    const cases = (rate: number) => ({ rate, minimum: rate, applicable: true });
+    const instead = scope === "without_estimate";
+    return {
+      id: "sim1", status: "completed", stage: "done", progress: 1, message: null, windows: 2, runtime_s: 1,
+      result: {
+        physics: "phys-exp2", distance_m: 12408, limitations: [],
+        results: vehicles.map((v) => ({
+          vehicle: { vehicle_type: v.vehicleType, drivetrain: v.drivetrain, tire_type: v.tireType, traction_device: v.tractionDevice, transmission: v.transmission, speed_kmh: v.speedKmh },
+          route: { route: cases(v.tireType === "winter" ? 0.21 : 0.64), traction: cases(0.05) },
+          largest: {}, critical: [], length: { exceeded_m: 600, share: 0.05 }, mapped_share: 0, lights: 0, compute_s: 1,
+          coverage: { simulated_m: 12008, share: 0.968, sections: [{ start_m: 12008, end_m: 12408, status: "unsupported", reasons: ["No friction data"] }] },
+          windows: [
+            ...(instead ? [] : [{ start_m: 0, end_m: 10008, status: "simulated", reason: null, rate: 0.64, text: null }]),
+            { start_m: 10008, end_m: 12008, status: "simulated", reason: null, rate: 0.12, text: null },
+            { start_m: 12008, end_m: 12408, status: "unsupported", reason: "unresolved", rate: null, text: "No source names the road material" },
+          ],
+        })),
+        coverage: {
+          distance_m: 12408,
+          classes: classes(instead ? { limited: 10008, physics: 2000, outside: 400 } : { physics: 12008, insufficient: 400 }),
+          sections: instead
+            ? [
+                { start_m: 0, end_m: 10008, class: "limited", label: "Limited confidence", reasons: ["Road width unknown."] },
+                { start_m: 10008, end_m: 12008, class: "physics", label: "Physics simulator", reasons: [wet.text] },
+                { start_m: 12008, end_m: 12408, class: "outside", label: "Outside model domain", reasons: [wet.text] },
+              ]
+            : [
+                { start_m: 0, end_m: 12008, class: "physics", label: "Physics simulator", reasons: [] },
+                { start_m: 12008, end_m: 12408, class: "insufficient", label: "Insufficient data", reasons: [] },
+              ],
+        },
+        conditional: [],
       },
-      conditional: [],
-      not_run: { windows: 0, distance_m: 0 },
-    },
+    };
   };
   const approach = [1000, 3000].map((length_m) => ({
     length_m, start_m: 12408 - length_m, end_m: 12408, whole_route: false,
@@ -292,6 +303,7 @@ describe("App in live mode", () => {
 
   function backend(analysis: "ok" | "fail", model: "limited" | "outside" | "partial" = "limited") {
     const calls: string[] = [];
+    let simulation: ReturnType<typeof simulated>;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -305,7 +317,8 @@ describe("App in live mode", () => {
           const { vehicles, assumptions } = JSON.parse(String(init!.body));
           return reply({ ...(model === "partial" ? partial(vehicles) : estimate(vehicles, model === "outside")), assumptions });
         }
-        if (url.endsWith("/simulate") || url.startsWith("/api/simulation/")) return reply(simulated);
+        if (url.endsWith("/simulate")) return reply((simulation = simulated(JSON.parse(String(init!.body)))));
+        if (url.startsWith("/api/simulation/")) return reply(simulation);
         if (url.endsWith("/status")) return reply({ id: "job1", status: analysis === "ok" ? "partial" : "failed", stage: null, progress: 1, message: analysis === "ok" ? null : "Terrain failed: no USGS 3DEP coverage" });
         return reply({ id: "job1", status: analysis === "ok" ? "partial" : "failed", stage: null, progress: 1, message: analysis === "ok" ? null : "Terrain failed: no USGS 3DEP coverage", result: analysis === "ok" ? { ...result, approach: model === "partial" ? approach : undefined } : null });
       }),
@@ -332,6 +345,39 @@ describe("App in live mode", () => {
     await screen.findByText("12.4 km");
   }
 
+  const askModel = async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByRole("radio", { name: "ML model v1.0" }, { timeout: 3000 }));
+
+  it("shows the physics simulator by default and compares setups with it", async () => {
+    const calls = backend("ok");
+    const user = userEvent.setup();
+    render(<App services={createLiveServices()} />);
+    await plan(user);
+    await user.click(screen.getByRole("button", { name: /analyze route/i }));
+    const summary = (await screen.findByText("on 97% of the route", undefined, { timeout: 4000 })).closest("section")!;
+    expect(summary).toHaveTextContent("Physics simulator");
+    expect(summary).toHaveTextContent("64%");
+    expect(summary).toHaveTextContent("The simulator has a value on 97% of the route.");
+    expect(screen.getByRole("radio", { name: "Physics simulator" })).toHaveAttribute("aria-checked", "true");
+    const coverage = screen.getByRole("heading", { name: "Data coverage" }).closest("details")!;
+    expect(coverage).toHaveTextContent("Simulated, hardest window: a vehicle limit exceeded in 64% of cases.");
+    expect(within(coverage).queryByText(/model value|Model supported/)).not.toBeInTheDocument();
+    const sent = () => vi.mocked(fetch).mock.calls.filter(([u]) => String(u).endsWith("/simulate")).map(([, i]) => JSON.parse(String(i!.body)));
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0].scope).toBeUndefined();
+
+    // Another vehicle is simulated by itself, on the same analysis.
+    await user.click(screen.getByRole("button", { name: /SUV/ }));
+    await user.selectOptions(screen.getByLabelText("Tires"), "winter");
+    await waitFor(() => expect(summary).toHaveTextContent("21%"), { timeout: 3000 });
+
+    await user.click(screen.getByRole("button", { name: "Compare" }));
+    expect(await screen.findByRole("button", { name: "AWD / 4WD with Winter tires: 21% (your setup)" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(sent().at(-1).vehicles).toHaveLength(12);
+    await user.click(screen.getByRole("radio", { name: "Length" }));
+    expect(screen.getByRole("button", { name: "FWD with All-season tires: 5%" })).toBeInTheDocument();
+    expect(calls.filter((c) => c === "POST /api/analysis")).toHaveLength(1);
+  });
+
   it("suggests while typing, searches on Enter, analyzes with progress and shows the frozen model", async () => {
     const calls = backend("ok");
     const user = userEvent.setup();
@@ -344,6 +390,7 @@ describe("App in live mode", () => {
     expect(calls.filter((c) => c.includes("/api/suggest")).length).toBeLessThanOrEqual(3);
     await user.click(screen.getByRole("button", { name: /analyze route/i }));
     expect(await screen.findByText("Sampling USGS 3DEP lidar elevation")).toBeInTheDocument();
+    await askModel(user);
     expect((await screen.findAllByText("40%–44%", undefined, { timeout: 3000 })).length).toBe(2);
     expect(screen.getByText("Diagnostic")).toBeInTheDocument();
     expect(screen.getByText(/Not a route probability or interval/)).toHaveTextContent("46% of 50 cases");
@@ -379,6 +426,7 @@ describe("App in live mode", () => {
     render(<App services={createLiveServices()} />);
     await plan(user);
     await user.click(screen.getByRole("button", { name: /analyze route/i }));
+    await askModel(user);
     expect(await screen.findByText("No model estimate for this route", undefined, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getAllByText("Outside training domain").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/min_turn_radius_m = 10.4/).length).toBeGreaterThan(0);
@@ -393,10 +441,11 @@ describe("App in live mode", () => {
     render(<App services={createLiveServices()} />);
     await plan(user);
     await user.click(screen.getByRole("button", { name: /analyze route/i }));
+    await askModel(user);
     // The model's own part of the route is shown, with how much of it that is.
     expect(await screen.findByText("on 81% of the route", undefined, { timeout: 3000 })).toBeInTheDocument();
     const coverage = (await screen.findByRole("heading", { name: "Data coverage" })).closest("details")!;
-    expect(await within(coverage).findByText(/km 10\.0–12\.0 · Physics simulation only/, undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(await within(coverage).findByText(/km 10\.0–12\.0 · Physics simulator/, undefined, { timeout: 3000 })).toBeInTheDocument();
     expect(within(coverage).getByText(/in 12% of cases\. This is not a model value/)).toBeInTheDocument();
     expect(within(coverage).getByText("Simulator: No source names the road material")).toBeInTheDocument();
     const simulate = vi.mocked(fetch).mock.calls.filter(([u]) => String(u).endsWith("/simulate")).map(([, i]) => JSON.parse(String(i!.body)));

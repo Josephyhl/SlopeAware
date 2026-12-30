@@ -11,7 +11,7 @@ from .wording import cause, describe, summary
 CLASSES = {
     "supported": "Model supported",
     "limited": "Limited confidence",
-    "physics": "Physics simulation only",
+    "physics": "Physics simulator",
     "conditional": "Depends on the assumed material",
     "outside": "Outside model domain",
     "insufficient": "Insufficient data",

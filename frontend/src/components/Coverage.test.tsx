@@ -30,8 +30,16 @@ describe("SectionFacts", () => {
   it("says which method a result comes from", () => {
     const { rerender } = render(<SectionFacts section={section({ model: 0.08 })} />);
     expect(screen.getByText(/^Frozen model with limited confidence/)).toHaveTextContent("Largest window value 8%");
-    rerender(<SectionFacts section={section({ cls: "physics", physics: window({ status: "simulated", rate: 0.12 }) })} />);
+    rerender(<SectionFacts section={section({ cls: "physics", reasons: ["Sharp bend."], physics: window({ status: "simulated", rate: 0.12 }) })} />);
     expect(screen.getByText(/^Physics simulator; the model does not apply here/)).toBeInTheDocument();
     expect(screen.getByText(/12% of cases\. This is not a model value/)).toBeInTheDocument();
+  });
+
+  it("does not mention the model when only the simulator was asked", () => {
+    const scenarios = [{ material: "gravel" as const, model: null, physics: window({ status: "simulated", rate: 0.09 }) }];
+    render(<SectionFacts section={section({ cls: "physics", physics: window({ rate: 0.12 }), conditional: [{ startM: 0, endM: 9, status: "confirmed", scenarios }] })} />);
+    expect(screen.getByRole("row", { name: "Gravel 9%" })).toBeInTheDocument();
+    expect(screen.getByText("Physics simulator.")).toBeInTheDocument();
+    expect(screen.queryByText(/model/i)).not.toBeInTheDocument();
   });
 });

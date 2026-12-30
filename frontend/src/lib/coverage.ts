@@ -18,7 +18,7 @@ export const COVERAGE_COLOR: Record<CoverageClass, string> = {
 export const METHOD: Record<CoverageClass, string> = {
   supported: "Frozen model; the inputs are like its training roads",
   limited: "Frozen model with limited confidence",
-  physics: "Physics simulator; the model does not apply here",
+  physics: "Physics simulator",
   conditional: "Material unknown; results only under each assumed material",
   outside: "Data is available, but no method here supports a prediction",
   insufficient: "Data is missing",
@@ -62,7 +62,7 @@ export function judgedSections(coverage: Coverage, windows: ModelWindow[], fallb
   return coverage.sections.map((s) => {
     const values = windows.flatMap((w) => (w.value !== null && overlaps(w, s) ? [w.value] : []));
     const simulated = s.cls === "supported" || s.cls === "limited" ? [] : (fallback?.windows ?? []).filter((w) => overlaps(w, s));
-    const rated = simulated.filter((w) => w.status === "simulated" && w.rate !== null);
+    const rated = simulated.filter((w) => w.rate !== null);
     return {
       ...s,
       model: values.length ? Math.max(...values) : null,
@@ -109,10 +109,17 @@ export function rejectionCauses(coverage: Coverage, windows: ModelWindow[]): Cau
   for (const w of windows)
     if (w.value === null)
       for (const r of w.reasons.filter(blocking)) add(r.cause ?? r.message, r.status === "insufficient", w, r.text ?? r.message);
-  // Stretches without model inputs have no windows, only a reason.
+  // Stretches that were not analysed in detail have no windows, only a reason.
   for (const s of coverage.sections) if ((s.cls === "basic" || s.cls === "insufficient") && !windows.some((w) => overlaps(w, s))) for (const r of s.reasons) add(s.label, true, s, r);
   return [...groups.values()].sort((a, b) => b.distanceM - a.distanceM);
 }
+
+/** Every reason for a missing result of the simulator, in the same form. */
+export const causesOf = ({ coverage, windows }: Fallback) =>
+  rejectionCauses(
+    coverage,
+    windows.map((w) => ({ ...w, status: "insufficient" as const, value: w.rate, reasons: w.text ? [{ status: "insufficient" as const, feature: "simulator", message: w.text, where: "" }] : [] })),
+  );
 
 /** The coverage between two points of the route. */
 export function clipCoverage(coverage: Coverage, startM: number, endM: number): Coverage {

@@ -1,18 +1,10 @@
-import { AlertTriangle, Loader2, Play, Plus, Square, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { label, rate, share, span } from "../lib/format";
-import type { Assumption, ForecastProvider, PhysicsService, SimCategory, SimCondition, SimDensity, SimProgress, SimRate, SimSection, SimSurface, SimulationResult, SimVehicleResult } from "../services/types";
-import type { Vehicle } from "../types";
-import { NO_ASSUMPTIONS } from "./Assumptions";
+import { AlertTriangle, Loader2, Plus, X } from "lucide-react";
+import type { Simulation } from "../hooks/useSimulation";
+import { known, label, rate, rateText, share, span } from "../lib/format";
+import type { SimCategory, SimCondition, SimDensity, SimProgress, SimSection, SimulationResult, SimVehicleResult } from "../services/types";
 import { scenarioLabel } from "./ModelCard";
 import { VEHICLE_OPTIONS, VehicleSelect, vehicleSummary } from "./Planner";
-import { Bar, Chips, Segmented, Select, SimBadge } from "./ui";
-
-export type PhysicsState =
-  | { status: "idle" }
-  | { status: "running"; progress: SimProgress | null }
-  | { status: "error"; message: string }
-  | { status: "ready"; result: SimulationResult };
+import { Bar, Chips, Segmented, Select } from "./ui";
 
 const CONDITIONS: { value: SimCondition; label: string }[] = [
   { value: "dry", label: "Dry" },
@@ -32,7 +24,7 @@ const CONDITION_NOTE: Record<SimCondition, string> = {
   wet_ice: "1 mm ice under water at 0 °C",
   slush: "Snow and water at 0 °C",
 };
-const SCENARIOS = ["none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h"];
+export const SCENARIOS = ["none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h"];
 const DENSITY_LABEL: Record<SimDensity, string> = { light: "Light (80 kg/m³)", typical: "Typical (125 kg/m³)", dense: "Dense (200 kg/m³)" };
 
 const ROWS: { key: SimCategory; label: string }[] = [
@@ -48,105 +40,16 @@ const KIND: Record<string, string> = { traction: "Traction", braking: "Braking",
 
 const range = (a: number, b: number) => `km ${span(a, b)}`;
 const lengthText = (r: SimVehicleResult) => (r.length ? `${(r.length.exceededM / 1000).toFixed(r.length.exceededM < 1000 ? 2 : 1)} km` : "—");
-const known = (x: SimRate | null | undefined) => x?.rate ?? (x?.minimum && x.minimum >= 0.01 ? x.minimum : null);
-const rateText = (x: SimRate | null | undefined) => (x?.rate == null && known(x) !== null ? "≥ " : "") + rate(known(x));
 const barColor = (r: number) => (r >= 0.5 ? "bg-red-500" : r >= 0.1 ? "bg-amber-500" : "bg-primary");
 
-interface Settings {
-  mode: "reconstructed" | "manual";
-  scenario: string;
-  density: SimDensity;
-  condition: SimCondition;
-  depth: number;
-  rho: number;
-  others: Vehicle[];
-}
-const DEFAULTS: Settings = { mode: "reconstructed", scenario: "none", density: "typical", condition: "ice", depth: 10, rho: 120, others: [] };
-
-/** Settings and results per analysis, kept when the panel remounts (layout or model switch). */
-const MEMORY = new Map<string, { settings: Settings; results: Map<string, SimulationResult>; last: SimulationResult | null }>();
-function memory(analysisId: string) {
-  let m = MEMORY.get(analysisId);
-  if (!m) {
-    m = { settings: DEFAULTS, results: new Map(), last: null };
-    MEMORY.set(analysisId, m);
-    if (MEMORY.size > 8) MEMORY.delete(MEMORY.keys().next().value!);
-  }
-  return m;
-}
-
-export default function PhysicsPanel({
-  service,
-  analysisId,
-  vehicle,
-  provider,
-  assumptions = NO_ASSUMPTIONS,
-  customEvents,
-  onResult,
-  onFocusRange,
-}: {
-  service: PhysicsService;
-  analysisId: string;
-  vehicle: Vehicle;
-  provider: ForecastProvider;
-  /** What the user assumes on chosen stretches. */
-  assumptions?: Assumption[];
-  customEvents: boolean;
-  onResult: (r: SimVehicleResult | null) => void;
-  onFocusRange?: (startM: number, endM: number) => void;
-}) {
-  const mem = memory(analysisId);
-  const [settings, setSettings] = useState(mem.settings);
-  const set = (patch: Partial<Settings>) =>
-    setSettings((s) => {
-      mem.settings = { ...s, ...patch };
-      return mem.settings;
-    });
+/** The simulator's settings and its result by limit and section. */
+export default function PhysicsPanel({ sim, assumed, customEvents, onFocusRange }: { sim: Simulation; assumed: boolean; customEvents: boolean; onFocusRange?: (startM: number, endM: number) => void }) {
+  const { settings, set, vehicles, state } = sim;
   const { mode, scenario, density, condition, depth, rho, others } = settings;
-  const [state, setState] = useState<PhysicsState>({ status: "idle" });
-  const abort = useRef<AbortController | null>(null);
-
-  const speed = Math.min(60, Math.max(5, vehicle.speedKmh));
-  const vehicles = [{ ...vehicle, speedKmh: speed }, ...others.map((o) => ({ ...o, speedKmh: speed, transmission: vehicle.transmission }))];
-  const surface: SimSurface = mode === "reconstructed" ? { mode, scenario, provider, density } : { mode, condition, depthCm: depth, densityKgM3: rho };
-  const key = JSON.stringify([vehicles, surface, assumptions]);
-  const current = mem.results.get(key) ?? null;
-  const shown = state.status === "ready" ? state.result : (current ?? mem.last);
-
-  useEffect(() => onResult(current?.results[0] ?? null), [current, onResult]);
-  useEffect(() => () => abort.current?.abort(), []);
-
-  const run = async () => {
-    abort.current?.abort();
-    const ctrl = new AbortController();
-    abort.current = ctrl;
-    setState({ status: "running", progress: null });
-    try {
-      const result = await service.simulate(analysisId, vehicles, surface, (p) => !ctrl.signal.aborted && setState({ status: "running", progress: p }), ctrl.signal, assumptions);
-      mem.results.set(key, result);
-      mem.last = result;
-      if (!ctrl.signal.aborted) setState({ status: "ready", result });
-    } catch (e) {
-      if (!ctrl.signal.aborted) setState({ status: "error", message: (e as Error).message });
-    }
-  };
-  const stop = () => {
-    abort.current?.abort();
-    setState({ status: "idle" });
-  };
-  const running = state.status === "running";
-  const stale = !!shown && !current;
-
   return (
-    <section aria-labelledby="physics-title" className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80" data-testid="physics-panel">
-      <div className="flex items-center justify-between gap-2">
-        <h3 id="physics-title" className="text-[13px] font-semibold text-navy">
-          Physics simulator
-        </h3>
-        <SimBadge>Experimental</SimBadge>
-      </div>
+    <div className="space-y-3" data-testid="physics-panel">
       <p className="text-[11.5px] leading-snug text-slate-500">
-        Runs vehicle physics on this route's real roads. Tire grip, snow drag and red lights are only known as ranges: a result is the share of these cases in which a vehicle limit is exceeded, not a crash or accessibility probability.
+        Vehicle physics on this route's real roads. Tire grip, snow drag and red lights are only known as ranges: a result is the share of these cases in which a vehicle limit is exceeded, not a crash or accessibility probability.
       </p>
 
       <div className="space-y-2">
@@ -221,32 +124,23 @@ export default function PhysicsPanel({
           ))}
         </ul>
         {others.length < 3 && (
-          <button type="button" onClick={() => set({ others: [...others, { ...vehicle, tireType: vehicle.tireType === "winter" ? "all_season" : "winter" }] })} className="inline-flex items-center gap-1 text-[12px] font-medium text-primary hover:text-primary-dark">
+          <button type="button" onClick={() => set({ others: [...others, { ...vehicles[0], tireType: vehicles[0].tireType === "winter" ? "all_season" : "winter" }] })} className="inline-flex items-center gap-1 text-[12px] font-medium text-primary hover:text-primary-dark">
             <Plus size={13} /> Compare another vehicle
           </button>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
-        {running ? (
-          <button type="button" onClick={stop} className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-canvas">
-            <Square size={12} /> Stop
-          </button>
-        ) : (
-          <button type="button" onClick={() => void run()} disabled={!!current} className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-[13px] font-semibold text-white shadow-sm hover:bg-primary-dark disabled:opacity-50">
-            <Play size={13} /> {current ? "Up to date" : "Run"}
-          </button>
-        )}
-      </div>
-
-      {running && <Progress progress={state.progress} />}
+      {state.status === "loading" && <Progress progress={sim.progress} />}
       {state.status === "error" && (
         <p role="alert" className="flex items-start gap-2 text-xs text-red-700">
           <AlertTriangle size={14} className="mt-px shrink-0" /> {state.message}
+          <button type="button" onClick={sim.retry} className="ml-auto shrink-0 font-medium text-primary hover:text-primary-dark">
+            Try again
+          </button>
         </p>
       )}
-      {shown && !running && <Results result={shown} stale={stale} assumed={assumptions.length > 0} onFocusRange={onFocusRange} />}
-    </section>
+      {state.status === "ready" && <Results result={state.data} assumed={assumed} onFocusRange={onFocusRange} />}
+    </div>
   );
 }
 
@@ -264,7 +158,7 @@ function Slider({ label: name, unit, min, max, step, value, onChange }: { label:
   );
 }
 
-function Progress({ progress }: { progress: SimProgress | null }) {
+export function Progress({ progress }: { progress: SimProgress | null }) {
   const p = progress?.progress ?? 0;
   const done = progress ? Math.round(p * progress.windows) : 0;
   const text = !progress || progress.stage === "queued" ? "Waiting to start…" : progress.stage === "preparing" ? "Preparing road windows…" : `Simulating ${Math.min(done, progress.windows)} of ${progress.windows} window runs`;
@@ -284,14 +178,13 @@ function whyNot(r: SimVehicleResult, s: SimSection) {
   return [...new Set(own.length ? own : s.reasons)].join(". ") || "Not simulated";
 }
 
-function Results({ result, stale, assumed, onFocusRange }: { result: SimulationResult; stale: boolean; assumed: boolean; onFocusRange?: (a: number, b: number) => void }) {
+function Results({ result, assumed, onFocusRange }: { result: SimulationResult; assumed: boolean; onFocusRange?: (a: number, b: number) => void }) {
   const first = result.results[0];
   const route = first.route.route;
   const unsupported = first.coverage.sections.filter((s) => s.status === "unsupported");
   return (
-    <div className={`space-y-3 border-t border-slate-100 pt-3 ${stale ? "opacity-60" : ""}`} data-testid="physics-results">
-      {stale && <p className="text-[11px] text-amber-700">Settings changed. Run again to update.</p>}
-      {!stale && assumed && <p className="text-[11px] text-slate-600">Rests on what you assumed about the road.</p>}
+    <div className="space-y-3 border-t border-slate-100 pt-3" data-testid="physics-results">
+      {assumed && <p className="text-[11px] text-slate-600">Rests on what you assumed about the road.</p>}
       <div className="flex items-end justify-between gap-3">
         <div>
           <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Any limit exceeded</div>

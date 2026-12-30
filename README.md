@@ -4,7 +4,7 @@ SlopeAware analyzes winter driving routes in mountainous terrain. For a route in
 
 ![SlopeAware offline demo: a route near Stowe, Vermont, colored by estimated demand, with trip details and an elevation profile](frontend/screenshots/desktop-analysis.jpg)
 
-*The offline demo with real route and terrain data. Its percentage and colors come from an illustrative formula; live mode uses the ML model and the simulator.*
+*The offline demo with real route and terrain data. Its percentage and colors come from an illustrative formula; live mode uses the simulator or the ML model.*
 
 > **Research prototype.** The estimates describe a simulator, not real driving. They are not crash probabilities or safety advice. See [Results](#results) and [Limitations](#limitations).
 
@@ -12,8 +12,8 @@ SlopeAware analyzes winter driving routes in mountainous terrain. For a route in
 
 - **Live route analysis** for US routes up to 500 km: OSRM routing, USGS elevation (1 m lidar where available), OpenStreetMap road attributes, and forecasts from the National Weather Service and Open-Meteo.
 - **Road surface reconstruction** from the hourly weather history: snow, ice and water on the road under several plowing scenarios.
-- **ML estimates** for up to 24 vehicles at once, with checks that withhold the result when a road lies outside the training data.
-- **Physics simulator** (experimental) for up to four vehicles, which calculates the share of the possible tire grip that is too low, at every place on the road.
+- **Physics simulator** (experimental), the default result: it calculates the share of the possible tire grip that is too low, at every place on the road, and compares twelve combinations of tires and drivetrain.
+- **ML model v1.0**, one click away: it imitates an earlier version of the simulator, with checks that withhold the result when a road lies outside the training data.
 - **Map-based interface** with elevation, grade, snow and ice profiles, segment details, vehicle comparison and an offline demo.
 
 ## Architecture

@@ -385,9 +385,8 @@ export interface ApiSimulation {
       lights: number;
       compute_s: number;
     }[];
-    /** Only when the simulation was asked for what the model cannot judge. */
-    coverage?: ApiCoverage;
-    conditional?: (ApiUnnamed & { scenarios: { material: Material; model: { status: Applicability; value: number | null; reasons: { cause: string; text: string }[] }; physics: ApiSimWindow | null }[] })[];
+    coverage: ApiCoverage;
+    conditional: (ApiUnnamed & { scenarios: { material: Material; model: { status: Applicability; value: number | null; reasons: { cause: string; text: string }[] } | null; physics: ApiSimWindow | null }[] })[];
   };
 }
 
@@ -405,6 +404,7 @@ export function toSimulation(s: ApiSimulation): SimulationResult {
     limitations: r.limitations,
     windows: s.windows,
     runtimeS: s.runtime_s ?? 0,
+    stretches: toFallback(s),
     results: r.results.map((v) => ({
       vehicle: {
         vehicleType: v.vehicle.vehicle_type,
@@ -430,13 +430,13 @@ export function toSimulation(s: ApiSimulation): SimulationResult {
 export function toFallback(s: ApiSimulation): Fallback {
   const r = s.result!;
   return {
-    coverage: toCoverage(r.coverage!),
+    coverage: toCoverage(r.coverage),
     windows: r.results[0].windows.map(simWindow),
-    conditional: (r.conditional ?? []).map((c) => ({
+    conditional: r.conditional.map((c) => ({
       ...unnamed(c),
       scenarios: c.scenarios.map((x) => ({
         material: x.material,
-        model: { status: x.model.status, value: x.model.value, reasons: x.model.reasons.map((y) => y.text) },
+        model: x.model && { status: x.model.status, value: x.model.value, reasons: x.model.reasons.map((y) => y.text) },
         physics: x.physics && simWindow(x.physics),
       })),
     })),

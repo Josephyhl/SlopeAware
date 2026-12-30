@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Coverage, Fallback, ModelWindow } from "../services/types";
 import type { RouteAnalysis } from "../types";
-import { clipCoverage, coverageGaps, judgedSections, judgedWithin, rejectionCauses, routeHighlights } from "./coverage";
+import { causesOf, clipCoverage, coverageGaps, judgedSections, judgedWithin, rejectionCauses, routeHighlights } from "./coverage";
 import { share } from "./format";
 
 const sample = (d: number, g: number, r: number | null = null) => ({ distanceM: d, gradePct: g, radiusM: r });
@@ -60,6 +60,10 @@ describe("judged sections", () => {
     const [physics, none] = judgedWithin(coverage, windows, fallback, { startM: 1600, endM: 2300 });
     expect([physics.startM, physics.endM, physics.reasons]).toEqual([1600, 2000, ["Sharp bend here.", "Steepest climb here."]]);
     expect([none.endM, none.reasons]).toEqual([2300, ["Unknown road material here.", "Sharp bend here."]]);
+  });
+
+  it("groups why the simulator has no result in the same way", () => {
+    expect(causesOf({ ...fallback, coverage }).map((c) => [c.cause, c.unavailable, c.distanceM])).toEqual([["No material", true, 1000], ["basic", true, 1000]]);
   });
 
   it("groups every reason by cause and tells missing data from unsupported predictions", () => {

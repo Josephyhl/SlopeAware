@@ -4,7 +4,7 @@ import { type RouteCoverage, SIMULATED_KMH } from "../hooks/useModelRequests";
 import { type CauseGroup, COVERAGE_COLOR, COVERAGE_ORDER, type JudgedSection, METHOD } from "../lib/coverage";
 import { km, label, rate, share, span } from "../lib/format";
 import type { AnalysisMode, Coverage, CoverageClass, RouteSections, SimWindow } from "../services/types";
-import { scenarioLabel } from "./ModelCard";
+import { underLabel } from "./ModelCard";
 import { DetailSection } from "./Summary";
 import { Segmented } from "./ui";
 
@@ -47,13 +47,17 @@ const withoutRate = (w: SimWindow | null) => (w?.reason === "unresolved" ? "No f
 /** How a section was judged, its result by each method, and every reason that limits it. */
 export function SectionFacts({ section: s }: { section: JudgedSection }) {
   const cases = s.conditional.flatMap((c) => c.scenarios);
+  const values = cases.flatMap((x) => x.model ?? []);
+  // Reasons on a simulated section are the model's.
+  const instead = s.cls === "physics" && s.reasons.length > 0;
   return (
     <div className="space-y-1 leading-snug text-slate-500">
       <p className="text-slate-600">
-        {METHOD[s.cls]}.{s.model !== null && ` Largest window value ${rate(s.model)}.`}
+        {METHOD[s.cls]}
+        {instead && "; the model does not apply here"}.{s.model !== null && ` Largest window value ${rate(s.model)}.`}
       </p>
-      {s.physics && s.cls === "physics" && <p className="text-slate-600">Simulated, hardest window: a vehicle limit exceeded in {rate(s.physics.rate)} of cases. This is not a model value.</p>}
-      {[...new Set(cases.flatMap((x) => (x.model.value === null ? x.model.reasons : [])))].map((r) => (
+      {s.physics && s.cls === "physics" && <p className="text-slate-600">Simulated, hardest window: a vehicle limit exceeded in {rate(s.physics.rate)} of cases.{instead && " This is not a model value."}</p>}
+      {[...new Set(values.flatMap((m) => (m.value === null ? m.reasons : [])))].map((r) => (
         <p key={r}>Model: {r}</p>
       ))}
       {s.conditional.map((c) => (
@@ -64,7 +68,7 @@ export function SectionFacts({ section: s }: { section: JudgedSection }) {
           <thead>
             <tr className="text-[10.5px] uppercase tracking-wide text-slate-400">
               <th className="font-medium">Material</th>
-              <th className="font-medium">Model</th>
+              {values.length > 0 && <th className="font-medium">Model</th>}
               <th className="font-medium">Simulator</th>
             </tr>
           </thead>
@@ -72,7 +76,7 @@ export function SectionFacts({ section: s }: { section: JudgedSection }) {
             {c.scenarios.map((x) => (
               <tr key={x.material} className="align-top">
                 <th scope="row" className="pr-2 font-normal">{label(x.material)}</th>
-                <td className="pr-2" title={x.model.reasons.join(" ")}>{x.model.value === null ? "Not supported" : rate(x.model.value)}</td>
+                {x.model && <td className="pr-2" title={x.model.reasons.join(" ")}>{x.model.value === null ? "Not supported" : rate(x.model.value)}</td>}
                 <td title={x.physics?.text ?? undefined}>{x.physics?.status === "simulated" ? rate(x.physics.rate) : withoutRate(x.physics)}</td>
               </tr>
             ))}
@@ -82,7 +86,7 @@ export function SectionFacts({ section: s }: { section: JudgedSection }) {
       {s.conditional.length > 0 && (
         <p>
           Each material is a case by itself: the results are not a range and are not averaged.
-          {cases.some((x) => x.model.value !== null) &&
+          {values.some((m) => m.value !== null) &&
             " The model assumes a steady speed and the simulator a driver who slows for sharp curves and stops, so the two columns can differ."}
         </p>
       )}
@@ -126,10 +130,10 @@ export function SectionList({ sections, onFocusRange }: { sections: JudgedSectio
 }
 
 function CauseList({ causes, onFocusRange }: { causes: CauseGroup[]; onFocusRange?: OnFocusRange }) {
-  if (!causes.length) return <p className="text-slate-500">The model has an estimate everywhere.</p>;
+  if (!causes.length) return <p className="text-slate-500">There is a result everywhere.</p>;
   return (
     <>
-      <ul className={LIST} aria-label="Reasons without a model estimate">
+      <ul className={LIST} aria-label="Reasons without a result">
         {causes.map((c) => (
           <li key={c.cause}>
             <details className="group/cause px-3 py-2">
@@ -181,13 +185,14 @@ export function CoverageSection({ sections, judged, onFocusRange }: { sections: 
   if (!sections && !judged) return null;
   const analysedShare = sections ? sections.analysedM / sections.distanceM : 1;
   const classes = judged?.coverage.classes;
+  const ml = judged?.engine === "ml";
   const modelShare = classes ? classes.supported.share + classes.limited.share : null;
   const physicsShare = classes?.physics?.share ?? 0;
   const conditionalShare = classes?.conditional?.share ?? 0;
-  const summary = [sections && `Full analysis on ${share(analysedShare)}`, modelShare !== null && `model value on ${share(modelShare)}`, physicsShare > 0 && `simulated ${share(physicsShare)}`, conditionalShare > 0 && `${share(conditionalShare)} depends on the material`].filter(Boolean).join(" · ");
+  const summary = [sections && `Full analysis on ${share(analysedShare)}`, ml && `model value on ${share(modelShare!)}`, physicsShare > 0 && `simulated ${share(physicsShare)}`, conditionalShare > 0 && `${share(conditionalShare)} depends on the material`].filter(Boolean).join(" · ");
 
   return (
-    <DetailSection title="Data coverage" summary={summary} defaultOpen={analysedShare < 1 || (modelShare !== null && modelShare < 0.999)}>
+    <DetailSection title="Data coverage" summary={summary} defaultOpen={analysedShare < 1 || (modelShare !== null && (ml ? modelShare : physicsShare) < 0.999)}>
       <div className="space-y-3 text-xs">
         {sections && (
           <p className="leading-snug text-slate-600">
@@ -206,8 +211,8 @@ export function CoverageSection({ sections, judged, onFocusRange }: { sections: 
         {judged && (
           <>
             <CoverageBar coverage={judged.coverage} />
-            <CoverageClasses coverage={judged.coverage} all />
-            <p className="text-[11px] text-slate-500">For your vehicle with this maintenance: {scenarioLabel(judged.scenario).toLowerCase()}.</p>
+            <CoverageClasses coverage={judged.coverage} all={ml} />
+            <p className="text-[11px] text-slate-500">For your vehicle with this road surface: {underLabel(judged.under)}.</p>
             <FallbackState judged={judged} />
             <Segmented
               label="Group the coverage"
