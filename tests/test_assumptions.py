@@ -18,22 +18,37 @@ DEPARTURE = pd.Timestamp("2026-12-26T12:00Z")
 class Unpaved(FakeClient):
     """The mapped road is tagged unpaved without a material."""
 
-    surface = "unpaved"
+    tags = {"surface": "unpaved"}
 
     def get_json(self, url, params=None, max_age_s=...):
         body = super().get_json(url, params, max_age_s)
         if "overpass" in url:
             for way in body["elements"]:
-                way["tags"]["surface"] = self.surface
+                way["tags"] = {k: v for k, v in way["tags"].items() if k != "surface"} | self.tags
         return body
+
+
+class Driveway(Unpaved):
+    """The mapped road is a driveway, which nothing says is paved or not."""
+
+    tags = {"highway": "service", "service": "driveway"}
+
+
+def analysed(client, tmp_path):
+    ctx = Context(client=client, dem_cache=tmp_path / "dem_cache", workers=2)
+    out = sg.analyze_route(ctx, STRAIGHT["lat"], STRAIGHT["lon"], DEPARTURE, 600.0, now=NOW)
+    assert not out["errors"], out["errors"]
+    return out
 
 
 @pytest.fixture
 def unpaved(dem, tmp_path):  # noqa: F811
-    ctx = Context(client=Unpaved(dem), dem_cache=tmp_path / "dem_cache", workers=2)
-    out = sg.analyze_route(ctx, STRAIGHT["lat"], STRAIGHT["lon"], DEPARTURE, 600.0, now=NOW)
-    assert not out["errors"], out["errors"]
-    return out
+    return analysed(Unpaved(dem), tmp_path)
+
+
+@pytest.fixture
+def driveway(dem, tmp_path):  # noqa: F811
+    return analysed(Driveway(dem), tmp_path)
 
 
 def first(out, parts=None):

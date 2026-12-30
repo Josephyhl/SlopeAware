@@ -1,6 +1,6 @@
 import { AlertTriangle, Loader2, Plus, X } from "lucide-react";
 import type { Simulation } from "../hooks/useSimulation";
-import { known, label, rate, rateText, share, span } from "../lib/format";
+import { known, label, lengthText, rate, rateText, share, span } from "../lib/format";
 import type { SimCategory, SimCondition, SimDensity, SimProgress, SimSection, SimulationResult, SimVehicleResult } from "../services/types";
 import { scenarioLabel } from "./ModelCard";
 import { VEHICLE_OPTIONS, VehicleSelect, vehicleSummary } from "./Planner";
@@ -39,7 +39,6 @@ const ROWS: { key: SimCategory; label: string }[] = [
 const KIND: Record<string, string> = { traction: "Traction", braking: "Braking", cornering: "Cornering", combined: "Combined grip", hill_start: "Hill start" };
 
 const range = (a: number, b: number) => `km ${span(a, b)}`;
-const lengthText = (r: SimVehicleResult) => (r.length ? `${(r.length.exceededM / 1000).toFixed(r.length.exceededM < 1000 ? 2 : 1)} km` : "—");
 const barColor = (r: number) => (r >= 0.5 ? "bg-red-500" : r >= 0.1 ? "bg-amber-500" : "bg-primary");
 
 /** The simulator's settings and its result by limit and section. */
@@ -201,7 +200,7 @@ function Results({ result, assumed, onFocusRange }: { result: SimulationResult; 
       {first.length && (
         <p className="rounded-lg bg-canvas px-2.5 py-1.5 text-[12px] text-slate-600 ring-1 ring-slate-200/70">
           Expected length over a limit: <span className="font-semibold tabular-nums text-navy">{lengthText(first)}</span>
-          {first.length.share !== null && ` (${rate(first.length.share)} of simulated road)`}
+          {` (${rate(first.length.share)} of simulated road)`}
         </p>
       )}
 

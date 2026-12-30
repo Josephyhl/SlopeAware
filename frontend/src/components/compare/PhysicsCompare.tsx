@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { settled } from "../../hooks/useModelRequests";
 import type { Simulation } from "../../hooks/useSimulation";
 import { useRequest } from "../../hooks/useRequest";
-import { km, label, rateText, share } from "../../lib/format";
+import { label, lengthText, rateText, share } from "../../lib/format";
 import type { Assumption, SimProgress, SimSurface } from "../../services/types";
 import type { Vehicle } from "../../types";
 import { NO_ASSUMPTIONS } from "../Assumptions";
@@ -32,10 +32,6 @@ export default function PhysicsCompare({ services, analysis, vehicle, assumption
   if (!analysis || !id) return <p className={EMPTY}>Analyze the route first. The comparison reuses its terrain, weather and surface.</p>;
   const result = request.status === "ready" ? request.data : null;
   const find = (v: Vehicle | null) => (v && result?.results.find((r) => r.vehicle.drivetrain === v.drivetrain && r.vehicle.tireType === v.tireType)) || null;
-  const length = (v: Vehicle | null) => {
-    const l = find(v)?.length;
-    return l ? km(l.exceededM) : "—";
-  };
   const shared = result?.results[0].coverage;
   const { settings, set } = sim;
 
@@ -86,12 +82,15 @@ export default function PhysicsCompare({ services, analysis, vehicle, assumption
           )}
           <SetupComparison
             vehicle={vehicle}
-            value={(v) => (metric === "rate" ? find(v)?.route.route?.rate : find(v)?.length?.share) ?? null}
+            value={(v) => {
+              const r = find(v);
+              return (metric === "rate" ? r?.route.route?.rate : r?.length?.atLeast ? null : r?.length?.share) ?? null;
+            }}
             onVehicle={onVehicle}
             rows={(picked) => [
               { name: "Traction", mine: rateText(find(vehicle)?.route.traction), theirs: rateText(find(picked)?.route.traction) },
               { name: "Braking", mine: rateText(find(vehicle)?.route.braking), theirs: rateText(find(picked)?.route.braking) },
-              { name: "Length over a limit", mine: length(vehicle), theirs: length(picked) },
+              { name: "Length over a limit", mine: lengthText(find(vehicle)), theirs: lengthText(find(picked)) },
             ]}
           />
         </>

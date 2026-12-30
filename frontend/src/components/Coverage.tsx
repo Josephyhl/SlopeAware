@@ -63,7 +63,7 @@ export function SectionFacts({ section: s }: { section: JudgedSection }) {
       {s.conditional.map((c) => (
         <table key={c.startM} className="w-full text-left">
           <caption className="pb-0.5 text-left">
-            km {span(c.startM, c.endM)} is unpaved ({c.status}). If it were of this material, all else unchanged:
+            km {span(c.startM, c.endM)} is {c.status === "unknown" ? "a driveway of unknown material" : `unpaved (${c.status})`}. If it were of this material, all else unchanged:
           </caption>
           <thead>
             <tr className="text-[10.5px] uppercase tracking-wide text-slate-400">

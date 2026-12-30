@@ -8,6 +8,7 @@ import pytest
 
 from slopeaware.experimental import direct, integrated
 from slopeaware.experimental import route_simulation as rs
+from slopeaware.pipeline import model
 from slopeaware.roads import access
 from slopeaware.surface.classification import classify
 from tests.test_api import A, B, make, wait  # noqa: F401
@@ -111,6 +112,37 @@ def test_vehicles_are_compared_on_common_windows():
     assert b["coverage"]["sections"][1]["reasons"] == [rs.UNSUPPORTED["unresolved"]]
     one = rs.combine(items[:2], request(req["surface"]), 2000.0)["results"][0]
     assert one["coverage"]["share"] == 1.0
+
+
+def test_road_without_data_is_cut_out_even_if_the_rest_decides_the_window(straight):  # noqa: F811
+    src = straight["source"]
+    edge = next(r["start_m"] for r in src["rows"] if r["material"] == "unknown")
+    across = model.rebuilt(straight, model.windows_at(src, [edge - 500, edge + 500]))
+    parts, total = part(across)
+
+    def simulate(items):  # as if known road always exceeded a limit
+        return [
+            (w, {"unsupported": "unknown material" * ("unknown" in w["materials"]),
+                 "rates": {"route": 1.0 if set(w["materials"]) - {"unknown"} else None}})
+            for w, _ in items
+        ]  # fmt: skip
+
+    ice = {"mode": "manual", "condition": "ice"}
+    done = rs.simulated(parts, total, request(ice, (VEHICLE, SUV)), simulate)
+    for vehicle in (0, 1):
+        mine = [(w, rs.summarize(o)) for w, o in done if w["vehicle"] == vehicle]
+        *known, (last, reason) = mine
+        assert known and all(why is None for _, why in known) and reason == "unresolved"
+        assert last["start_m"] == pytest.approx(edge, abs=10)
+
+
+def test_a_length_that_is_partly_undecided_is_a_lower_bound():
+    known = dict(exceeded_m=100.0, certain_m=90.0, length_m=1000.0)
+    partly = dict(exceeded_m=None, certain_m=300.0, length_m=1000.0)
+    assert rs._length([]) is None
+    assert rs._length([({}, known)]) == dict(exceeded_m=100.0, share=0.1, at_least=False)
+    both = rs._length([({}, known), ({}, partly)])
+    assert both == dict(exceeded_m=400.0, share=0.2, at_least=True)
 
 
 def test_no_windows_gives_no_values():

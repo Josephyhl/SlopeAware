@@ -378,7 +378,7 @@ export interface ApiSimulation {
       route: Record<string, SimRate | null>;
       largest: Record<string, { value: number; start_m: number; end_m: number } | null>;
       critical: { kind: SimCritical["kind"]; rate: number; start_m: number; end_m: number; peak_m: number }[];
-      length: { exceeded_m: number; share: number | null } | null;
+      length: { exceeded_m: number; share: number; at_least: boolean } | null;
       coverage: { simulated_m: number; share: number; sections: { start_m: number; end_m: number; status: SimSection["status"]; reasons: string[] }[] };
       windows: ApiSimWindow[];
       mapped_share: number | null;
@@ -417,7 +417,7 @@ export function toSimulation(s: ApiSimulation): SimulationResult {
       route: v.route as SimVehicleResult["route"],
       largest: Object.fromEntries(Object.entries(v.largest).map(([k, x]) => [k, x && { value: x.value, ...span(x) }])) as SimVehicleResult["largest"],
       critical: v.critical.map((c) => ({ kind: c.kind, rate: c.rate, ...span(c), peakM: c.peak_m })),
-      length: v.length && { exceededM: v.length.exceeded_m, share: v.length.share },
+      length: v.length && { exceededM: v.length.exceeded_m, share: v.length.share, atLeast: v.length.at_least },
       coverage: { simulatedM: v.coverage.simulated_m, share: v.coverage.share, sections: v.coverage.sections.map((x) => ({ ...span(x), status: x.status, reasons: x.reasons })) },
       windows: v.windows.map(simWindow),
       mappedShare: v.mapped_share,

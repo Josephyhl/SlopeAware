@@ -2,7 +2,8 @@
 
 Each gets the first of these that applies: the frozen model's estimate (only with the scope
 "without_estimate"), the phys-exp2 simulator's own result, results under each material the road
-could have where it is known to be unpaved but not of what, or the reasons why there is nothing.
+could have where it is unpaved or a driveway but not known of what, or the reasons why there is
+nothing.
 
 The simulator decides by its own friction data whether it can judge a stretch; that the model
 cannot is no argument that the simulator can. The two kinds of result are never combined, and
@@ -13,11 +14,11 @@ from dataclasses import replace
 
 from ..ml.frozen import BLOCKING, ModelUnavailable
 from ..pipeline import model
-from ..pipeline.section_estimates import assessed, coverage, estimate, unassessed
+from ..pipeline.section_estimates import assessed, coverage, estimate, unassessed, unnamed
 from ..pipeline.wording import cause, describe
 from . import route_simulation as rs
 
-CANDIDATES = ("gravel", "dirt", "compacted", "fine_gravel")  # unpaved kinds with friction data
+CANDIDATES = ("gravel", "dirt", "compacted", "fine_gravel", "asphalt")  # with friction data
 
 
 def run(parts, total, basic, request, simulate):
@@ -87,42 +88,42 @@ def _judged(parts, shown, request, total, gaps):
 
 
 def _conditional(parts, total, request, simulate, rest):
-    """Every stretch of the windows in `rest`, which have no result, that is unpaved without a
-    named material, under each material it could have: the simulator's result for the first
-    vehicle, and the model's estimate where it is asked, on the same road with all else
-    unchanged."""
+    """Every stretch of `unnamed` material in the windows of `rest`, which have no result, under
+    each material it could have: the simulator's result for the first vehicle, and the model's
+    estimate where it is asked, on the same road with all else unchanged."""
     request = request | {"vehicles": request["vehicles"][:1]}
-    unnamed = {}
+    stretches = {}
     for w in rest:
         cut = rs.pieces(parts[w["part"]]["inputs"]["source"], *w["span"])
-        if cut := [p for p in cut if all(_unnamed(r) for r in p.rows)]:
-            unnamed.setdefault(w["part"], []).extend(cut)
+        if cut := [p for p in cut if all(unnamed(r) for r in p.rows)]:
+            stretches.setdefault(w["part"], []).extend(cut)
     found = {}
-    for material in CANDIDATES if unnamed else ():
-        assumed = dict(enumerate(parts))
-        for pi, wins in unnamed.items():
+    for material in CANDIDATES:
+        changed = {}
+        for pi, wins in stretches.items():
             inputs = parts[pi]["inputs"]
+            wins = [w for w in wins if all(model.allows(r, material) for r in w.rows)]
             wins = [_of(material, inputs["source"], w, n) for n, w in enumerate(wins)]
-            assumed[pi] = parts[pi] | {"inputs": model.rebuilt(inputs, wins)}
-        mine = [assumed[pi] for pi in unnamed]
+            if wins:
+                changed[pi] = parts[pi] | {"inputs": model.rebuilt(inputs, wins)}
+        if not changed:
+            continue
+        mine = list(changed.values())
         shown, _ = assessed(mine, total)
         judged = _judged(mine, shown, request, total, ())
         tasks = rs.tasks(
-            list(assumed.values()),
+            [changed.get(pi, p) for pi, p in enumerate(parts)],
             total,
             request,
-            {pi: assumed[pi]["inputs"]["windows"] for pi in unnamed},
+            {pi: p["inputs"]["windows"] for pi, p in changed.items()},
         )
         physics = {}
         for w, out in simulate(tasks):
             reason = w["reason"] if out is None else rs.summarize(out)
             physics[w["start_m"], w["end_m"]] = rs.window(w, out, reason)
         for w, v in zip((w for wins in shown for w in wins), judged["window_values"]):
-            status = (
-                "confirmed"
-                if all(r["surface_status"] == "confirmed" for r in w.rows)
-                else "inferred"
-            )
+            certain = {r["surface_status"] for r in w.rows}
+            status = next(s for s in ("unknown", "inferred", "confirmed") if s in certain)
             stretch = found.setdefault(
                 (w.start_m, w.end_m),
                 {"start_m": w.start_m, "end_m": w.end_m, "status": status, "scenarios": []},
@@ -144,10 +145,6 @@ def _conditional(parts, total, request, simulate, rest):
                 }
             )
     return [found[k] for k in sorted(found)]
-
-
-def _unnamed(row):
-    return row["material"] == "unknown" and row["surface_type"] == "unpaved"
 
 
 def _of(material, source, w, index):

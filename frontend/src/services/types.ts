@@ -638,15 +638,15 @@ export interface Fallback {
   /** The route by the method that can judge it. */
   coverage: Coverage;
   windows: SimWindow[];
-  /** Unpaved road without a named material, under each material it could have. */
+  /** Unpaved roads and driveways without a named material, under each material they could have. */
   conditional: ConditionalStretch[];
 }
 
-/** Unpaved road whose material no source names, and how certain it is that it is unpaved. */
+/** Road whose material no source names, and how certain it is that it is unpaved: "unknown" for a driveway. */
 export interface UnnamedStretch {
   startM: number;
   endM: number;
-  status: "confirmed" | "inferred";
+  status: "confirmed" | "inferred" | "unknown";
 }
 
 export interface ConditionalStretch extends UnnamedStretch {
@@ -659,8 +659,8 @@ export interface SimVehicleResult {
   route: Record<SimCategory, SimRate | null>;
   largest: Record<SimCategory, { value: number; startM: number; endM: number } | null>;
   critical: SimCritical[];
-  /** Expected simulated distance over any limit and its share of the simulated road. */
-  length: { exceededM: number; share: number | null } | null;
+  /** Expected simulated distance over any limit, or the least it can be, and its share of the simulated road. */
+  length: { exceededM: number; share: number; atLeast: boolean } | null;
   coverage: { simulatedM: number; share: number; sections: SimSection[] };
   windows: SimWindow[];
   mappedShare: number | null;

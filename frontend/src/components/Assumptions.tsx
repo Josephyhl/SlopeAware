@@ -54,12 +54,12 @@ export default function Assumptions({
         </p>
         {unspecified.length > 0 && (
           <div>
-            <p className="text-slate-600">Unpaved, but no source names the material:</p>
+            <p className="text-slate-600">Unpaved or a driveway, and no source names the material:</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {unspecified.map((u) => (
                 <button key={u.startM} type="button" onClick={() => onFocusRange?.(u.startM, u.endM, false)} className="rounded-full bg-canvas px-2.5 py-0.5 font-medium text-navy ring-1 ring-slate-200/70 hover:text-primary">
                   km {span(u.startM, u.endM)}
-                  {u.status === "inferred" && " (inferred)"}
+                  {u.status !== "confirmed" && ` (${u.status === "unknown" ? "driveway" : "inferred"})`}
                 </button>
               ))}
             </div>

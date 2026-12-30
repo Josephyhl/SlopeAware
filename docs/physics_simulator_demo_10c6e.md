@@ -28,7 +28,7 @@ The simulator's section offers the following.
 
 **Results:**
 - **Headline.** "Any limit exceeded", and the share of the route that was simulated.
-- **Expected length over a limit.** The expected distance per trip on which any limit is exceeded, and its share of the simulated road. When every vehicle exceeds somewhere on a long icy road, this still separates them.
+- **Expected length over a limit.** The expected distance per trip on which any limit is exceeded, and its share of the simulated road. Where a window cannot be decided along its whole length, only what is certainly over a limit counts, and the length is shown as "≥". When every vehicle exceeds somewhere on a long icy road, this still separates them.
 - **Limits.** Traction, hill start, braking, cornering, combined grip, snow clearance and "cannot stop on grade". Where less than 90 % of the range can be decided, only the part certainly over the limit is shown ("≥ 51 %").
 - **Comparison table** (two or more vehicles). Vehicles share the same road, weather and assumed ranges, and are compared only on windows every vehicle could simulate.
 - **Critical sections.** Stretches and stops exceeded in at least 5 % of cases, with route kilometres. Clicking one zooms the map to it. On the map they are drawn amber (≥ 5 %) or red (≥ 50 %).
@@ -209,8 +209,13 @@ judge, for the planned vehicle and no maintenance or the chosen scenario
 
 - **Own limits.** The simulator decides by its own friction data. That the model cannot judge a
   stretch is no argument that the simulator can. A window is cut where the material changes, so
-  5 m of unknown material no longer hides 2 km.
+  5 m of unknown material no longer hides 2 km. Since Phase 13.8 this also holds where the rest of
+  the window alone exceeds a limit in every case: before, the stretch without data then counted as
+  simulated, and the window was missing from the expected length.
 - **Apart from the model.** The two kinds of result are never added, averaged or ranked together.
 - **Unpaved without a named material.** The stretch is run as gravel, dirt, compacted and fine
   gravel, by both methods, with everything else unchanged. Each result names its material. They are
   neither averaged nor used as bounds, and the stretch counts as "Depends on the assumed material".
+- **Driveways without a surface.** Since Phase 13.8 a driveway for which no source says whether it is
+  paved gets the same list, with asphalt as a fifth case. Other roads of unknown material get no
+  such list: they stay without a result.

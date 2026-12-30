@@ -37,8 +37,9 @@ describe("SectionFacts", () => {
 
   it("does not mention the model when only the simulator was asked", () => {
     const scenarios = [{ material: "gravel" as const, model: null, physics: window({ status: "simulated", rate: 0.09 }) }];
-    render(<SectionFacts section={section({ cls: "physics", physics: window({ rate: 0.12 }), conditional: [{ startM: 0, endM: 9, status: "confirmed", scenarios }] })} />);
+    render(<SectionFacts section={section({ cls: "physics", physics: window({ rate: 0.12 }), conditional: [{ startM: 0, endM: 9, status: "unknown", scenarios }] })} />);
     expect(screen.getByRole("row", { name: "Gravel 9%" })).toBeInTheDocument();
+    expect(screen.getByText(/km 0\.00–0\.01 is a driveway of unknown material\./)).toBeInTheDocument();
     expect(screen.getByText("Physics simulator.")).toBeInTheDocument();
     expect(screen.queryByText(/model/i)).not.toBeInTheDocument();
   });
