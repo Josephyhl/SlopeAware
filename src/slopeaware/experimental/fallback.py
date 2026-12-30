@@ -89,11 +89,11 @@ def _conditional(parts, total, vehicle, request, simulate, only, settled):
     have: the model's estimate and the simulator's, on the same road with all else unchanged.
     The windows in `settled` have a result whatever that material is."""
     unnamed = {}
-    for pi, wins in only.items():
+    for pi in sorted(only):  # `only` starts at the destination; the model reads a road forwards
         source = parts[pi]["inputs"]["source"]
         known = {w["span"] for w in settled if w["part"] == pi}
-        wins = [w for w in wins if (w.start_m, w.end_m) not in known]
-        cut = [p for w in wins for p in rs.pieces(source, w.start_m, w.end_m)]
+        spans = sorted({(w.start_m, w.end_m) for w in only[pi]} - known)
+        cut = [p for span in spans for p in rs.pieces(source, *span)]
         cut = [p for p in cut if all(_unnamed(r) for r in p.rows)]
         if cut:
             unnamed[pi] = cut

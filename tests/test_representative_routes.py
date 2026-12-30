@@ -18,19 +18,21 @@ PRECIPITATION = ("precipitation", "snowfall", "weather_code")
 
 
 class Roads(FakeClient):
-    """The straight test road, cut at shares of its length into ways with the given tags."""
+    """The straight test road, cut at shares of its length into ways with the given tags, in
+    weather that leaves no ice near freezing unless it is made `warmer`."""
 
-    def __init__(self, dem, ways, down=(), snow=True):  # noqa: F811
+    def __init__(self, dem, ways, down=(), snow=True, warmer=0.0):  # noqa: F811
         super().__init__(dem)
-        self.ways, self.down, self.snow = ways, down, snow
+        self.ways, self.down, self.snow, self.warmer = ways, down, snow, warmer
 
     def get_json(self, url, params=None, max_age_s=...):
         if any(name in url for name in self.down):
             raise GeoServiceError("HTTP 504")
         body = super().get_json(url, params, max_age_s)
-        if "open-meteo" in url and not self.snow:
-            for cell in body:
-                cell["hourly"] |= {k: [0.0] * len(cell["hourly"][k]) for k in PRECIPITATION}
+        for hourly in (cell["hourly"] for cell in body) if "open-meteo" in url else ():
+            hourly["temperature_2m"] = [t - 2 + self.warmer for t in hourly["temperature_2m"]]
+            if not self.snow:
+                hourly |= {k: [0.0] * len(hourly[k]) for k in PRECIPITATION}
         if "overpass" not in url:
             return body
         lat, lon = STRAIGHT["lat"], STRAIGHT["lon"]
@@ -53,8 +55,8 @@ MIXED = [(0.5, ASPHALT), (0.3, GRAVEL), (0.2, UNSPECIFIED)]
 
 @pytest.fixture
 def analysed(dem, tmp_path):  # noqa: F811
-    def run(ways, down=(), points=slice(None), snow=True):
-        client = Roads(dem, ways, down, snow)
+    def run(ways, down=(), points=slice(None), **weather):
+        client = Roads(dem, ways, down, **weather)
         ctx = Context(client=client, dem_cache=tmp_path / "cache", workers=2)
         lat, lon = STRAIGHT["lat"][points], STRAIGHT["lon"][points]
         return sg.analyze_route(ctx, lat, lon, DEPARTURE, 600.0, now=NOW)
@@ -103,6 +105,14 @@ def test_coverage_by_kind_of_road(analysed, ways, expected):
 )
 def test_without_snow_only_the_paved_road_keeps_the_model(analysed, tags, expected):
     assert covered(analysed([(1, tags)], snow=False)) == {expected: 1}
+
+
+@needs_release
+@pytest.mark.parametrize(
+    "tags, warmer, expected", [(GRAVEL, 3.0, "physics"), (UNSPECIFIED, 2.0, "conditional")]
+)
+def test_ice_near_freezing_is_left_to_the_simulator(analysed, tags, warmer, expected):
+    assert covered(analysed([(1, tags)], warmer=warmer)) == {expected: 1}
 
 
 @needs_release
