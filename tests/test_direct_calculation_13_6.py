@@ -32,6 +32,8 @@ def test_every_result_is_that_of_the_trials(straight, surface):  # noqa: F811
             if rate is not None:  # five standard errors of the trials
                 assert mine["rates"][k] == pytest.approx(rate, abs=0.056), k
         assert mine["exceeded_m"] == pytest.approx(trials["exceeded_m"], abs=0.056 * 1000)
+        if mine["exceeded_m"] is not None:
+            assert mine["certain_m"] <= mine["exceeded_m"] + 0.01
         assert np.shape(mine["segments"]) == np.shape(trials["segments"])
         a, b = (np.nan_to_num(x["segments"]) for x in (mine, trials))
         assert a == pytest.approx(b, abs=0.056)
@@ -61,4 +63,5 @@ def test_snow_beyond_the_measurements_has_no_result(straight):  # noqa: F811
     deep = SNOW | {"depth_cm": 40, "density_kg_m3": 60}
     out = direct.window(payloads(straight, deep)[0])
     assert out["rates"]["route"] is None and out["exceeded_m"] is None and not out["unsupported"]
+    assert 0 <= out["certain_m"] < out["length_m"]
     assert rs.summarize(out) == "partial"

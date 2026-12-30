@@ -172,13 +172,14 @@ def pieces(src, a, b):
 def simulated(parts, total, request, simulate, only=None):
     """(where, output) of every window, run by `simulate`.
 
-    A window that the simulator has no friction data for is cut by kind of road and run again,
-    so that only the stretch without data is lost. Every vehicle gets the same windows.
+    A window that the simulator lacks friction data for on some road is cut by kind of road and
+    run again, so that only the stretch without data has no result, also where the rest of the
+    window alone already exceeds a limit. Every vehicle gets the same windows.
     """
     done = simulate(tasks(parts, total, request, only))
     cut, again = set(), {}
     for where, out in done:
-        if out is None or summarize(out) != "unresolved" or _wkey(where) in cut:
+        if out is None or not out.get("unsupported") or _wkey(where) in cut:
             continue
         found = pieces(parts[where["part"]]["inputs"]["source"], *where["span"])
         if [[r["material"] for r in w.rows] for w in found] != [where["materials"]]:
@@ -383,13 +384,15 @@ def _coverage(sections, total):
 
 
 def _length(used):
-    """Expected simulated distance over any limit, summed over windows, and its share."""
-    known = [o for _, o in used if o.get("exceeded_m") is not None]
-    if not known:
+    """Expected simulated distance over any limit, summed over windows, and its share. It is
+    `at_least` that much if a window cannot be decided along its whole length."""
+    if not used:
         return None
-    exceeded, length = sum(o["exceeded_m"] for o in known), sum(o["length_m"] for o in known)
+    part = [o["exceeded_m"] is None for _, o in used]
+    exceeded = sum(o["certain_m" if p else "exceeded_m"] for p, (_, o) in zip(part, used))
+    length = sum(o["length_m"] for _, o in used)
     return dict(
-        exceeded_m=round(exceeded, 1), share=round(exceeded / length, 4) if length else None
+        exceeded_m=round(exceeded, 1), share=round(exceeded / length, 4), at_least=any(part)
     )
 
 

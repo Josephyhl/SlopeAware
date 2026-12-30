@@ -131,7 +131,7 @@ describe("live services", () => {
           vehicle: { vehicle_type: "suv", drivetrain: "awd", tire_type: "winter", traction_device: "none", transmission: "automatic", speed_kmh: 30 },
           route: { route: rate }, largest: { route: { value: 0.4, start_m: 0, end_m: 2000 } },
           critical: [{ kind: "braking", rate: 0.4, start_m: 100, end_m: 200, peak_m: 150 }],
-          length: { exceeded_m: 120, share: 0.01 },
+          length: { exceeded_m: 120, share: 0.01, at_least: true },
           coverage: { simulated_m: 12000, share: 1, sections: [{ start_m: 0, end_m: 12000, status: "simulated", reasons: [] }] },
           windows: [], mapped_share: 0, lights: 1, compute_s: 0.5,
         }],
@@ -152,7 +152,7 @@ describe("live services", () => {
     const out = await live.physics!.simulate("a1", [vehicle], { mode: "manual", condition: "fresh_snow", depthCm: 12, densityKgM3: 150 }, () => undefined);
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(["POST /api/analysis/a1/simulate", "GET /api/simulation/s1"]);
     expect(out.results[0].critical[0]).toEqual({ kind: "braking", rate: 0.4, startM: 100, endM: 200, peakM: 150 });
-    expect(out.results[0].length).toEqual({ exceededM: 120, share: 0.01 });
+    expect(out.results[0].length).toEqual({ exceededM: 120, share: 0.01, atLeast: true });
     expect(out.results[0].vehicle.tireType).toBe("winter");
     expect(out.results[0].lights).toBe(1);
   });

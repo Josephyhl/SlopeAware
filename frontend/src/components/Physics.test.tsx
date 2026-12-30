@@ -15,7 +15,7 @@ function vehicleResult(v: Vehicle, route: number): SimVehicleResult {
     route: { route: rate(route), traction: rate(route), braking: rate(null), cornering: rate(0), combined: rate(route), hill_start: rate(null, false), clearance: rate(null, true, 0.51), no_finite_stop: rate(0) },
     largest: { route: { value: route, startM: 0, endM: 2000 }, traction: null, braking: null, cornering: null, combined: null, hill_start: null, clearance: null, no_finite_stop: null },
     critical: [{ kind: "traction", rate: 0.62, startM: 11300, endM: 12100, peakM: 11800 }],
-    length: { exceededM: 1250, share: 0.125 },
+    length: { exceededM: 1250, share: 0.125, atLeast: route < 0.4 },
     coverage: { simulatedM: 10000, share: 0.83, sections: [{ startM: 0, endM: 10000, status: "simulated", reasons: [] }, { startM: 10000, endM: 12000, status: "unsupported", reasons: ["Road material or surface outside the simulator's friction data"] }] },
     windows: [],
     mappedShare: 0,
@@ -69,7 +69,7 @@ describe("PhysicsPanel", () => {
     expect(screen.getByText("Could not be evaluated")).toBeInTheDocument();
     expect(screen.getByText("≥ 51%")).toBeInTheDocument();
     expect(screen.getByText(/2 traffic lights, each red half of the time/)).toBeInTheDocument();
-    expect(screen.getByText("1.3 km")).toBeInTheDocument();
+    expect(screen.getByText("1.25 km")).toBeInTheDocument();
     fireEvent.click(screen.getByText("km 11.3–12.1"));
     expect(onFocus).toHaveBeenCalledWith(11150, 12250);
     expect(screen.getByText(/outside the simulator's friction data/)).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe("PhysicsPanel", () => {
     expect(vehicles).toHaveLength(2);
     expect(vehicles[1].tireType).toBe("all_season");
     expect(surface).toEqual({ mode: "reconstructed", scenario: "none", provider: "nws", density: "typical" });
-    expect(screen.getByRole("table")).toHaveTextContent("2 · All-seasonSUV · AWD / 4WD30%30%—1.3 km");
+    expect(screen.getByRole("table")).toHaveTextContent("2 · All-seasonSUV · AWD / 4WD30%30%—≥ 1.25 km");
   });
 
   it("keeps settings and results while the ML model is shown", async () => {

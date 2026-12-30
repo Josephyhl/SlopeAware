@@ -659,8 +659,8 @@ export interface SimVehicleResult {
   route: Record<SimCategory, SimRate | null>;
   largest: Record<SimCategory, { value: number; startM: number; endM: number } | null>;
   critical: SimCritical[];
-  /** Expected simulated distance over any limit and its share of the simulated road. */
-  length: { exceededM: number; share: number | null } | null;
+  /** Expected simulated distance over any limit, or the least it can be, and its share of the simulated road. */
+  length: { exceededM: number; share: number; atLeast: boolean } | null;
   coverage: { simulatedM: number; share: number; sections: SimSection[] };
   windows: SimWindow[];
   mappedShare: number | null;

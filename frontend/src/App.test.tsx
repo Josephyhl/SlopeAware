@@ -261,7 +261,7 @@ describe("App in live mode", () => {
         results: vehicles.map((v) => ({
           vehicle: { vehicle_type: v.vehicleType, drivetrain: v.drivetrain, tire_type: v.tireType, traction_device: v.tractionDevice, transmission: v.transmission, speed_kmh: v.speedKmh },
           route: { route: cases(v.tireType === "winter" ? 0.21 : 0.64), traction: cases(0.05) },
-          largest: {}, critical: [], length: { exceeded_m: 600, share: 0.05 }, mapped_share: 0, lights: 0, compute_s: 1,
+          largest: {}, critical: [], length: { exceeded_m: 600, share: 0.05, at_least: false }, mapped_share: 0, lights: 0, compute_s: 1,
           coverage: { simulated_m: 12008, share: 0.968, sections: [{ start_m: 12008, end_m: 12408, status: "unsupported", reasons: ["No friction data"] }] },
           windows: [
             ...(instead ? [] : [{ start_m: 0, end_m: 10008, status: "simulated", reason: null, rate: 0.64, text: null }]),

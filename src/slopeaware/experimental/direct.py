@@ -132,8 +132,9 @@ def window(payload):
 
     @cache
     def driven(red):
-        """The shares over every limit in total and by place, with these lights red, and in every
-        scenario the length over any limit within the share of grip that decides every place."""
+        """The shares over every limit in total and by place, with these lights red. The lengths,
+        summed over the scenarios: over any limit within the share of grip that decides every
+        place, that share, and what is certainly over a limit."""
         stops = tuple(sorted({*(surface.stop_locations_m or ()), *red}))
         road = (geometry, profile, replace(surface, stop_locations_m=stops), states)
         n = along(vehicle, *road, *assumed, snow, lights)
@@ -143,10 +144,11 @@ def window(payload):
         by_place = [found[k][0] for k in ROAD]
         anywhere = np.max(by_place, axis=0)
         decided = np.where(found["combined"][1], anywhere, 1).min(1)
-        length = np.minimum(anywhere, decided[:, None]) @ np.diff(n["distance"])
+        step = np.diff(n["distance"])
+        length = np.minimum(anywhere, decided[:, None]) @ step, decided, anywhere @ step
         by_place = np.mean([anywhere, *by_place], axis=1)
         by_stop = dict(zip(stops, found["hill_start"][0].mean(0)))
-        return over, n["distance"], by_place, by_stop, np.array([length.sum(), decided.sum()])
+        return over, n["distance"], by_place, by_stop, np.sum(length, axis=1)
 
     limits, places, starts, lengths = {k: [] for k in KEYS}, 0, {}, 0
     for red in patterns:
@@ -161,7 +163,7 @@ def window(payload):
     if not starts:
         limits["hill_start"] = None
 
-    length, decided = lengths
+    length, decided, certain = lengths / len(patterns) / len(draws)
     policy = {
         "mixed_surface_policy": "synthetic_mixture",
         "unsupported_candidate_count": sum(not c.supported for group in contacts for c in group),
@@ -174,7 +176,8 @@ def window(payload):
         lights=len(lights),
         segments=np.c_[distance[:-1], distance[1:], places.T].round(4).tolist(),
         stops=[[float(x), round(float(v), 4)] for x, v in sorted(starts.items())],
-        exceeded_m=round(float(length / decided), 4) if decided else None,
+        exceeded_m=round(float(length / decided), 4) if decided >= MINIMUM_KNOWN else None,
+        certain_m=round(float(certain), 4),
         length_m=round(float(profile.distance_m[-1]), 1),
         elapsed_s=round(perf_counter() - began, 4),
     )

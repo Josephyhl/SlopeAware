@@ -1,4 +1,4 @@
-import type { SimRate } from "../services/types";
+import type { SimRate, SimVehicleResult } from "../services/types";
 
 export const km = (m: number) => `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
 
@@ -69,3 +69,5 @@ export const label = (key: string) => LABELS[key] ?? key;
 /** A simulated rate, or the part of it that is certain where the rest cannot be decided. */
 export const known = (x: SimRate | null | undefined) => x?.rate ?? (x?.minimum && x.minimum >= 0.01 ? x.minimum : null);
 export const rateText = (x: SimRate | null | undefined) => (x?.rate == null && known(x) !== null ? "≥ " : "") + rate(known(x));
+/** The expected length over a limit, or the least it can be. */
+export const lengthText = (r: SimVehicleResult | null | undefined) => (r?.length ? (r.length.atLeast ? "≥ " : "") + km(r.length.exceededM) : "—");
