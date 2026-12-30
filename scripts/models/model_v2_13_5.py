@@ -1,0 +1,448 @@
+"""Phase 13.5: a candidate for Model V2 that learns from the app's own simulator (phys-exp2).
+
+    python scripts/models/model_v2_13_5.py data        # the training configurations and labels
+    python scripts/models/model_v2_13_5.py needs       # the friction each training row needs
+    python scripts/models/model_v2_13_5.py benchmark   # the audit's cases with their true values
+    python scripts/models/model_v2_13_5.py tune        # settings, on folds of the training roads
+    python scripts/models/model_v2_13_5.py train       # the candidate
+    python scripts/models/model_v2_13_5.py report      # against v1.0, on roads neither has seen
+    python scripts/models/model_v2_13_5.py direct      # the simulator without random draws
+
+The training data comes from `slopeaware.dataset.integrated_generation` with
+configs/experimental/dataset_phys_exp2_v2.json. The benchmark reuses the cases of
+scripts/benchmarks/ice_discrepancy_13_3.py. Results: docs/model_v2_13_5.md.
+"""
+
+import argparse
+import json
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+import optuna
+import pandas as pd
+from scipy.spatial import cKDTree
+from sklearn.model_selection import GroupKFold
+from xgboost import XGBRegressor
+
+from slopeaware.dataset import generation
+from slopeaware.dataset import integrated_generation as ig
+from slopeaware.dataset.features import FULL_SCHEMA, SPATIAL
+from slopeaware.dataset.kinematics import GEOMETRY, KINEMATIC
+from slopeaware.dataset.schema import CATEGORIES
+from slopeaware.dataset.v2_windows import load_windows
+from slopeaware.experimental import route_simulation as rs
+from slopeaware.experimental import signals, snow_resistance
+from slopeaware.experimental.friction_need import NAMES, SNOW, friction_need
+from slopeaware.friction.mixed_surface import contact_indices
+from slopeaware.friction.parameters import DIRECTIONS
+from slopeaware.ml import frozen
+from slopeaware.ml import v2 as ex
+from slopeaware.ml.dataset import COLUMNS
+from slopeaware.pipeline import model as mi
+from slopeaware.research import live_routes
+from slopeaware.risk import monte_carlo
+from slopeaware.surface.local import COMPACT, CURVES, RUNS, local_features
+from slopeaware.vehicle.speed_profile import DRIVERS
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = ROOT / "configs/experimental/dataset_phys_exp2_v2.json"
+DATA = ROOT / "data/datasets/phys_exp2_v2"
+AUDIT = ROOT / "data/experiments/ice_discrepancy_13_3"
+STORE = ROOT / "data/benchmarks/routes"
+OUT = ROOT / "data/experiments/model_v2_13_5"
+NEEDS = OUT / "needs.csv"
+MODEL = ROOT / "data/models/model_v2_13_5.json"
+REPEATED = (  # say nothing that other inputs do not (Phase 10C.3C)
+    "avg_grade_pct",
+    "elevation_gain_m",
+    "elevation_loss_m",
+    "total_abs_heading_change_deg",
+    "stop_sign_count",
+    "uphill_stop_count",
+    "downhill_stop_count",
+    "transmission",
+)
+INPUTS = [
+    *NAMES,
+    "tire_type",
+    "traction_device",
+    "vehicle_type",
+    "drivetrain",
+    "speed_kmh",
+    "estimated_surface_temperature_c",
+    "asphalt_ratio",
+    "gravel_ratio",
+    "dirt_ratio",
+]
+LIGHTS = 8  # runs per window with traffic lights, each with its own red and green ones
+
+
+# --- inputs -------------------------------------------------------------------------------------
+
+
+def need(vehicle, geometry, profile, surface, states, red, density):
+    """`friction_need` where the vehicle also stops at the lights that are `red`."""
+    stops = sorted({*(surface.stop_locations_m or ()), *red})
+    surface = replace(surface, stop_locations_m=tuple(stops))
+    clearance_mm = rs.config(2000)["presets"][vehicle["vehicle_type"]][1]
+    driver = DRIVERS["typical"]
+    return friction_need(vehicle, geometry, profile, surface, states, driver, density, clearance_mm)
+
+
+def row_needs(task):
+    """The needs of the training rows of one road, with their lights and their snow density."""
+    cfg, rows, road = task
+    out = []
+    for row in rows:
+        prepared = generation.prepare_features(cfg, row, road, features=lambda *_: None)
+        _, density = snow_resistance.density_draw(SNOW, row["simulation_seed"])
+        red = signals.active(cfg["signals"], row)
+        found = need(row, *road[:2], *prepared[2:4], red, density)
+        out.append({"scenario_id": row["scenario_id"]} | found)
+    return out
+
+
+def data(args):
+    print(ig.generate(ig.load(CONFIG), args.workers))
+
+
+def needs(args):
+    cfg = ig.load(CONFIG)
+    plan, roads = ig.build_plan(cfg | {"screening_cache": [str(DATA)]}, OUT, args.workers)
+    rows = {}
+    for row in plan:
+        rows.setdefault(row["road_id"], []).append(row)
+    tasks = [(cfg, found, roads[road]) for road, found in rows.items()]
+    with ProcessPoolExecutor(args.workers) as pool:
+        found = [x for part in pool.map(row_needs, tasks, chunksize=8) for x in part]
+    pd.DataFrame(found).to_csv(NEEDS, index=False)
+
+
+# --- benchmark ----------------------------------------------------------------------------------
+
+
+def as_row(case, seed):
+    """The parts of a plan row that the simulator reads from a case."""
+    return case["vehicle"] | dict(
+        road_id=case["unit"], geometry_hash=case["unit"], vehicle_id="v", simulation_seed=seed,
+        length_m=float(case["ph"].profile.distance_m[-1]),
+        signal_positions=json.dumps(list(case["info"].get("signal_positions_m") or ())),
+    )  # fmt: skip
+
+
+def simulated(task):
+    """phys-exp2 as the app runs it: the exceedance of one case, None if it cannot tell."""
+    case, seed, trials = task
+    ph, density = case["ph"], ("typical", rs.DENSITY["typical"])
+    cfg = rs.config(2000) | dict(samples=trials, minimum_evaluable=int(0.9 * trials))
+    row = as_row(case, seed)
+    out = rs.run_window((cfg, row, ph.geometry, ph.profile, ph.surface, ph.states, ph.end, density))
+    return out["rates"]["route"] if out["quality"] == "eligible" else None
+
+
+def described(task):
+    """The inputs of one case, by the functions the training data used: one row per seed, which
+    decides the traffic lights that are red."""
+    case, seeds = task
+    ph, v = case["ph"], case["vehicle"]
+    x = mi.inputs([(0, ph)], ph.end).drop(columns=["_unknown_state_share", *v]).iloc[0].to_dict()
+    x |= v | local_features(ph.surface, ph.profile, ph.geometry, ph.states)
+    x |= mi.window_kinematics(ph, v["speed_kmh"], DRIVERS["typical"])
+    road = (ph.geometry, ph.profile, ph.surface, ph.states)
+    reds = [signals.active("sig-exp1", as_row(case, seed)) for seed in seeds]
+    return [x | need(v, *road, red, rs.DENSITY["typical"]) for red in reds]
+
+
+def drawn(rng):
+    """A vehicle without a traction device, drawn at random."""
+    choices = dict(
+        vehicle_type=list(rs.config(500)["presets"]),
+        drivetrain=["fwd", "rwd", "awd", "four_wd"],
+        tire_type=["summer", "all_season", "all_weather", "winter", "studded_winter"],
+        speed_kmh=[10.0, 20.0, 30.0, 40.0],
+    )
+    v = {k: rng.choice(values).item() for k, values in choices.items()}
+    return v | dict(traction_device="none", transmission="automatic")
+
+
+def recorded(groups):
+    """Every window of the recorded routes in the weather recorded with it, with a vehicle each."""
+    rng, out = np.random.default_rng(1305), []
+    for road, _, views in pd.read_pickle(AUDIT / "replays.pkl"):
+        for view in (v for v in views if v.startswith("recorded")):
+            for w, ph in views[view]:
+                case = dict(set="recorded weather", road=road, group=groups[road], surface=view)
+                n, v = len(out), drawn(rng)
+                out.append(case | dict(ph=ph, info=w.info, vehicle=v, unit=f"r{n}", seed=n))
+    return out
+
+
+def compared(cases, places=300, vehicles=6):
+    """Windows of the audit's controlled surfaces, each with several vehicles."""
+    rng = np.random.default_rng(1306)
+    found = [c for c in cases if c["set"] == "controlled"]
+    chosen = [found[i] for i in rng.choice(len(found), places, replace=False)]
+    return [
+        c | dict(set="vehicles", unit=f"v{n}", vehicle=drawn(rng))
+        for n, c in enumerate(chosen)
+        for _ in range(vehicles)
+    ]
+
+
+def benchmark(args):
+    """The cases of the ice audit, and every window of the recorded routes in the recorded
+    weather, with inputs and true values. None of their roads is used for training."""
+    cases, runs = (pd.read_pickle(AUDIT / f"{name}.pkl") for name in ("cases", "runs"))
+    cases += recorded({c["road"]: c["group"] for c in cases}) + compared(cases)
+    lit = {i for i, c in enumerate(cases) if c["info"].get("signal_positions_m")}
+    seeds = [
+        [c["seed"] + 10**6 * k for k in range(LIGHTS if i in lit else 1)]
+        for i, c in enumerate(cases)
+    ]
+    # The audit already simulated its cases; those with lights are repeated for their mean.
+    todo = [i for i in range(len(cases)) if i in lit or i >= len(runs)]
+    tasks = [(cases[i], s, 500 if i in lit else 2000) for i in todo for s in seeds[i]]
+    with ProcessPoolExecutor(args.workers) as pool:
+        rows = list(pool.map(described, zip(cases, seeds), chunksize=32))
+        found = np.array(list(pool.map(simulated, tasks, chunksize=16)), float)
+    x = pd.DataFrame([r for part in rows for r in part])
+    x.index = np.repeat(np.arange(len(cases)), [len(s) for s in seeds])
+    y = np.r_[runs.app_route, np.full(len(cases) - len(runs), np.nan)]
+    y[todo] = pd.Series(found).groupby(np.repeat(todo, [len(seeds[i]) for i in todo])).mean()
+    keys = ("set", "road", "group", "unit", "surface")
+    meta = pd.DataFrame([{k: c[k] for k in keys} for c in cases]).assign(y=y)
+    meta["v1"] = frozen_values(x[~x.index.duplicated()])
+    pd.to_pickle((x, meta), OUT / "benchmark.pkl")
+    print(meta.groupby("set").y.agg(["size", "count", "mean"]))
+    print("same as the audit:", np.allclose(meta.v1[: len(runs)], runs.model))
+
+
+def frozen_values(x):
+    predictor, _, _ = frozen.release()
+    return predictor.predict_batch(x[[*COLUMNS, *SPATIAL]]).prediction_clipped.to_numpy()
+
+
+# --- training -----------------------------------------------------------------------------------
+
+
+def old_inputs():
+    """The 117 inputs of Phase 10C.3C, for comparison."""
+    _, _, used = ex.release_spec()
+    every = (*used, *COMPACT, *CURVES, *RUNS, *GEOMETRY, *KINEMATIC)
+    return [c for c in every if c not in (*ex.DYNAMIC_DROPPED, *REPEATED) and "30m" not in c]
+
+
+def load(split):
+    """Eligible rows without the windows that share road with a benchmark route."""
+    meta = pd.read_csv(DATA / "metadata.csv", index_col="scenario_id", low_memory=False)
+    keep = meta.quality.eq("eligible") & meta.split.eq(split) & ~meta.geometry_id.isin(near())
+    m = meta[keep]
+    f, k, local, needed = (
+        pd.read_csv(path, index_col="scenario_id").loc[m.index]
+        for path in (*(DATA / f"{n}.csv" for n in ("features", "kinematics", "local")), NEEDS)
+    )
+    x = ex.model_inputs(f[list(FULL_SCHEMA)]).join([local, k, needed])
+    y = pd.read_csv(DATA / f"labels_{split}.csv", index_col="scenario_id").loc[m.index, ex.TARGET]
+    return x, y, m.assign(group=np.where(m.source.eq("real"), m.region.astype(str), m.road_id))
+
+
+def matrix(x, columns):
+    """The model's table: numbers, NaN where a value is missing, and categories."""
+    kinds = {c: "category" if c in CATEGORIES else float for c in columns}
+    return x[columns].astype(kinds)
+
+
+def fit(x, y, columns, params, **kw):
+    model = XGBRegressor(
+        objective="reg:logistic", enable_categorical=True, random_state=0, n_jobs=6, **params
+    )
+    return model.fit(matrix(x, columns), y, **kw)
+
+
+def predict(model, x, columns):
+    """The exceedance of every case: the mean over the rows it has."""
+    p = np.clip(model.predict(matrix(x, columns)), 0, 1)
+    return pd.Series(p, x.index).groupby(level=0, sort=False).mean()
+
+
+def tune(args):
+    """The settings with the smallest error on folds of whole training roads."""
+    x, y, m = load("train")
+    folds = list(GroupKFold(3).split(x, groups=m.group))
+    release, _, _ = ex.release_spec()
+
+    def error(trial):
+        params = dict(
+            max_depth=trial.suggest_int("max_depth", 7, 14),
+            learning_rate=trial.suggest_float("learning_rate", 0.02, 0.15, log=True),
+            min_child_weight=trial.suggest_float("min_child_weight", 0.1, 10, log=True),
+            subsample=trial.suggest_float("subsample", 0.5, 1),
+            colsample_bynode=trial.suggest_float("colsample_bynode", 0.3, 1),
+            reg_lambda=trial.suggest_float("reg_lambda", 0.01, 10, log=True),
+            max_bin=trial.suggest_categorical("max_bin", [256, 1024]),
+        )
+        errors, trees = [], []
+        for n, (a, b) in enumerate(folds):
+            held = x.iloc[b], y.iloc[b]
+            model = fit(
+                x.iloc[a], y.iloc[a], INPUTS,
+                params | dict(n_estimators=4000, early_stopping_rounds=50),
+                eval_set=[(matrix(held[0], INPUTS), held[1])], verbose=False,
+            )  # fmt: skip
+            errors.append((predict(model, held[0], INPUTS) - held[1]).abs().mean())
+            trees.append(model.best_iteration + 1)
+            trial.report(np.mean(errors), n)
+            if trial.should_prune():
+                raise optuna.TrialPruned
+        trial.set_user_attr("n_estimators", round(np.mean(trees)))
+        return np.mean(errors)
+
+    study = optuna.create_study(
+        sampler=optuna.samplers.TPESampler(seed=0),
+        pruner=optuna.pruners.MedianPruner(n_startup_trials=5),
+    )
+    known = ("max_depth", "learning_rate", "min_child_weight", "subsample", "reg_lambda")
+    study.enqueue_trial({k: release[k] for k in known} | dict(colsample_bynode=1.0, max_bin=256))
+    study.optimize(error, n_trials=args.trials)
+    best = study.best_trial
+    (OUT / "params.json").write_text(json.dumps(best.params | best.user_attrs, indent=1))
+    study.trials_dataframe().to_csv(OUT / "trials.csv", index=False)
+    print(best.value, best.params | best.user_attrs)
+
+
+def train(args):
+    """The candidate, and two steps on the way to it for comparison."""
+    x, y, _ = load("train")
+    held, _, _ = load("validation")
+    cases, meta = pd.read_pickle(OUT / "benchmark.pkl")
+    release, _, _ = ex.release_spec()
+    tuned = json.loads((OUT / "params.json").read_text())
+    found = {"v1.0": (frozen_values(held), meta.v1.to_numpy())}
+    for name, columns, params in (
+        ("new labels", old_inputs(), release),
+        ("new inputs", INPUTS, release),
+        ("candidate", INPUTS, tuned),
+    ):
+        model = fit(x, y, columns, params)
+        found[name] = [predict(model, data, columns).to_numpy() for data in (held, cases)]
+    model.save_model(MODEL)
+    pd.to_pickle(found, OUT / "predictions.pkl")
+
+
+def report(args):
+    """Every model against phys-exp2: on validation roads, and on the benchmark by group."""
+    found = pd.read_pickle(OUT / "predictions.pkl")
+    x, y, m = load("validation")
+    cases, meta = pd.read_pickle(OUT / "benchmark.pkl")
+    vehicle = cases[~cases.index.duplicated()][["tire_type", "traction_device"]]
+    meta = meta.join(vehicle)
+    known = meta.y.notna()
+    for title, truth, groups, n in (
+        ("Validation roads", y, m.group, 0),
+        ("Benchmark", meta.y[known], meta.group[known], 1),
+    ):
+        values = {k: v[1][known] if n else v[0] for k, v in found.items()}
+        table = pd.DataFrame({k: ex.metrics(truth, v) for k, v in values.items()}).T
+        last = [*values][-1]
+        pairs = [(last, k) for k in values if k != last]
+        spread = ex.bootstrap(truth, values, groups, pairs).set_index("model")
+        print(f"\n## {title}\n\n{table.round(4).to_string()}\n\n{spread.round(4).to_string()}")
+    errors = pd.DataFrame({k: np.abs(v[1] - meta.y) for k, v in found.items()})[known]
+    pairs = meta.assign(sim=meta.y, **{k: v[1] for k, v in found.items()})
+    pairs = pairs[known & meta.set.eq("vehicles")]
+    order = pd.DataFrame({k: ex.ordering(pairs, k, "unit") for k in found}, ["share", "pairs"])
+    print(f"\n## Pairs of vehicles on one road in the simulator's order\n\n{order.round(3)}")
+    runs = pd.read_pickle(AUDIT / "runs.pkl")
+    own = (runs.model - runs.train_route).abs().mean()
+    print(f"\nv1.0 against the simulator it was trained on, on the audit's cases: {own:.3f}")
+    for by in ("set", "surface", "tire_type", "traction_device"):
+        mean = errors.groupby(meta[by][known]).mean()
+        print(f"\n## Benchmark by {by}\n\n{mean.assign(n=meta[by][known].value_counts()).round(3)}")
+
+
+def even_draws(intervals, config, groups=None, ranks=12):
+    """In place of the simulator's random tires: an even grid over the grip level and, where an
+    interval has more than one contact, over the contact."""
+    level, rank = np.meshgrid(
+        *((np.arange(n) + 0.5) / n for n in (config.n_samples // ranks, ranks))
+    )
+    level, rank = level.ravel(), rank.ravel()
+    out = np.empty((len(level), len(intervals), len(DIRECTIONS)))
+    for i, (section, contacts) in enumerate(zip(intervals, groups or [()] * len(intervals))):
+        which = contact_indices(contacts, rank) if contacts else np.zeros(len(level), int)
+        estimates = [c.estimate for c in contacts] or [section.estimate]
+        bands = [[getattr(estimate, d) for d in DIRECTIONS] for estimate in estimates]
+        low, high = (
+            np.array([[getattr(b, edge) for b in row] for row in bands], float)[which]
+            for edge in ("lower_bound", "upper_bound")
+        )
+        out[:, i] = low + (high - low) * level[:, None]
+    for a in range(0, len(out), config.batch_size):
+        yield out[a : a + config.batch_size]
+
+
+def direct(args):
+    """How close one even pass over the grip levels comes to the simulator, without any model."""
+    cases = pd.read_pickle(AUDIT / "cases.pkl")[::20]
+    truth = pd.read_pickle(AUDIT / "runs.pkl").app_route[::20].to_numpy()
+    config = rs.config
+    with (
+        mock.patch.object(monte_carlo, "_tire_draws", even_draws),
+        mock.patch.object(rs, "config", lambda n: config(n) | {"uncertainty": "none"}),
+    ):
+        found = [
+            np.nan if c["info"].get("signal_positions_m") else simulated((c, c["seed"], 1200))
+            for c in cases
+        ]
+    error = pd.Series(np.array(found, float) - truth).abs().dropna()
+    print(error.describe().round(4))
+    noise = 0.8 * np.sqrt(truth * (1 - truth) / 2000)[error.index]
+    print(f"mean random error of the simulator itself: {noise.mean():.4f}")
+
+
+def near(limit_m=15.0):
+    """Training windows that come within `limit_m` of a road of the benchmark routes."""
+    path = OUT / "near.json"
+    if path.exists():
+        return json.loads(path.read_text())
+    scale = 6371e3 * np.pi / 180 * np.array([1.0, np.cos(np.radians(43.0))])
+    points = [m["source"]["points"] for m in live_routes.routes(None).values()]
+    tracks = [json.loads(p.read_text()) for p in STORE.glob("*/route.json")]
+    roads = [np.c_[p.lat, p.lon] for p in points] + [np.c_[t["lat"], t["lon"]] for t in tracks]
+    roads = [densified(r * scale) for r in roads]
+    tree = cKDTree(np.concatenate(roads))
+    cfg = json.loads((ROOT / "configs/dataset_v2_dynamic_50k.json").read_text())
+    out = []
+    for tag, tier in (("", cfg), *((f"{t['name']}-", t) for t in cfg["tiers"])):
+        for w in load_windows([ROOT / f for f in tier["real_folders"]], True):
+            at = np.c_[w["lat"], w["lon"]] * scale
+            if np.isfinite(tree.query(at, distance_upper_bound=limit_m)[0]).any():
+                out.append(tag + w["id"])
+    path.write_text(json.dumps(out))
+    return out
+
+
+def densified(p, step_m=10.0):
+    """The points of a line, at most `step_m` apart."""
+    d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    at = np.arange(0, d[-1], step_m)
+    return np.c_[np.interp(at, d, p[:, 0]), np.interp(at, d, p[:, 1])]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    p.add_argument(
+        "step", choices=("data", "needs", "benchmark", "tune", "train", "report", "direct")
+    )
+    p.add_argument("--workers", type=int, default=6)
+    p.add_argument("--trials", type=int, default=40, help="settings tried by tune")
+    args = p.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    globals()[args.step](args)
+
+
+if __name__ == "__main__":
+    main()

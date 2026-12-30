@@ -46,6 +46,7 @@ work; the [research log](research_log.md) summarizes them.
 | [v2_dynamic_20k_10c3a.md](v2_dynamic_20k_10c3a.md), [v2_dynamic_50k_10c3b.md](v2_dynamic_50k_10c3b.md) | 20,000 and 50,000 configurations with dynamic speed |
 | [feature_selection_10c3c.md](feature_selection_10c3c.md) | Feature selection and long-route coverage |
 | [ml_reliability_10c4b.md](ml_reliability_10c4b.md) | Reliability and generalization |
+| [model_v2_13_5.md](model_v2_13_5.md) | A Model V2 candidate trained on the app's simulator |
 
 ## Simulator physics
 
