@@ -2,11 +2,13 @@ import { ChevronDown, ChevronRight, Flag, Mountain, Snowflake, Spline, Thermomet
 import type { ReactNode } from "react";
 import { routeHighlights, SHARP_RADIUS_M, STEEP_PCT } from "../lib/coverage";
 import type { RequestState } from "../hooks/useRequest";
-import { grade, label, pct, rateText, share } from "../lib/format";
+import { grade, km, known, label, lengthText, pct, rate, rateText, share, span } from "../lib/format";
 import type { Coverage, SimulationResult } from "../services/types";
 import { severityOf } from "../services/analysis";
 import type { Conditions, RouteAnalysis, Severity } from "../types";
 import { modelHeadline, StatusPill, type ModelState } from "./ModelCard";
+import type { OnFocusRange } from "./Coverage";
+import { around, KIND } from "./Physics";
 import { EstimateBadge, InDetailSection, SEVERITY_CLASS, SeverityDot, SimBadge, Skeleton } from "./ui";
 
 /** A section of detail that starts closed; its header says enough to skip it. */
@@ -33,6 +35,7 @@ export function DetailSection({ title, summary, badge, defaultOpen = false, open
 /** The weather description without its temperature, for places that show the temperature already. */
 export const weatherWords = (c: Conditions) => c.description.replace(/ at -?\d+ °C$/, "");
 
+const AMBER = "rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] leading-snug text-amber-900 ring-1 ring-amber-200";
 const TONE: Record<Severity, string> = {
   low: "bg-teal-50 text-teal-900 ring-teal-200",
   moderate: "bg-amber-50 text-amber-900 ring-amber-200",
@@ -68,15 +71,15 @@ function Fact({ icon, label: name, value, sub }: { icon: ReactNode; label: strin
   );
 }
 
-/** The first vehicle's rate on the part of the route the simulator can judge. */
+/** The first vehicle's length over a limit on the part of the route the simulator can judge. */
 function SimulatedHeadline({ simulated }: { simulated: RequestState<SimulationResult> }) {
   if (simulated.status === "loading") return <Skeleton className="h-9 w-24" />;
   const first = simulated.status === "ready" ? simulated.data.results[0] : null;
-  const text = rateText(first?.route.route);
+  const text = lengthText(first);
   return (
     <div className="text-right">
-      {text === "—" ? <div className="text-[13px] font-semibold leading-tight text-slate-500">No result</div> : <div className="text-[22px] font-semibold leading-none tabular-nums text-navy">{text}</div>}
-      {first && <div className="mt-1 whitespace-nowrap text-[11px] text-slate-500">on {share(first.coverage.share)} of the route</div>}
+      {text === "—" ? <div className="text-[13px] font-semibold leading-tight text-slate-500">No result</div> : <div className="whitespace-nowrap text-[22px] font-semibold leading-none tabular-nums text-navy">{text}</div>}
+      {first && <div className="mt-1 whitespace-nowrap text-[11px] text-slate-500">of {km(first.coverage.simulatedM)}</div>}
     </div>
   );
 }
@@ -114,7 +117,7 @@ function Headline({ analysis, model }: { analysis: RouteAnalysis; model?: ModelS
 }
 
 /** The few things to know before driving, with everything else in the sections below. */
-export function TripSummary({ analysis, model, simulated, assumed, coverage, onSelectSegment, onApproach }: { analysis: RouteAnalysis; model?: ModelState; simulated?: RequestState<SimulationResult>; assumed?: boolean; coverage?: Coverage | null; onSelectSegment: (id: number) => void; onApproach?: () => void }) {
+export function TripSummary({ analysis, model, simulated, assumed, coverage, onSelectSegment, onFocusRange, onApproach }: { analysis: RouteAnalysis; model?: ModelState; simulated?: RequestState<SimulationResult>; assumed?: boolean; coverage?: Coverage | null; onSelectSegment: (id: number) => void; onFocusRange?: OnFocusRange; onApproach?: () => void }) {
   const s = analysis.summary;
   const v = verdict(analysis);
   const c = analysis.weather.conditions;
@@ -138,6 +141,12 @@ export function TripSummary({ analysis, model, simulated, assumed, coverage, onS
   const byModel = coverage ? (coverage.classes.supported?.share ?? 0) + (coverage.classes.limited?.share ?? 0) : null;
   const judged = simulated && coverage ? coverage.classes.physics.share : byModel;
   const hotspot = analysis.estimate ? [...analysis.segments].sort((a, b) => b.score - a.score)[0] : null;
+  const first = simulated?.status === "ready" ? simulated.data.results[0] : null;
+  const critical = first?.critical[0];
+  const deep = first?.route.clearance;
+  const hardest = critical
+    ? { ...critical, severity: critical.rate >= 0.5 ? ("high" as const) : ("moderate" as const), text: `${KIND[critical.kind]} · over the limit in ${rate(critical.rate)} of cases`, show: () => onFocusRange?.(...around(critical)) }
+    : hotspot && { ...hotspot, text: `${grade(hotspot.maxGradePct)} grade · ice on ${pct(hotspot.iceCoverage)}`, show: () => onSelectSegment(hotspot.id) };
   const headline = simulated ? simulated.status !== "idle" : model ? model.status !== "idle" : !!analysis.estimate;
   const estimateBadge = simulated ? <SimBadge>Physics simulator</SimBadge> : model ? <SimBadge>Model v1.0</SimBadge> : analysis.estimate ? <SimBadge>Demo heuristic</SimBadge> : null;
 
@@ -163,7 +172,7 @@ export function TripSummary({ analysis, model, simulated, assumed, coverage, onS
               <div className="flex items-center gap-1.5 text-[13px] font-semibold text-navy">
                 Simulated exceedance {estimateBadge}
               </div>
-              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">Share of simulated {simulated ? "cases" : "trials"} over a vehicle limit. Not a crash probability.</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{simulated ? "Expected distance over a vehicle limit" : "Share of simulated trials over a vehicle limit"}. Not a crash probability.</p>
             </div>
             {simulated ? <SimulatedHeadline simulated={simulated} /> : <Headline analysis={analysis} model={model} />}
           </div>
@@ -200,7 +209,7 @@ export function TripSummary({ analysis, model, simulated, assumed, coverage, onS
         )}
 
         {(analysed < 0.999 || (judged !== null && judged < 0.999)) && (
-          <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] leading-snug text-amber-900 ring-1 ring-amber-200">
+          <p className={AMBER}>
             {analysed < 0.999 && `Full analysis on ${share(analysed)} of the route. `}
             {judged !== null && judged < 0.999 && `The ${simulated ? "simulator" : "model"} has a value on ${share(judged)} of the route. `}
             {!simulated && !!coverage?.classes.physics?.m && `Another ${share(coverage.classes.physics.share)} was simulated instead. `}
@@ -209,20 +218,20 @@ export function TripSummary({ analysis, model, simulated, assumed, coverage, onS
           </p>
         )}
 
-        {hotspot && (
+        {(known(deep) ?? 0) >= 0.05 && (
+          <p className={AMBER}>The snow is deeper than the car's ground clearance somewhere in {rateText(deep)} of cases. The distance above does not count this.</p>
+        )}
+
+        {hardest && (
           <button
             type="button"
-            onClick={() => onSelectSegment(hotspot.id)}
+            onClick={hardest.show}
             className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left ring-1 ring-slate-200 transition hover:bg-canvas"
           >
-            <SeverityDot severity={hotspot.severity} />
+            <SeverityDot severity={hardest.severity} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[12px] font-medium text-navy">
-                Hardest stretch: km {(hotspot.startM / 1000).toFixed(1)}–{(hotspot.endM / 1000).toFixed(1)}
-              </span>
-              <span className="block text-[11px] text-slate-500">
-                {grade(hotspot.maxGradePct)} grade · ice on {pct(hotspot.iceCoverage)}
-              </span>
+              <span className="block text-[12px] font-medium text-navy">Hardest stretch: km {span(hardest.startM, hardest.endM)}</span>
+              <span className="block text-[11px] text-slate-500">{hardest.text}</span>
             </span>
             <span className="text-[11px] font-medium text-primary">Show</span>
             <ChevronRight size={14} className="text-primary" aria-hidden />

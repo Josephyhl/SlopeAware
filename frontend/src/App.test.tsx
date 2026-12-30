@@ -260,8 +260,9 @@ describe("App in live mode", () => {
         physics: "phys-exp2", distance_m: 12408, limitations: [],
         results: vehicles.map((v) => ({
           vehicle: { vehicle_type: v.vehicleType, drivetrain: v.drivetrain, tire_type: v.tireType, traction_device: v.tractionDevice, transmission: v.transmission, speed_kmh: v.speedKmh },
-          route: { route: cases(v.tireType === "winter" ? 0.21 : 0.64), traction: cases(0.05) },
-          largest: {}, critical: [], length: { exceeded_m: 600, share: 0.05, at_least: false }, mapped_share: 0, lights: 0, compute_s: 1,
+          route: { route: cases(v.tireType === "winter" ? 0.21 : 0.64), traction: cases(0.05), clearance: cases(v.tireType === "winter" ? 0 : 0.3) },
+          largest: {}, critical: [{ kind: "hill_start", rate: 0.9, start_m: 12100, end_m: 12100, peak_m: 12100 }],
+          length: { exceeded_m: v.tireType === "winter" ? 210 : 1640, share: 0.05, at_least: v.tireType === "studded_winter" }, mapped_share: 0, lights: 0, compute_s: 1,
           coverage: { simulated_m: 12008, share: 0.968, sections: [{ start_m: 12008, end_m: 12408, status: "unsupported", reasons: ["No friction data"] }] },
           windows: [
             ...(instead ? [] : [{ start_m: 0, end_m: 10008, status: "simulated", reason: null, rate: 0.64, text: null }]),
@@ -353,9 +354,11 @@ describe("App in live mode", () => {
     render(<App services={createLiveServices()} />);
     await plan(user);
     await user.click(screen.getByRole("button", { name: /analyze route/i }));
-    const summary = (await screen.findByText("on 97% of the route", undefined, { timeout: 4000 })).closest("section")!;
+    const summary = (await screen.findByText("of 12.0 km", undefined, { timeout: 4000 })).closest("section")!;
     expect(summary).toHaveTextContent("Physics simulator");
-    expect(summary).toHaveTextContent("64%");
+    expect(summary).toHaveTextContent("1.64 km");
+    expect(within(summary).getByRole("button", { name: /Hardest stretch: km 12\.10Hill start · over the limit in 90% of cases/ })).toBeInTheDocument();
+    expect(summary).toHaveTextContent("ground clearance somewhere in 30% of cases");
     expect(summary).toHaveTextContent("The simulator has a value on 97% of the route.");
     expect(screen.getByRole("radio", { name: "Physics simulator" })).toHaveAttribute("aria-checked", "true");
     const coverage = screen.getByRole("heading", { name: "Data coverage" }).closest("details")!;
@@ -368,13 +371,14 @@ describe("App in live mode", () => {
     // Another vehicle is simulated by itself, on the same analysis.
     await user.click(screen.getByRole("button", { name: /SUV/ }));
     await user.selectOptions(screen.getByLabelText("Tires"), "winter");
-    await waitFor(() => expect(summary).toHaveTextContent("21%"), { timeout: 3000 });
+    await waitFor(() => expect(summary).toHaveTextContent("210 m"), { timeout: 3000 });
+    expect(summary).not.toHaveTextContent("ground clearance");
 
     await user.click(screen.getByRole("button", { name: "Compare" }));
-    expect(await screen.findByRole("button", { name: "AWD / 4WD with Winter tires: 21% (your setup)" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "AWD / 4WD with Winter tires: 210 m (your setup)" }, { timeout: 3000 })).toBeInTheDocument();
     expect(sent().at(-1).vehicles).toHaveLength(12);
-    await user.click(screen.getByRole("radio", { name: "Length" }));
-    expect(screen.getByRole("button", { name: "FWD with All-season tires: 5%" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "FWD with All-season tires: 1.64 km" })).toHaveTextContent("+1.43 km");
+    expect(screen.getByRole("button", { name: "FWD with Studded winter tires: ≥ 1.64 km" })).not.toHaveTextContent("+");
     expect(calls.filter((c) => c === "POST /api/analysis")).toHaveLength(1);
   });
 

@@ -1,7 +1,7 @@
 import { AlertTriangle, Loader2, Plus, X } from "lucide-react";
 import type { Simulation } from "../hooks/useSimulation";
 import { known, label, lengthText, rate, rateText, share, span } from "../lib/format";
-import type { SimCategory, SimCondition, SimDensity, SimProgress, SimSection, SimulationResult, SimVehicleResult } from "../services/types";
+import type { SimCategory, SimCondition, SimCritical, SimDensity, SimProgress, SimSection, SimulationResult, SimVehicleResult } from "../services/types";
 import { scenarioLabel } from "./ModelCard";
 import { VEHICLE_OPTIONS, VehicleSelect, vehicleSummary } from "./Planner";
 import { Bar, Chips, Segmented, Select } from "./ui";
@@ -28,6 +28,7 @@ export const SCENARIOS = ["typical", "none", "plowed_1h", "plowed_3h", "plowed_6
 const DENSITY_LABEL: Record<SimDensity, string> = { light: "Light (80 kg/m³)", typical: "Typical (125 kg/m³)", dense: "Dense (200 kg/m³)" };
 
 const ROWS: { key: SimCategory; label: string }[] = [
+  { key: "route", label: "Any limit" },
   { key: "traction", label: "Traction" },
   { key: "hill_start", label: "Hill start" },
   { key: "braking", label: "Braking" },
@@ -36,8 +37,10 @@ const ROWS: { key: SimCategory; label: string }[] = [
   { key: "clearance", label: "Snow clearance" },
   { key: "no_finite_stop", label: "Cannot stop on grade" },
 ];
-const KIND: Record<string, string> = { traction: "Traction", braking: "Braking", cornering: "Cornering", combined: "Combined grip", hill_start: "Hill start" };
+export const KIND: Record<SimCritical["kind"], string> = { traction: "Traction", braking: "Braking", cornering: "Cornering", combined: "Combined grip", hill_start: "Hill start" };
 
+/** A critical section with some road around it, for the map. */
+export const around = (c: SimCritical) => [Math.max(0, c.startM - 150), c.endM + 150] as const;
 const range = (a: number, b: number) => `km ${span(a, b)}`;
 const barColor = (r: number) => (r >= 0.5 ? "bg-red-500" : r >= 0.1 ? "bg-amber-500" : "bg-primary");
 
@@ -48,7 +51,7 @@ export default function PhysicsPanel({ sim, assumed, customEvents, onFocusRange 
   return (
     <div className="space-y-3" data-testid="physics-panel">
       <p className="text-[11.5px] leading-snug text-slate-500">
-        Vehicle physics on this route's real roads. Tire grip, snow drag and red lights are only known as ranges: a result is the share of these cases in which a vehicle limit is exceeded, not a crash or accessibility probability.
+        Vehicle physics on this route's real roads. Tire grip, snow drag and red lights are only known as ranges: a rate is the share of these cases in which a vehicle limit is exceeded and a length their average, not a crash or accessibility probability.
       </p>
 
       <div className="space-y-2">
@@ -185,16 +188,15 @@ function whyNot(r: SimVehicleResult, s: SimSection) {
 
 function Results({ result, assumed, onFocusRange }: { result: SimulationResult; assumed: boolean; onFocusRange?: (a: number, b: number) => void }) {
   const first = result.results[0];
-  const route = first.route.route;
   const unsupported = first.coverage.sections.filter((s) => s.status === "unsupported");
   return (
     <div className="space-y-3 border-t border-slate-100 pt-3" data-testid="physics-results">
       {assumed && <p className="text-[11px] text-slate-600">Rests on what you assumed about the road.</p>}
       <div className="flex items-end justify-between gap-3">
         <div>
-          <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Any limit exceeded</div>
-          <div className="text-[30px] font-semibold leading-none tabular-nums text-navy">{rateText(route)}</div>
-          <div className="mt-1 text-[11px] text-slate-500">of cases</div>
+          <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Over a vehicle limit</div>
+          <div className="text-[30px] font-semibold leading-none tabular-nums text-navy">{lengthText(first)}</div>
+          <div className="mt-1 text-[11px] text-slate-500">expected{first.length && `, ${rate(first.length.share)} of simulated road`}</div>
         </div>
         <div className="text-right">
           <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Simulated</div>
@@ -202,13 +204,6 @@ function Results({ result, assumed, onFocusRange }: { result: SimulationResult; 
           <div className="text-[11px] text-slate-500">of the route</div>
         </div>
       </div>
-
-      {first.length && (
-        <p className="rounded-lg bg-canvas px-2.5 py-1.5 text-[12px] text-slate-600 ring-1 ring-slate-200/70">
-          Expected length over a limit: <span className="font-semibold tabular-nums text-navy">{lengthText(first)}</span>
-          {` (${rate(first.length.share)} of simulated road)`}
-        </p>
-      )}
 
       {result.results.length > 1 ? <Comparison result={result} /> : <Categories r={first} />}
 
@@ -218,7 +213,7 @@ function Results({ result, assumed, onFocusRange }: { result: SimulationResult; 
           <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200/80">
             {first.critical.map((c) => (
               <li key={`${c.kind}${c.startM}`}>
-                <button type="button" onClick={() => onFocusRange?.(Math.max(0, c.startM - 150), c.endM + 150)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-canvas">
+                <button type="button" onClick={() => onFocusRange?.(...around(c))} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-canvas">
                   <span className={`h-2 w-2 shrink-0 rounded-full ${c.rate >= 0.5 ? "bg-red-500" : "bg-amber-500"}`} aria-hidden />
                   <span className="flex-1 text-slate-600">
                     <span className="font-medium text-navy">{range(c.startM, c.endM)}</span> · {KIND[c.kind]}

@@ -324,7 +324,7 @@ export function AnalysisBody({
       )}
       <AccessAlert analysis={analysis} />
       {engineSwitch}
-      <TripSummary analysis={analysis} simulated={simulated} assumed={assumed} model={model && speedMode === "dynamic" ? { status: "idle" } : model} coverage={judged?.coverage} onSelectSegment={onSelectSegment} onApproach={approach?.length ? () => showApproach(approach[0]) : undefined} />
+      <TripSummary analysis={analysis} simulated={simulated} assumed={assumed} model={model && speedMode === "dynamic" ? { status: "idle" } : model} coverage={judged?.coverage} onSelectSegment={onSelectSegment} onFocusRange={onFocusRange} onApproach={approach?.length ? () => showApproach(approach[0]) : undefined} />
 
       {!!approach?.length && (
         <div ref={approachSection}>
