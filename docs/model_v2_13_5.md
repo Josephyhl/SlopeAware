@@ -6,13 +6,14 @@ experiment: the app still uses v1.0, and nothing in `artifacts` changed.
 
 - **Accuracy.** The mean error against phys-exp2 is 0.8 points on roads kept out of training and 1.5 points
   on the benchmark of icy, snowy and recorded roads. v1.0 is 22 points away on both. Most of that gap is the
-  older physics v1.0 was trained with, not a poor fit.
+  older physics v1.0 was trained with, not a poor fit. A test made after every choice was final confirms
+  the 0.8 points.
 - **Comparing vehicles.** On the same road it puts 99 % of vehicle pairs in the simulator's order, v1.0 82 %.
 - **Fewer inputs.** 51 instead of 84. Most of them are new: the friction the vehicle needs on each kind of
   surface.
-- **No model is needed for this.** With the same inputs the simulator's result can be calculated directly in
-  3.5 ms, as exactly as the simulator repeats itself ([below](#the-result-can-be-calculated)). That is the
-  better next step for the app.
+- **No model is needed for this.** With the same inputs all of the simulator's results can be calculated
+  directly in 2 ms, as exactly as the simulator repeats itself ([below](#the-result-can-be-calculated)). That
+  is the better next step for the app.
 - **Not validated.** All of this is agreement with a simulator. No route result was ever compared with what
   happened to a vehicle.
 
@@ -67,6 +68,10 @@ every case here, also where the app withholds it.
 | Bare ice, −12 °C | 21.0 | 0.9 | | Packed snow | 19.1 | **6.7** |
 | Dry | 2.5 | 0.1 | | Packed snow on ice | 24.0 | **4.4** |
 
+- **Test on new data.** The choice of inputs had looked at the validation roads and the benchmark. So the
+  validation plan was drawn once more with another seed when the candidate was finished, and used once: 500 new
+  generated roads (2,710 cases, error 0.8 points, v1.0 22.6) and new weather and vehicles on the recorded
+  validation roads (3,899 cases, 0.8 points, v1.0 20.3). No case is off by 25 points or more, against 32 % with v1.0.
 - **Like for like.** v1.0 is 5.0 points from its own training simulator on the audit's cases. The candidate is 1.6
   points from its own.
 - **Packed snow** is not in the training data, because the surface model never compacts snow. In the app it
@@ -87,14 +92,24 @@ mean of five models (0.01 points better).
 
 The need is exact, and the grip of a tire is a range from which the simulator draws evenly. The share of trials
 over a limit is then the share of that range below the need. `calculated` in the
-[script](../scripts/models/model_v2_13_5.py) works it out from the needs and the friction table, with every other
-assumption at its central value and without the simulator. On 1,228 cases of the audit:
+[script](../scripts/models/model_v2_13_5.py) works it out for every place on the road, with every other
+assumption at its central value and without the simulator. That also gives the single limits and the length of
+road over a limit. Against 2,000 trials of the simulator:
 
-| | Difference from the simulator (2,000 trials) | Time per window and vehicle |
-|---|---|---|
-| Calculation | 0.32 points, at most 4.8 | 3.5 ms |
-| The simulator's own random error | 0.30 points | 116 ms (51 ms with 500 trials) |
-| Candidate | 1.6 points | 1 ms |
+| | Cases | Mean difference, points | Largest | The simulator's own random error |
+|---|---|---|---|---|
+| Any limit, single windows of the audit | 1,280 | 0.31 | 4.7 | 0.29 |
+| – climbing | 1,248 | 0.30 | 3.2 | 0.28 |
+| – braking | 1,190 | 0.19 | 3.0 | 0.18 |
+| – cornering | 1,175 | 0.15 | 2.5 | 0.16 |
+| – starting on a hill | 436 | 0.26 | 3.7 | 0.22 |
+| Any limit, windows with traffic lights | 453 | 0.19 | 3.0 | 0.20 |
+| Any limit anywhere on a whole recorded route | 168 | 0.17 | 2.1 | 0.15 |
+
+The length over a limit differs by 2 m on average, at most by 39 m. The route values are for three random vehicles
+per route and weather; 34 of the 168 are neither 0 nor 1. The calculation takes about 2 ms per window and
+vehicle, the simulator 51 ms with 500 trials and 116 ms with 2,000. The candidate is off by 1.6 points on the
+audit's cases.
 
 A model can only approach what the calculation gives exactly. The candidate remains useful as a check, and
 where predictions for many thousands of cases are needed at once.
@@ -105,15 +120,16 @@ where predictions for many thousands of cases are needed at once.
   [The ice audit](ice_discrepancy_13_3.md) lists what is measured and what is not.
 - It must be trained again when that physics changes, because its needs come from the same vehicle model.
 - The settings were chosen on training roads only. The choice of inputs also looked at the validation roads and
-  the benchmark, so these are not untouched test data. Reserved test labels were not read.
+  the benchmark; only the test on new data is untouched, and its recorded roads are the validation roads.
+  Reserved test labels were not read.
 - It has no rules yet for where it may be used. Unknown surfaces have no need and get no prediction.
 
 ## To decide
 
 1. **Recommended: calculate instead of drawing.** Replace the random trials of the app's simulator by this
-   calculation. A route with 300 windows would take about a second, so the app could judge every stretch with
-   phys-exp2 and would not need a model for this number. The simulator's other results (length over a limit,
-   single limits, intervals of uncertainty) would have to be calculated too or dropped, so it needs approval.
+   calculation. A route with 300 windows would take less than a second, so the app could judge every stretch
+   with phys-exp2 and would not need a model for this number. The intervals of uncertainty in the app describe
+   random draws and would go, so it needs approval.
 2. **Or use the candidate in the app** in place of v1.0. That needs its own rules of applicability, a
    release with a model card, and changed texts.
 3. **Or keep v1.0** with the rules of Phases 13.1 to 13.4.
@@ -127,9 +143,10 @@ python scripts/models/model_v2_13_5.py benchmark
 python scripts/models/model_v2_13_5.py tune
 python scripts/models/model_v2_13_5.py train
 python scripts/models/model_v2_13_5.py report
+python scripts/models/model_v2_13_5.py fresh
 python scripts/models/model_v2_13_5.py direct
 ```
 
 On an Apple M1 Pro: 90 minutes for the data and 19 for the needs, both while other programs were running,
-then 2, 40, 1, 0.2 and 0.4 minutes. Data, benchmark and model stay outside Git. The benchmark needs the output of
+then 2, 40, 1, 0.2, 7 and 6 minutes. Data, benchmark and model stay outside Git. The benchmark needs the output of
 [the audit's script](../scripts/benchmarks/ice_discrepancy_13_3.py).

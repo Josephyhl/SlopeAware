@@ -102,6 +102,7 @@ def along(vehicle, geometry, profile, surface, states, driver, density, clearanc
     start = np.maximum(slope + ROLLING + snow[at_stop] + accel, 0) / driven(slope, accel)
 
     return {
+        "length": np.diff(d),
         "at": at,  # the interval of the surface
         "drive": drive,
         "slow": slow,
