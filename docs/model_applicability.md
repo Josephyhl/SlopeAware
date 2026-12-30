@@ -296,6 +296,7 @@ friction, taken from vehicle tests ([ice_friction_10c6b2.md](ice_friction_10c6b2
 assumed ratio for chains and socks: with the older ice friction it gives 4 % too. This is not specific
 to chains. Without a device the three values are 82, 43 and 40 %, with socks 80, 31 and 14 %. On ice
 the model repeats the higher friction it was trained with, which no applicability rule can detect.
+[Phase 13.3](ice_discrepancy_13_3.md) compares the three methods on more roads and kinds of ice.
 
 ## Not shown
 

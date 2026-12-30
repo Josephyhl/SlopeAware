@@ -32,8 +32,8 @@ the grid cells do not match the road elevation.
 
 The frozen model inherits all of this and adds its own error. Its window error on real routes is
 about three times its synthetic test error. On ice it follows the friction of its training data, which
-is higher than vehicle tests show: about half the exceedance of the app's simulator on 18 icy windows
-([details](model_applicability.md#snow-chains-and-socks-on-ice)). Gravel or dirt without snow, and snow
+is higher than vehicle tests show: 21 points below the app's simulator on bare ice at the same speed, and
+lower on wet ice than on cold ice ([details](ice_discrepancy_13_3.md)). Gravel or dirt without snow, and snow
 chains on ice without snow, get no model value, because no training road had them. Other
 [untrained combinations](model_applicability.md#other-combinations-absent-from-training) are not
 stopped. It assumes one steady speed, and it is withheld on junctions, wide arterials, very steep or

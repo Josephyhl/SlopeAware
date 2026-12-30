@@ -722,3 +722,7 @@ The report is [docs/physics_simulator_demo_10c6e.md](physics_simulator_demo_10c6
 ## Physics architecture (Phase 11D)
 
 The label path takes one explicit, immutable `Physics` object instead of runtime patches. Dataset generation, the Monte Carlo and the live route simulator all pass it. Every experimental version is built with a pure `extend`, and the old `applied()` blocks remain as context-local forms for historical scripts. Numerical baselines for every physics version match bit for bit, and a concurrency test runs different physics in parallel threads. See [docs/physics_architecture_11d.md](physics_architecture_11d.md).
+
+## Ice discrepancy audit (Phase 13.3)
+
+The frozen model, its training simulator and phys-exp2 were compared on 10,478 matched icy and control cases. On bare ice the model is within 6–7 points of its training simulator but 21 points below phys-exp2 at the same speed. The causes are the ice friction and, on wet ice, the contact rules, not the model or its training coverage. Vehicle tests support the newer braking friction better; most other ice values stay assumed. No model value on bare ice or on any ice above −1 °C is recommended, not implemented. See [docs/ice_discrepancy_13_3.md](ice_discrepancy_13_3.md).

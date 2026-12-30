@@ -28,13 +28,15 @@ at its commit:
 
 ## benchmarks
 
-Measure how long an analysis takes. Routes are recorded once and replayed offline.
+Measure how long an analysis takes, and how its methods differ. Routes are recorded once and replayed
+offline.
 
 | Script | Purpose |
 | --- | --- |
 | [route_performance](benchmarks/route_performance.py) | Record routes, then measure, profile and compare their analysis offline |
 | [stress_api](benchmarks/stress_api.py) | Load, cancellation, provider failures, expiry and leaks of the HTTP API, offline |
 | [page_performance.mjs](benchmarks/page_performance.mjs) | Measure the built page against a recorded route in Chromium |
+| [ice_discrepancy_13_3](benchmarks/ice_discrepancy_13_3.py) | Compare the frozen model, its training simulator and the app's simulator on icy roads |
 
 ## datasets
 
