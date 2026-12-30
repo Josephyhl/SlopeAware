@@ -730,3 +730,7 @@ The frozen model, its training simulator and phys-exp2 were compared on 10,478 m
 ## Model V2 candidate (Phase 13.5)
 
 A model with 51 inputs was trained on 89,149 configurations labelled by phys-exp2, the app's simulator. Its main inputs are new: the friction the vehicle needs on each kind of surface, which decides a simulated trial almost alone. The mean error against phys-exp2 is 0.8 points on validation roads and 1.5 on the benchmark; v1.0, trained on the older simulator, is 22 points away on both. With the same needs the simulator's results, also those of whole routes, can be calculated directly within its own random error, so a calculation is recommended over a model. The app is unchanged. See [docs/model_v2_13_5.md](model_v2_13_5.md).
+
+## Simulator without random trials (Phase 13.6)
+
+The app's phys-exp2 results are calculated instead of drawn. One draw sets the grip in a trial, so the share of trials over a limit is the share of the grip range below the need; snow, mixed contacts and traffic lights are spread over fixed scenarios. Single windows differ from 2,000 trials by 0.2–0.3 points on average, whole routes by 0.16, about the trials' own random error, and a window takes 2–6 ms instead of about 130. The number of trials, the 95 % intervals, the process pool and the limit of 100 windows are gone, and traffic lights no longer turn red in the same trials everywhere. The physics and the default model v1.0 are unchanged. See [docs/direct_calculation_13_6.md](direct_calculation_13_6.md).

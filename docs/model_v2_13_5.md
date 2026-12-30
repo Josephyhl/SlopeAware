@@ -91,8 +91,8 @@ mean of five models (0.01 points better).
 ## The result can be calculated
 
 The need is exact, and the grip of a tire is a range from which the simulator draws evenly. The share of trials
-over a limit is then the share of that range below the need. `calculated` in the
-[script](../scripts/models/model_v2_13_5.py) works it out for every place on the road, with every other
+over a limit is then the share of that range below the need. A first version, since replaced by
+[the calculation of Phase 13.6](direct_calculation_13_6.md), works it out for every place on the road, with every other
 assumption at its central value and without the simulator. That also gives the single limits and the length of
 road over a limit. Against 2,000 trials of the simulator:
 
@@ -126,6 +126,8 @@ where predictions for many thousands of cases are needed at once.
 
 ## To decide
 
+The first option was chosen and is done in [Phase 13.6](direct_calculation_13_6.md).
+
 1. **Recommended: calculate instead of drawing.** Replace the random trials of the app's simulator by this
    calculation. A route with 300 windows would take less than a second, so the app could judge every stretch
    with phys-exp2 and would not need a model for this number. The intervals of uncertainty in the app describe
@@ -144,9 +146,8 @@ python scripts/models/model_v2_13_5.py tune
 python scripts/models/model_v2_13_5.py train
 python scripts/models/model_v2_13_5.py report
 python scripts/models/model_v2_13_5.py fresh
-python scripts/models/model_v2_13_5.py direct
 ```
 
 On an Apple M1 Pro: 90 minutes for the data and 19 for the needs, both while other programs were running,
-then 2, 40, 1, 0.2, 7 and 6 minutes. Data, benchmark and model stay outside Git. The benchmark needs the output of
+then 2, 40, 1, 0.2 and 7 minutes. Data, benchmark and model stay outside Git. The benchmark needs the output of
 [the audit's script](../scripts/benchmarks/ice_discrepancy_13_3.py).

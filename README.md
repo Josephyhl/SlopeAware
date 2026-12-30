@@ -1,6 +1,6 @@
 # SlopeAware
 
-SlopeAware analyzes winter driving routes in mountainous terrain. For a route in the United States, it combines elevation, road attributes and weather, reconstructs snow and ice on the road, and shows where steep grades, sharp curves and stops coincide with them. A physics-based Monte Carlo simulator, and a machine learning model trained to imitate it, estimate how often a given vehicle would exceed a traction, braking, cornering, hill-start or clearance limit.
+SlopeAware analyzes winter driving routes in mountainous terrain. For a route in the United States, it combines elevation, road attributes and weather, reconstructs snow and ice on the road, and shows where steep grades, sharp curves and stops coincide with them. A physics-based simulator, and a machine learning model trained to imitate an earlier version of it, estimate how often a given vehicle would exceed a traction, braking, cornering, hill-start or clearance limit.
 
 ![SlopeAware offline demo: a route near Stowe, Vermont, colored by estimated demand, with trip details and an elevation profile](frontend/screenshots/desktop-analysis.jpg)
 
@@ -13,7 +13,7 @@ SlopeAware analyzes winter driving routes in mountainous terrain. For a route in
 - **Live route analysis** for US routes up to 500 km: OSRM routing, USGS elevation (1 m lidar where available), OpenStreetMap road attributes, and forecasts from the National Weather Service and Open-Meteo.
 - **Road surface reconstruction** from the hourly weather history: snow, ice and water on the road under several plowing scenarios.
 - **ML estimates** for up to 24 vehicles at once, with checks that withhold the result when a road lies outside the training data.
-- **Physics simulator** (experimental) that runs 500 or 2,000 Monte Carlo trials per road window for up to four vehicles.
+- **Physics simulator** (experimental) for up to four vehicles, which calculates the share of the possible tire grip that is too low, at every place on the road.
 - **Map-based interface** with elevation, grade, snow and ice profiles, segment details, vehicle comparison and an offline demo.
 
 ## Architecture
@@ -25,7 +25,7 @@ flowchart LR
     EXT["OSRM, OpenStreetMap,<br/>USGS, NWS,<br/>Open-Meteo, VTrans"] --> P
     P --> S["Road surface<br/>model"]
     S --> ML["XGBoost<br/>surrogate v1.0"]
-    S --> MC["Monte Carlo<br/>simulator"]
+    S --> MC["Physics<br/>simulator"]
     MC -. "training data" .-> ML
 ```
 

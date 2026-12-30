@@ -54,6 +54,7 @@ work; the [research log](research_log.md) summarizes them.
 |---|---|
 | [surface_model.md](surface_model.md), [friction_model.md](friction_model.md), [snow_resistance.md](snow_resistance.md), [vehicle_dynamics.md](vehicle_dynamics.md) | The base models |
 | [accessibility_targets.md](accessibility_targets.md) | Constraints and Monte Carlo targets |
+| [direct_calculation_13_6.md](direct_calculation_13_6.md) | How the app calculates the simulator's results without random trials |
 | [physics_verification_10c4a.md](physics_verification_10c4a.md) | Independent verification from first principles |
 | [unpaved_friction_10c22.md](unpaved_friction_10c22.md) | Unpaved road friction |
 | [friction_evidence_10c6a.md](friction_evidence_10c6a.md), [label_sensitivity_10c6a.md](label_sensitivity_10c6a.md), [label_v3_pilot_10c6a1.md](label_v3_pilot_10c6a1.md) | Friction evidence and label rules |

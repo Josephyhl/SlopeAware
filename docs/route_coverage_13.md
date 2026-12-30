@@ -54,7 +54,8 @@ app never used it for a gap.
 All model values have limited confidence. Only the "Model" columns are model coverage. "Depends on
 material" holds results under each material the road could have, not a result for the road.
 
-The app simulates 100 windows by itself, those nearest the destination first. Only Providence →
+The app simulated 100 windows by itself, those nearest the destination first; since
+[Phase 13.6](direct_calculation_13_6.md) it simulates all of them. Only Providence →
 Adirondacks has more (179), and the table shows it after the rest was requested. Its 100 km without
 a result are 91 km of road without any surface tag, half of it under up to 107 cm of forecast snow,
 and 9 km of deep snow where too few trials could be evaluated. The forecast is real: 72 cm in 14
