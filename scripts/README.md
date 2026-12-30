@@ -77,6 +77,7 @@ Train, evaluate, diagnose and plot the ML models.
 | [ml_reliability_10c4b](models/ml_reliability_10c4b.py) | Phase 10C.4B: reliability of the experimental xgb_dyn model |
 | [model_diagnostics](models/model_diagnostics.py) | Phase 10C.1: where the v1.0 model and the simulator disagree |
 | [model_validation](models/model_validation.py) | Phase 10B: v1.0 model against the simulator on five real routes |
+| [model_v2_13_5](models/model_v2_13_5.py) | Phase 13.5: a Model V2 candidate trained on the app's simulator |
 | [optimize_models](models/optimize_models.py) | Optuna hyperparameter search |
 | [plot_dynamic_50k](models/plot_dynamic_50k.py) | Phase 10C.3B figures |
 | [plot_final](models/plot_final.py) | Phase 8A figures |

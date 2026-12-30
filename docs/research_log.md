@@ -726,3 +726,7 @@ The label path takes one explicit, immutable `Physics` object instead of runtime
 ## Ice discrepancy audit (Phase 13.3)
 
 The frozen model, its training simulator and phys-exp2 were compared on 10,478 matched icy and control cases. On bare ice the model is within 6–7 points of its training simulator but 21 points below phys-exp2 at the same speed. The causes are the ice friction and, on wet ice, the contact rules, not the model or its training coverage. Vehicle tests support the newer braking friction better; most other ice values stay assumed. No model value on bare ice or on any ice above −1 °C was recommended; Phase 13.4 implements it. See [docs/ice_discrepancy_13_3.md](ice_discrepancy_13_3.md).
+
+## Model V2 candidate (Phase 13.5)
+
+A model with 51 inputs was trained on 89,149 configurations labelled by phys-exp2, the app's simulator. Its main inputs are new: the friction the vehicle needs on each kind of surface, which decides a simulated trial almost alone. The mean error against phys-exp2 is 0.8 points on validation roads and 1.5 on the benchmark; v1.0, trained on the older simulator, is 22 points away on both. With the same needs the simulator's results, also those of whole routes, can be calculated directly within its own random error, so a calculation is recommended over a model. The app is unchanged. See [docs/model_v2_13_5.md](model_v2_13_5.md).
