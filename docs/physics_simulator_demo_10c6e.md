@@ -23,7 +23,7 @@ The simulator's section offers the following.
 
 | Control | Options |
 |---|---|
-| Road surface | **From weather**: the reconstructed surface, with a maintenance scenario (none, plowed 1/3/6/12 h before, or the user's own events) and a fresh-snow density class. **Choose a condition**: dry, wet, fresh snow (depth 1–40 cm, density 60–300 kg/m³), packed snow, ice, wet ice or slush, on the whole route |
+| Road surface | **From weather**: the reconstructed surface, with a maintenance scenario ([usual maintenance](treated_roads_13_9.md) by default since Phase 13.9, none, plowed 1/3/6/12 h before, or the user's own events) and a fresh-snow density class. **Choose a condition**: dry, wet, fresh snow (depth 1–40 cm, density 60–300 kg/m³), packed snow, ice, wet ice or slush, on the whole route |
 | Vehicles | The planner's vehicle (type, drivetrain, tyres, traction device, transmission, speed), plus up to three more for comparison. The Compare tab runs every drivetrain with four tire types on the same surface |
 
 **Results:**

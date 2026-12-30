@@ -21,9 +21,11 @@ surface on bridges and in tunnels.
 
 The surface reconstruction is uncalibrated: it has been compared with public road sensors (Phase
 10C.4C) but not tuned to them, so its ranges are scenario ranges, not confidence intervals, and on
-maintained roads it overstates snow and ice. The version behind the frozen model drains water at 0.5
+maintained roads it overstates snow and ice. The simulator's default, [usual
+maintenance](treated_roads_13_9.md), roughly halves these false alarms on Vermont state highways, misses more of the real
+ice, and is untested on other roads. The version behind the frozen model drains water at 0.5
 per hour, so heavy rain leaves films of 10–25 mm, deeper than the 9.37 mm in the training data; a
-later drainage law gives thinner films ([10C.5B](surface_water_10c5b.md)) but is not used by v1.0. The model has no longwave radiation, conduction,
+later drainage law gives thinner films ([10C.5B](surface_water_10c5b.md)) but is not used by v1.0. That version has no longwave radiation, conduction,
 traffic or salt chemistry, so sunshine can melt snow below freezing and the 0.5 mm of water retained
 after rain refreezes into ice overnight. One ERA5 cell covers the whole route for past events, and
 the grid cells do not match the road elevation.
