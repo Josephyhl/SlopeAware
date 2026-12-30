@@ -1,4 +1,4 @@
-"""Experimental road-surface water exchange (Phase 10C.5B). Not used by the application.
+"""Experimental road-surface water exchange (Phase 10C.5B), for treated roads.
 
 Vapour exchange between the road stores and the air, by the bulk transfer used for sensible
 heat (Lewis analogy, Le = 1):

@@ -6,23 +6,27 @@ import numpy as np
 import pandas as pd
 
 from ..surface import reconstruction as rc
+from ..surface import treated
 from .model import model_states
 
 
-def _unit_runs(om, nws, valid, hours, events, departure):
-    """Scenario runs for one unit: Open-Meteo throughout, and NWS for hours after `valid`.
-
-    Also the frozen model's surface states at the departure hour, per provider.
-    """
-    start, end = hours[0], hours[-1]
-    om = om.assign(source="open_meteo")
-    forcings = {"open_meteo": rc.forcing(om)}
+def _weather(om, nws, valid):
+    """One unit's weather by provider: Open-Meteo throughout, and NWS for hours after `valid`."""
+    out = {"open_meteo": om.assign(source="open_meteo")}
     future = nws.index > valid
     if future.any() and nws.loc[future, "temperature_c"].notna().any():
-        mixed = pd.concat([om.loc[~future], nws.loc[future].assign(source="nws")])
-        forcings["nws"] = rc.forcing(mixed, solar=om.shortwave_radiation_w_m2)
+        mixed = pd.concat([out["open_meteo"].loc[~future], nws.loc[future].assign(source="nws")])
+        out["nws"] = mixed.assign(shortwave_radiation_w_m2=om.shortwave_radiation_w_m2)
+    return out
+
+
+def _unit_runs(weather, hours, events, departure):
+    """Scenario runs for one unit, and the frozen model's surface states at the departure hour,
+    per provider."""
+    start, end = hours[0], hours[-1]
     out, model = {}, {}
-    for provider, f in forcings.items():
+    for provider, df in weather.items():
+        f = rc.forcing(df)
         model[provider] = model_states(f, departure, events)
         runs = rc.scenarios(f, start, end)
         if events is not None and len(events):
@@ -32,10 +36,21 @@ def _unit_runs(om, nws, valid, hours, events, departure):
             frame.attrs = {}
         rc.mask_spin_up(runs.values(), start)
         out[provider] = {k: rc.run_json(fr) for k, fr in runs.items()}
-    # Without an NWS forecast both choices show the Open-Meteo runs; the fixture says so.
-    out.setdefault("nws", out["open_meteo"])
-    model.setdefault("nws", model["open_meteo"])
     return out, model
+
+
+def _add_treated(weather, elevations, hours, departure, runs, model):
+    """Add the runs of plowed and of salted roads to those of every unit and provider."""
+    keys = [(u, provider) for u, by in weather.items() for provider in by]
+    found = treated.runs(
+        [weather[u][p] for u, p in keys], [elevations[u] for u, _ in keys], hours.get_loc(departure)
+    )
+    for (u, provider), frames in zip(keys, found):
+        model[u][provider]["treated"] = {
+            k: fr.attrs.pop("states").get(departure) for k, fr in frames.items()
+        }
+        rc.mask_spin_up(frames.values(), hours[0])
+        runs[u][provider] |= {k: rc.run_json(fr) for k, fr in frames.items()}
 
 
 def surface(ctx, frames, points, road_rows, valid, events, departure, pool: Executor | None = None):
@@ -46,9 +61,8 @@ def surface(ctx, frames, points, road_rows, valid, events, departure, pool: Exec
     first = {u: unit_of.index(u) for u in range(len(keys))}
     hours = frames[0][1].index
     departure = pd.Timestamp(departure).floor("h")
-    jobs = {
-        u: (frames[i][1], frames[i][2], valid, hours, events, departure) for u, i in first.items()
-    }
+    weather = {u: _weather(*frames[i][1:], valid) for u, i in first.items()}
+    jobs = {u: (w, hours, events, departure) for u, w in weather.items()}
     runs, model = {}, {}
     if pool is None:
         for n, (u, args) in enumerate(jobs.items(), 1):
@@ -64,6 +78,11 @@ def surface(ctx, frames, points, road_rows, valid, events, departure, pool: Exec
                 ctx.check()
             runs[u], model[u] = fut.result()
             ctx.progress("surface", n / len(jobs))
+    elevations = {u: samples[i]["open_meteo_grid_elevation_m"] for u, i in first.items()}
+    _add_treated(weather, elevations, hours, departure, runs, model)
+    for by in (*runs.values(), *model.values()):
+        # Without an NWS forecast both choices show the Open-Meteo runs; the fixture says so.
+        by.setdefault("nws", by["open_meteo"])
 
     cuts = sorted(
         {r["start_m"] for r in road_rows}
@@ -71,16 +90,18 @@ def surface(ctx, frames, points, road_rows, valid, events, departure, pool: Exec
         | set(d[np.flatnonzero(np.diff(route_unit)) + 1])
         | {float(d[-1])}
     )
-    bridge_at = [(r["start_m"], r["end_m"]) for r in road_rows if r["bridge"]]
+    row_starts = [r["start_m"] for r in road_rows]
     intervals = []
     for a, b in zip(cuts[:-1], cuts[1:]):
         mid = (a + b) / 2
+        row = road_rows[max(0, int(np.searchsorted(row_starts, mid, side="right")) - 1)]
         intervals.append(
             {
                 "startM": float(a),
                 "endM": float(b),
                 "unit": int(route_unit[min(np.searchsorted(d, mid), len(d) - 1)]),
-                "bridge": any(s <= mid < e for s, e in bridge_at),
+                "bridge": row["bridge"],
+                "treatment": treated.treatment(row) if "winter" in row else None,
             }
         )
     custom = []

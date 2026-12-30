@@ -1,4 +1,4 @@
-"""Experimental pavement temperature model (Phase 10C.5A). Not used by the application.
+"""Experimental pavement temperature model (Phase 10C.5A). The app uses it for treated roads.
 
 A surface energy balance over a 1-D conduction column, vectorised over independent runs
 (axis 0). Each process can be switched off; with all of them off it reproduces the production

@@ -14,6 +14,7 @@ from ..elevation.terrain import (
 )
 from ..roads.access import osm_private
 from ..roads.features import forward_grade
+from ..surface.treated import SALT_G_M2
 from ..terrain.features import run_bounds
 from ..terrain.profile import RoadProfile
 from .weather import clean
@@ -185,10 +186,15 @@ def _states(surface, start, total, hour):
             (a, b, i.get("hour", hour), surface["runs"].get(str(i["unit"]), {}).get(provider))
             for a, b, i in rows
         ]
-        names = next((list(r) for *_, r in runs if r), None)
+        names = next((r.keys() - set(SALT_G_M2) for *_, r in runs if r), None)
         if names is None:
             continue
-        out[provider] = {n: _range(surface["conditions"], runs, n) for n in names}
+        out[provider] = {n: _range(surface["conditions"], runs, n) for n in sorted(names)}
+        usual = [
+            (a, b, h, r and {"typical": r[i.get("treatment") or "none"]})
+            for (a, b, h, r), (*_, i) in zip(runs, rows)
+        ]
+        out[provider]["typical"] = _range(surface["conditions"], usual, "typical")
     return out or None
 
 

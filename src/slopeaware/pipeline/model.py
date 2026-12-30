@@ -21,6 +21,7 @@ from ..roads.route_attributes import ROAD_TYPES, carriageway
 from ..roads.surface import SurfaceMaterial
 from ..surface import reconstruction as rc
 from ..surface.maintenance import MaintenanceEvent
+from ..surface.treated import treatment
 from ..terrain.curvature import point_curvature
 from ..terrain.features import interval_grades, run_bounds
 from ..terrain.geometry import RoadGeometry
@@ -31,6 +32,8 @@ from ..vehicle.speed_profile import road_profile
 WINDOW_M = 1950.0
 HISTORY_H = 48  # large_v1 history_hours, dry start
 SCENARIOS = ("none", *(f"plowed_{k}h" for k in rc.PLOW_HOURS))
+UNREPORTED = MaintenanceObservation()
+TYPICAL = "typical"  # every road as `treatment` says; for the simulator only
 # OSM polylines are straight between vertices, so a 3-point radius at 5 m spacing measures
 # vertex angles. Positions are smoothed first; 10 m matches the 20 m heading window of the
 # terrain radius, and 5 m and 15 m are kept to show how much the choice matters.
@@ -230,8 +233,9 @@ class Physical:
     unknown_state_share: float
 
 
-def physical(points, frame, z, wins, unit_inputs, end, events):
-    """Yield ((provider, scenario, smoothing_m, window), Physical) for every combination.
+def physical(points, frame, z, wins, unit_inputs, end, events, only=None):
+    """Yield ((provider, scenario, smoothing_m, window), Physical) for every combination, or for
+    the scenario `only`.
 
     Windows without a complete elevation profile are left out."""
     d = points.distance_m
@@ -253,17 +257,23 @@ def physical(points, frame, z, wins, unit_inputs, end, events):
         main_unit = max(set(w.units), key=w.units.count)
         for provider in ("open_meteo", "nws"):
             weather = unit_inputs[main_unit][provider]["weather"]
-            for scenario in unit_inputs[main_unit][provider]["states"]:
-                treated = [r.get("assumed_maintenance") or scenario for r in w.rows]
+            for scenario in [only] if only else unit_inputs[main_unit][provider]["states"]:
+                treated = [
+                    r.get("assumed_maintenance")
+                    or (treatment(r) if scenario == TYPICAL else scenario)
+                    for r in w.rows
+                ]
                 parts = [
-                    _interval(r, p - w.start_m, q - w.start_m, observed[t])
+                    _interval(r, p - w.start_m, q - w.start_m, observed.get(t, UNREPORTED))
                     for p, q, r, t in zip(w.cuts, w.cuts[1:], w.rows, treated)
                 ]
                 surface = SurfaceProfile(float(dw[-1]), tuple(parts), w.stops)
-                states = {
-                    part.start_distance_m: unit_inputs[u][provider]["states"][t]
-                    for part, u, t in zip(surface.intervals, w.units, treated)
-                }
+                states = {}
+                for part, u, t in zip(surface.intervals, w.units, treated):
+                    known = unit_inputs[u][provider]
+                    states[part.start_distance_m] = known[
+                        "states" if t in known["states"] else "treated"
+                    ][t]
                 unknown = sum(
                     p.end_distance_m - p.start_distance_m
                     for p in surface.intervals

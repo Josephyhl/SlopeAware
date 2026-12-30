@@ -111,8 +111,9 @@ def tasks(parts, total, request, only=None):
                 src["units"],
                 p["inputs"]["departure"],
                 src["events"],
+                scenario,
             )
-            if k[0] == provider and k[1] == scenario and k[2] == mi.SMOOTHING_M[0]
+            if k[0] == provider and k[2] == mi.SMOOTHING_M[0]
         }
         for w in own:
             r = shown[w.index]
