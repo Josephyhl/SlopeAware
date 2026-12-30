@@ -130,9 +130,9 @@ class SimVehicle(Vehicle):
 
 class ReconstructedSurface(BaseModel):
     mode: Literal["reconstructed"]
-    scenario: Literal["none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h", "custom"] = (
-        "none"
-    )
+    scenario: Literal[
+        "none", "typical", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h", "custom"
+    ] = "none"
     provider: Literal["open_meteo", "nws"] = "open_meteo"
     density: Literal["light", "typical", "dense"] = "typical"
 

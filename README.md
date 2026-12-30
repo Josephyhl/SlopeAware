@@ -11,7 +11,7 @@ SlopeAware analyzes winter driving routes in mountainous terrain. For a route in
 ## Features
 
 - **Live route analysis** for US routes up to 500 km: OSRM routing, USGS elevation (1 m lidar where available), OpenStreetMap road attributes, and forecasts from the National Weather Service and Open-Meteo.
-- **Road surface reconstruction** from the hourly weather history: snow, ice and water on the road under several plowing scenarios.
+- **Road surface reconstruction** from the hourly weather history: snow, ice and water on the road, plowed and salted as usual or under other scenarios.
 - **Physics simulator** (experimental), the default result: it calculates the share of the possible tire grip that is too low, at every place on the road, and compares twelve combinations of tires and drivetrain.
 - **ML model v1.0**, one click away: it imitates an earlier version of the simulator, with checks that withhold the result when a road lies outside the training data.
 - **Map-based interface** with elevation, grade, snow and ice profiles, segment details, vehicle comparison and an offline demo.
@@ -113,7 +113,7 @@ cd frontend && npm test && npm run typecheck
 ## Limitations
 
 - Friction, snow and vehicle parameters come from published ranges and are not calibrated against real driving.
-- Surface conditions are reconstructed from weather. Actual plowing and salting are unknown, and salt has no effect in the model.
+- Surface conditions are reconstructed from weather. Actual plowing and salting are unknown; the usual treatment is [assumed](docs/treated_roads_13_9.md).
 - The ML model assumes one steady speed of at most 40 km/h, and its error on real roads is about three times its synthetic test error.
 
 Use the results alongside current road reports and local advisories. The full list is in [docs/limitations.md](docs/limitations.md).

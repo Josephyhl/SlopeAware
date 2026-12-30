@@ -24,7 +24,7 @@ const CONDITION_NOTE: Record<SimCondition, string> = {
   wet_ice: "1 mm ice under water at 0 °C",
   slush: "Snow and water at 0 °C",
 };
-export const SCENARIOS = ["none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h"];
+export const SCENARIOS = ["typical", "none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h"];
 const DENSITY_LABEL: Record<SimDensity, string> = { light: "Light (80 kg/m³)", typical: "Typical (125 kg/m³)", dense: "Dense (200 kg/m³)" };
 
 const ROWS: { key: SimCategory; label: string }[] = [
@@ -85,6 +85,12 @@ export default function PhysicsPanel({ sim, assumed, customEvents, onFocusRange 
                 ))}
               </Select>
             </label>
+            {scenario === "typical" && (
+              <p className="col-span-2 text-[11px] leading-snug text-slate-500">
+                Assumed: public roads are plowed every 2 h while it snows, and salted too if paved. Private roads are left as they are. Compared with road sensors on Vermont
+                state highways only.
+              </p>
+            )}
           </div>
         ) : (
           <div className="space-y-2">

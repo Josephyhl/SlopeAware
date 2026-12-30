@@ -1,4 +1,4 @@
-"""Experimental winter maintenance: plowing and road salt (Phase 10C.5C). Not used by the app.
+"""Experimental winter maintenance: plowing and road salt (Phase 10C.5C), for treated roads.
 
 Treatment events arrive as hourly forcing (`plow`: 1 for a pass at the start of the hour;
 `salt_g_m2`: NaCl applied at the start of the hour). They are scenario assumptions, never

@@ -4,7 +4,7 @@ import { label, pct } from "../lib/format";
 import { categoryShare } from "../lib/road";
 import { CONDITION, conditionCategory, fmtRange, MAINTENANCE_LABEL } from "../lib/surface";
 import { formatLocal, utcToZonedInput } from "../lib/time";
-import { coveringAt, estimateAt, intervalAt, jurisdictionOf, maintenanceOptions, scenarios } from "../services/surface";
+import { coveringAt, estimateAt, intervalAt, jurisdictionOf, maintenanceOptions, onRoad, scenarios } from "../services/surface";
 import type { ForecastProvider, Jurisdiction, Maintenance, MaintenanceAssumptions, SurfaceSnapshot } from "../services/types";
 import type { RouteAnalysis } from "../types";
 import { ShareBar } from "./Analysis";
@@ -32,7 +32,7 @@ function placeInfo(analysis: RouteAnalysis, snap: SurfaceSnapshot, forwardM: num
   const road = coveringAt(analysis.road.intervals, d);
   const jurisdiction = jurisdictionOf(road.winter.responsibility);
   const part = intervalAt(snap, forwardM);
-  return { unit: part.unit, hour: part.hour ?? null, jurisdiction, maintenance: analysis.assumptions[jurisdiction], distanceM: d };
+  return { part, unit: part.unit, hour: part.hour ?? null, jurisdiction, maintenance: analysis.assumptions[jurisdiction], distanceM: d };
 }
 
 const fixed = (v: number | null, digits: number) => (v === null ? "–" : v.toFixed(digits));
@@ -84,9 +84,8 @@ function SurfaceBody({
     <section>
       <SectionTitle aside={<EstimateBadge>Reconstructed</EstimateBadge>}>Road surface</SectionTitle>
       <p className="mb-3 text-[11px] leading-snug text-slate-500">
-        Estimated with the single-layer surface model from the hourly weather above, starting from a dry
-        road {snap.minHistoryHours}+ h earlier. Nothing on this road was measured, and
-        maintenance is an assumption you choose.
+        Reconstructed from the hourly weather above, starting from a dry road {snap.minHistoryHours}+ h
+        earlier. Nothing on this road was measured, and maintenance is an assumption you choose.
       </p>
 
       <fieldset className="rounded-xl bg-canvas px-3 py-2.5">
@@ -113,8 +112,8 @@ function SurfaceBody({
         </div>
         <p className="mt-2 text-[11px] leading-snug text-slate-500">
           {vtrans ? "VTrans priority is a service target, not a plowing record." : "No maintenance policy data covers this route."} Unknown shows the range across
-          the scenarios without weighting them. Salt has no modelled effect on freezing, so salting
-          changes nothing here.
+          one pass 1–12 h before and none, without weighting them. Under usual maintenance public roads are plowed while it
+          snows, and salted too if paved; only there does salt have an effect.
         </p>
         {Object.values(analysis.assumptions).includes("custom") && <CustomEvents analysis={analysis} />}
       </fieldset>
@@ -174,7 +173,7 @@ function Timeline({ analysis }: { analysis: RouteAnalysis }) {
   const data = useMemo(
     () =>
       HOURS.map((t, i) => {
-        const e = estimateAt(snap, info.unit, i, info.maintenance, analysis.provider);
+        const e = estimateAt(snap, info.unit, i, onRoad(info.maintenance, info.part), analysis.provider);
         return {
           t,
           snow: e.snowCm,
@@ -183,7 +182,7 @@ function Timeline({ analysis }: { analysis: RouteAnalysis }) {
           iceLow: e.iceRange && e.iceRange[0] !== e.iceRange[1] ? e.iceRange[0] : null,
         };
       }),
-    [snap, HOURS, info.unit, info.maintenance, analysis.provider],
+    [snap, HOURS, info.unit, info.part, info.maintenance, analysis.provider],
   );
   const departure = HOURS[analysis.weather.hourIndex];
   const ticks = HOURS.filter((t) => utcToZonedInput(t, tz).endsWith("T00:00"));
@@ -274,7 +273,7 @@ function ScenarioTable({ analysis }: { analysis: RouteAnalysis }) {
             <tr key={m} className={infos.some((i) => i.maintenance === m) ? "bg-ice/50" : ""}>
               <td className="py-1 text-slate-600">{MAINTENANCE_LABEL[m].replace(" before", "")}</td>
               {infos.map((i, k) => {
-                const e = estimateAt(snap, i.unit, i.hour ?? hour, m, analysis.provider);
+                const e = estimateAt(snap, i.unit, i.hour ?? hour, onRoad(m, i.part), analysis.provider);
                 return (
                   <td key={k} className="pl-2 text-right text-navy">
                     {fixed(e.snowCm, 1)} / {fixed(e.iceMm, 2)}

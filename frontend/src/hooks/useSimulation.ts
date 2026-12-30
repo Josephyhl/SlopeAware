@@ -15,7 +15,7 @@ export interface SimSettings {
   rho: number;
   others: Vehicle[];
 }
-const DEFAULTS: SimSettings = { mode: "reconstructed", scenario: "none", density: "typical", condition: "ice", depth: 10, rho: 120, others: [] };
+const DEFAULTS: SimSettings = { mode: "reconstructed", scenario: "typical", density: "typical", condition: "ice", depth: 10, rho: 120, others: [] };
 
 export interface Simulation {
   settings: SimSettings;

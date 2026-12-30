@@ -1,7 +1,7 @@
 # Winter maintenance and road salt (Phase 10C.5C)
 
-Experimental research. None of this is used by the app, production, the 50k dataset or the ML
-models. Treatment schedules are **assumptions**: no plow or salt record exists for any station.
+Experimental research. None of this is used by the 50k dataset or the ML models; since
+[Phase 13.9](treated_roads_13_9.md) the app's simulator uses it for treated roads. Treatment schedules are **assumptions**: no plow or salt record exists for any station.
 Observations are the RWIS pavement temperatures and the Vermont surface codes. The frozen ML
 model predicts route-level synthetic constraint exceedance. Nothing here is an accident
 probability or a validated safety recommendation.
