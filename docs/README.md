@@ -29,6 +29,7 @@ work; the [research log](research_log.md) summarizes them.
 |---|---|
 | [model_card_v1.md](model_card_v1.md) | Intended use, inputs, test results and known limits |
 | [model_applicability.md](model_applicability.md) | The model on real routes, and agreement with the simulator |
+| [ice_discrepancy_13_3.md](ice_discrepancy_13_3.md) | Ice: why the model and the two simulators disagree, and what to do about it |
 | [model_diagnostics_10c1.md](model_diagnostics_10c1.md) | Why it generalizes poorly to real routes |
 | [route_domain_width.md](route_domain_width.md) | Routes outside the training domain, and road width |
 | [machine_learning.md](machine_learning.md), [model_evaluation.md](model_evaluation.md), [model_optimization.md](model_optimization.md) | First surrogate, evaluation protocol and hyperparameter search |
