@@ -21,8 +21,8 @@ compared with real drives. Agreement between two of them does not make either ri
 - **Tests support the newer braking friction better:** 17 of 23 measured stops within 25 %, against 4 of 23.
   The older table has too much grip in all 23. Traction, cornering, chains, socks and wet ice remain mostly
   assumed in both, and no route result was ever validated.
-- **Recommended, not implemented:** no model value on bare ice, nor on any ice above −1 °C. The app's
-  simulator already answers where the model does not.
+- **Recommended, and in the app since Phase 13.4:** no model value on bare ice, nor on any ice above
+  −1 °C. The app's simulator already answers where the model does not.
 - **Model V2 needs new labels more than more rows.** The open physics questions are
   [below](#what-model-v2-needs).
 
@@ -268,8 +268,9 @@ as experimental as it is today.
 - On wet ice the model moves in the wrong direction. No confidence label repairs that.
 - On colder ice under snow the gap at matched speed is 6 to 9 points, against 4 without ice. No test shows
   which method is closer there, so the model stays, with limited confidence.
-- In the recorded weather no window loses its result. 14 (Open-Meteo) or 38 (NWS) of 751 windows change
-  from the model to the simulator.
+- In the recorded weather no window lost its result with the vehicles drawn here. 14 (Open-Meteo) or 38
+  (NWS) of 751 windows change from the model to the simulator. With the vehicle of the coverage tables one
+  stretch of 1.9 km does lose it ([13.4](route_coverage_13.md#ice-without-snow-on-it-or-near-freezing-134)).
 - The cost appears when a whole route is icy: 19 % of the icy windows have no result instead of 15 %, and
   the longest route needs 298 simulated windows, of which the app runs 100 without being asked.
 
@@ -277,8 +278,9 @@ The smaller step is bare ice only. It leaves the snow-covered ice near 0 °C. A 
 treat an error of the model, not the cause. Withholding all ice also removes the colder snow-covered ice,
 for which the evidence is no better than for snow alone.
 
-The rule makes the app follow the better supported friction. It does not make its values right. It needs
-approval and is not implemented.
+The rule makes the app follow the better supported friction. It does not make its values right. Phase 13.4
+implements it (`overrated_ice` in [frozen.py](../src/slopeaware/ml/frozen.py)). "Today" in the table is
+the app before that.
 
 ## What Model V2 needs
 

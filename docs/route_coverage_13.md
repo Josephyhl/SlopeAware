@@ -106,6 +106,21 @@ The road without a result is almost all without snow or ice, where neither metho
 It did not change. The 100 values withheld were every model value with chains on these routes; the
 4,310 without a device or with socks are identical, and so is their coverage.
 
+### Ice without snow on it, or near freezing (13.4)
+
+The model gives no value there any more ([evidence](ice_discrepancy_13_3.md)). Two of the 16 routes had
+such ice in their recorded weather, Mount Snow and the 15 km gravel route. For the same vehicle without a
+device, all 16 routes:
+
+| km | Model, before → after | Simulator only | None |
+| --- | --- | --- | --- |
+| Open-Meteo weather | 702.6 → 685.3 | 395.0 → 412.3 | 107.3 |
+| NWS weather | 706.1 → 660.2 | 382.5 → 426.6 | 115.4 → 117.3 |
+
+One stretch of 1.9 km on Mount Snow now has no result under NWS weather, because the simulator has no
+friction data for the way this vehicle's tires meet the snow and ice there. Chains are unchanged. With
+socks the model had 2.5 km (Open-Meteo) and 20.8 km (NWS), all now simulated.
+
 ## The final approach
 
 The last kilometre of Boston → driveway: 853 m of confirmed gravel and 147 m of driveway without a

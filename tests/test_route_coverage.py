@@ -94,7 +94,7 @@ def test_missing_elevation_blocks_only_its_own_stretch(dem, tmp_path):  # noqa: 
     assert_accounts_for_all(s["coverage"], total)
     gap = [c for c in s["coverage"]["sections"] if section_estimates.NO_ELEVATION in c["reasons"]]
     assert len(gap) == 1 and 100 < gap[0]["end_m"] - gap[0]["start_m"] < 250
-    assert s["partial"]["covered_m"] > 1000 and s["lower"] is None
+    assert s["partial"]["covered_m"] > 900 and s["lower"] is None  # the rest is ice near freezing
     json_speed = section_estimates.speed(out["model_inputs"], 30.0, driver(), total)
     assert np.isfinite(json_speed["local_kmh"]).all()
 

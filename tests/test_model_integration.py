@@ -206,25 +206,35 @@ def test_gravel_or_dirt_without_snow_is_outside_unless_training_had_it(monkeypat
     assert status(bare) == ("supported", [])
 
 
-def test_chains_on_ice_need_snow_but_socks_do_not(monkeypatch):
-    devices = {("all_season", d) for d in ("snow_chains", "snow_socks")}
-    support = {"combinations": devices, "device_bare_max": 0.0, "device_asphalt_min": 1.0}
-    monkeypatch.setattr(DOM, "attrs", support)
+def test_ice_needs_snow_on_it_and_colder_than_one_degree_below_freezing():
+    ice = {"estimated_icy_ratio": 1.0, "estimated_surface_temperature_c": -5.0}
+    assert status(ice) == ("supported", [])
+    assert status(ice | {"estimated_surface_temperature_c": -1.0})[0] != "outside"
+    for change in (
+        {"estimated_snow_covered_ratio": 0.0},
+        {"estimated_snow_covered_ratio": 0.9},  # some of the ice may lie outside the snow
+        {"estimated_surface_temperature_c": -0.9},
+    ):
+        s, reasons = status(ice | change)
+        assert s == "outside" and reasons[0]["feature"] == "ice"
+        assert status(change | {"estimated_icy_ratio": 0.0})[0] != "outside"
+    # Nothing is said about ice where the surface is unknown.
+    unknown = status(ice | {"_unknown_state_share": 1.0, "estimated_snow_covered_ratio": 0.0})[1]
+    assert [r["feature"] for r in unknown] == ["surface_state"]
 
-    def reasons(device, **states):
-        row = dict.fromkeys(("dry", "wet", "icy", "snow_covered"), 0.0) | states
-        row = {f"estimated_{k}_ratio": v for k, v in row.items()} | {"asphalt_ratio": 1.0}
-        vehicle = VEHICLE | {"traction_device": device}
+
+def test_devices_need_a_covered_asphalt_road(monkeypatch):
+    support = {"combinations": {("all_season", "snow_chains")}, "device_bare_max": 0.0}
+    monkeypatch.setattr(DOM, "attrs", support | {"device_asphalt_min": 1.0})
+
+    def reasons(asphalt=1.0, dry=0.0):
+        row = dict(asphalt_ratio=asphalt, estimated_dry_ratio=dry, estimated_wet_ratio=0.0)
+        vehicle = VEHICLE | {"traction_device": "snow_chains"}
         return [m for _, m in frozen.vehicle_check(vehicle, row, DOM)]
 
-    for snow in (0.0, 0.9):  # no training road had any ice outside the snow
-        [reason] = reasons("snow_chains", icy=1.0, snow_covered=snow)
-        assert "no road in the training dataset" in reason
-    assert reasons("snow_chains", icy=1.0, snow_covered=1.0) == []
-    assert reasons("snow_socks", icy=1.0) == []
-    assert reasons("snow_chains") == []  # an unknown surface is not called ice
-    [bare] = reasons("snow_chains", icy=0.5, dry=0.5)
-    assert "50% is bare" in bare
+    assert reasons() == []
+    assert "50% is bare" in reasons(dry=0.5)[0]
+    assert "on asphalt" in reasons(asphalt=0.5)[0]
 
 
 @needs_release

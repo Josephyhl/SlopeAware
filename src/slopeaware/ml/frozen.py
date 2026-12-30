@@ -150,6 +150,13 @@ def snow_free_unpaved(x):
     return (x["gravel_ratio"] + x["dirt_ratio"] > 0.5) & (x["estimated_snow_covered_ratio"] == 0)
 
 
+def overrated_ice(row):
+    """Whether a window has ice on which the training data had clearly more grip than vehicle
+    tests show: ice without snow on it, or any ice near freezing (docs/ice_discrepancy_13_3.md)."""
+    snow, temperature = row["estimated_snow_covered_ratio"], row["estimated_surface_temperature_c"]
+    return row["estimated_icy_ratio"] > 0 and (snow < 1 - 1e-9 or temperature > -1)
+
+
 def road_limits():
     """What a road alone may not exceed for an estimate, for `pipeline.model.divide`; None if the
     release is not installed."""
@@ -223,6 +230,12 @@ def check(row, info, dom, noticed=None):
             "combination of material and snow"
         )
         add("outside", text, "snow_free_unpaved")
+    elif overrated_ice(row):
+        text = (
+            "Ice without snow on it, or near freezing: vehicle tests show less grip there than "
+            "the model was trained with"
+        )
+        add("outside", text, "ice")
     unknown = info["unknown_material_share"]
     if unknown > 0:
         status = "insufficient" if unknown > MAX_UNKNOWN_MATERIAL else "limited"
@@ -303,17 +316,6 @@ def vehicle_check(v, row, dom):
                 f"{bare:.0%} is bare",
             )
         )
-    elif (
-        device == "snow_chains"
-        and row["estimated_icy_ratio"] > 0
-        and row["estimated_snow_covered_ratio"] < 1 - 1e-9
-    ):
-        # Temporary, until a model is trained on it. Socks lack it too, but the evidence that the
-        # model fails there is mixed (docs/model_applicability.md).
-        text = (
-            "Snow chains on ice without snow: no road in the training dataset had this combination"
-        )
-        out.append(("outside", text))
     if row["asphalt_ratio"] < support["device_asphalt_min"] - 1e-9:
         out.append(("outside", f"{label(device).capitalize()} were only simulated on asphalt"))
     return out

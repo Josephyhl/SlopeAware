@@ -158,7 +158,8 @@ def test_a_settled_window_is_not_judged_again_by_material(unpaved, no_model, mon
 def test_model_and_simulator_results_stay_apart(unpaved):  # noqa: F811
     total = unpaved["sections"]["distance_m"]
     out = fallback.run(unpaved["model_inputs"], total, [], request(), Simulate())
-    by = {s["material"]: s for s in out["conditional"][0]["scenarios"]}
+    # The first stretch has ice near freezing, where the model has no value.
+    by = {s["material"]: s for s in out["conditional"][-1]["scenarios"]}
     for material in ("gravel", "dirt"):
         s = by[material]
         assert s["model"]["status"] == "limited" and 0 <= s["model"]["value"] <= 1
