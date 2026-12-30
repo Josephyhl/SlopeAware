@@ -10,9 +10,9 @@ experiment: the app still uses v1.0, and nothing in `artifacts` changed.
 - **Comparing vehicles.** On the same road it puts 99 % of vehicle pairs in the simulator's order, v1.0 82 %.
 - **Fewer inputs.** 51 instead of 84. Most of them are new: the friction the vehicle needs on each kind of
   surface.
-- **No model is needed for this.** With the same inputs the simulator's result can be calculated directly,
-  as exactly as the simulator itself repeats ([below](#the-result-can-be-calculated)). That is the better
-  next step for the app.
+- **No model is needed for this.** With the same inputs the simulator's result can be calculated directly in
+  3.5 ms, as exactly as the simulator repeats itself ([below](#the-result-can-be-calculated)). That is the
+  better next step for the app.
 - **Not validated.** All of this is agreement with a simulator. No route result was ever compared with what
   happened to a vehicle.
 
@@ -76,8 +76,8 @@ every case here, also where the app withholds it.
 - **More of the same data** helps slowly: twice the rows lower the error by about 13 %.
 - **A steeper need never matters less.** With every need 10 % higher the prediction falls by more than 2 points
   in 0.03 % of the cases.
-- **Speed.** About 1 ms per window and vehicle, nearly all of it for the inputs. The simulator takes 49 ms with
-  500 trials and 113 ms with 2,000.
+- **Speed.** About 1 ms per window and vehicle, nearly all of it for the inputs. The simulator takes 51 ms with
+  500 trials.
 
 Tried and left out: snow density as an input of its own (no effect), constraints that force the prediction to
 rise with the need (worse), a neural network (worse), one model per tire (worse than the final settings) and the
@@ -85,13 +85,19 @@ mean of five models (0.01 points better).
 
 ## The result can be calculated
 
-The need is exact, and the grip of a tire is a range the simulator draws from evenly. The share of trials over a
-limit is then the share of that range below the need. `direct` in the script checks this by replacing the
-2,000 random draws with an even grid, everything else at its central value. On 453 cases of the audit it differs from
-the simulator by 0.36 points. The simulator differs from its own exact mean by 0.34 points, just by chance.
+The need is exact, and the grip of a tire is a range from which the simulator draws evenly. The share of trials
+over a limit is then the share of that range below the need. `calculated` in the
+[script](../scripts/models/model_v2_13_5.py) works it out from the needs and the friction table, with every other
+assumption at its central value and without the simulator. On 1,228 cases of the audit:
 
-So a model can only approach what a calculation gives exactly. The candidate remains useful as a check, and
-wherever predictions for thousands of cases are needed at once.
+| | Difference from the simulator (2,000 trials) | Time per window and vehicle |
+|---|---|---|
+| Calculation | 0.32 points, at most 4.8 | 3.5 ms |
+| The simulator's own random error | 0.30 points | 116 ms (51 ms with 500 trials) |
+| Candidate | 1.6 points | 1 ms |
+
+A model can only approach what the calculation gives exactly. The candidate remains useful as a check, and
+where predictions for many thousands of cases are needed at once.
 
 ## Limits
 
@@ -104,11 +110,10 @@ wherever predictions for thousands of cases are needed at once.
 
 ## To decide
 
-1. **Recommended: calculate instead of drawing.** Replace the random trials of the app's simulator by a direct
-   calculation from the needs. Every stretch could then have an exact result in little more than the
-   millisecond the needs take, and the app would not need a model for this number. `direct` shows that the result
-   is right, not yet that it is fast: it still runs the whole simulator. It also changes how the simulator reports
-   its uncertainty, so it needs approval.
+1. **Recommended: calculate instead of drawing.** Replace the random trials of the app's simulator by this
+   calculation. A route with 300 windows would take about a second, so the app could judge every stretch with
+   phys-exp2 and would not need a model for this number. The simulator's other results (length over a limit,
+   single limits, intervals of uncertainty) would have to be calculated too or dropped, so it needs approval.
 2. **Or use the candidate in the app** in place of v1.0. That needs its own rules of applicability, a
    release with a model card, and changed texts.
 3. **Or keep v1.0** with the rules of Phases 13.1 to 13.4.
@@ -126,5 +131,5 @@ python scripts/models/model_v2_13_5.py direct
 ```
 
 On an Apple M1 Pro: 90 minutes for the data and 19 for the needs, both while other programs were running,
-then 2, 40, 1, 0.2 and 0.6 minutes. Data, benchmark and model stay outside Git. The benchmark needs the output of
+then 2, 40, 1, 0.2 and 0.4 minutes. Data, benchmark and model stay outside Git. The benchmark needs the output of
 [the audit's script](../scripts/benchmarks/ice_discrepancy_13_3.py).

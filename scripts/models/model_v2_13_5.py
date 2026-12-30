@@ -15,10 +15,11 @@ scripts/benchmarks/ice_discrepancy_13_3.py. Results: docs/model_v2_13_5.md.
 
 import argparse
 import json
+import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from unittest import mock
+from types import SimpleNamespace
 
 import numpy as np
 import optuna
@@ -33,11 +34,13 @@ from slopeaware.dataset.features import FULL_SCHEMA, SPATIAL
 from slopeaware.dataset.kinematics import GEOMETRY, KINEMATIC
 from slopeaware.dataset.schema import CATEGORIES
 from slopeaware.dataset.v2_windows import load_windows
+from slopeaware.experimental import integrated, signals, snow_resistance
 from slopeaware.experimental import route_simulation as rs
-from slopeaware.experimental import signals, snow_resistance
-from slopeaware.experimental.friction_need import NAMES, SNOW, friction_need
+from slopeaware.experimental.friction_need import NAMES, SNOW, along, friction_need
 from slopeaware.friction.mixed_surface import contact_indices
+from slopeaware.friction.model import friction_profile
 from slopeaware.friction.parameters import DIRECTIONS
+from slopeaware.friction.tires import TireConfiguration
 from slopeaware.ml import frozen
 from slopeaware.ml import v2 as ex
 from slopeaware.ml.dataset import COLUMNS
@@ -45,6 +48,7 @@ from slopeaware.pipeline import model as mi
 from slopeaware.research import live_routes
 from slopeaware.risk import monte_carlo
 from slopeaware.surface.local import COMPACT, CURVES, RUNS, local_features
+from slopeaware.vehicle.forces import kmh_to_mps
 from slopeaware.vehicle.speed_profile import DRIVERS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -363,44 +367,64 @@ def report(args):
         print(f"\n## Benchmark by {by}\n\n{mean.assign(n=meta[by][known].value_counts()).round(3)}")
 
 
-def even_draws(intervals, config, groups=None, ranks=12):
-    """In place of the simulator's random tires: an even grid over the grip level and, where an
-    interval has more than one contact, over the contact."""
-    level, rank = np.meshgrid(
-        *((np.arange(n) + 0.5) / n for n in (config.n_samples // ranks, ranks))
+def calculated(case):
+    """The share of grip levels at which a case exceeds a limit: phys-exp2 without random draws,
+    with every assumption but the grip at its central value. NaN without friction data."""
+    ph, v = case["ph"], case["vehicle"]
+    speed, tire = (
+        kmh_to_mps(v["speed_kmh"]),
+        TireConfiguration(v["tire_type"], v["traction_device"]),
     )
-    level, rank = level.ravel(), rank.ravel()
-    out = np.empty((len(level), len(intervals), len(DIRECTIONS)))
-    for i, (section, contacts) in enumerate(zip(intervals, groups or [()] * len(intervals))):
-        which = contact_indices(contacts, rank) if contacts else np.zeros(len(level), int)
-        estimates = [c.estimate for c in contacts] or [section.estimate]
-        bands = [[getattr(estimate, d) for d in DIRECTIONS] for estimate in estimates]
+    names, density = integrated.PHYSICS["phys-exp2"], rs.DENSITY["typical"]
+    physics = integrated.extend(monte_carlo.Physics(), names, SimpleNamespace(**v), density, {})
+    registry = physics.registry(rs.config(500)["friction_registry"])
+    given = dict(mode="synthetic", registry=registry, speed_mps=speed)
+    sections = friction_profile(case["unit"], ph.surface, ph.states, tire, ph.end, **given)
+    contacts = [physics.contacts(s, speed, "equal", None, registry) for s in sections]
+    clearance_mm = rs.config(500)["presets"][v["vehicle_type"]][1]
+    states = [s.state for s in sections]
+    road = (ph.geometry, ph.profile, ph.surface, states)
+    n = along(v, *road, DRIVERS["typical"], density, clearance_mm)
+    level = ((np.arange(200) + 0.5) / 200)[:, None, None]
+    ranks = (np.arange(12) + 0.5) / 12 if any(contacts) else [0.5]
+    shares = []
+    for rank in ranks:  # which of its contacts an interval with several has
+        chosen = [
+            c[contact_indices(c, np.array([rank]))[0]].estimate if c else s.estimate
+            for s, c in zip(sections, contacts)
+        ]
         low, high = (
-            np.array([[getattr(b, edge) for b in row] for row in bands], float)[which]
+            np.array([[getattr(getattr(e, d), edge) for d in DIRECTIONS] for e in chosen], float)
             for edge in ("lower_bound", "upper_bound")
         )
-        out[:, i] = low + (high - low) * level[:, None]
-    for a in range(0, len(out), config.batch_size):
-        yield out[a : a + config.batch_size]
+        if np.isnan(low[n["at"]]).any():
+            return np.nan
+        drive, brake, side = np.moveaxis(low + (high - low) * level, 2, 0)
+        there, stop = n["at"], n["at_stop"]
+        ahead = n["drive"] / drive[:, there] + n["slow"] / brake[:, there]
+        over = np.hypot(ahead, n["side"] / side[:, there]) > 1
+        over |= n["brake"] > brake[:, there]
+        shares.append((over.any(1) | (n["start"] > drive[:, stop]).any(1)).mean())
+    return np.mean(shares)
 
 
 def direct(args):
-    """How close one even pass over the grip levels comes to the simulator, without any model."""
-    cases = pd.read_pickle(AUDIT / "cases.pkl")[::20]
-    truth = pd.read_pickle(AUDIT / "runs.pkl").app_route[::20].to_numpy()
-    config = rs.config
-    with (
-        mock.patch.object(monte_carlo, "_tire_draws", even_draws),
-        mock.patch.object(rs, "config", lambda n: config(n) | {"uncertainty": "none"}),
-    ):
-        found = [
-            np.nan if c["info"].get("signal_positions_m") else simulated((c, c["seed"], 1200))
-            for c in cases
-        ]
-    error = pd.Series(np.array(found, float) - truth).abs().dropna()
-    print(error.describe().round(4))
-    noise = 0.8 * np.sqrt(truth * (1 - truth) / 2000)[error.index]
-    print(f"mean random error of the simulator itself: {noise.mean():.4f}")
+    """How close `calculated` comes to the simulator, and how long both take."""
+    cases = pd.read_pickle(AUDIT / "cases.pkl")
+    truth = pd.read_pickle(AUDIT / "runs.pkl").app_route
+    chosen = [i for i in range(0, len(cases), 7) if not cases[i]["info"].get("signal_positions_m")]
+    start = time.perf_counter()
+    found = pd.Series([calculated(cases[i]) for i in chosen], chosen)
+    took = time.perf_counter() - start
+    error = (found - truth[chosen]).abs().dropna()
+    noise = (0.8 * np.sqrt(truth * (1 - truth) / 2000))[error.index]
+    print(f"{error.describe().round(4)}\nrandom error of the simulator itself: {noise.mean():.4f}")
+    print(f"{1000 * took / len(chosen):.1f} ms per case")
+    for trials in (500, 2000):
+        start = time.perf_counter()
+        for i in chosen[::15]:
+            simulated((cases[i], cases[i]["seed"], trials))
+        print(f"{1000 * (time.perf_counter() - start) / len(chosen[::15]):.1f} ms, {trials} trials")
 
 
 def near(limit_m=15.0):

@@ -62,15 +62,11 @@ def kinds(surface, states):
     }
 
 
-def friction_need(vehicle, geometry, profile, surface, states, driver, density, clearance_mm):
-    """NAMES for `vehicle` (type, drivetrain, speed_kmh) stopping at every stop of `surface`; fresh
-    snow has `density` (kg/m3). 0 where a kind of surface is absent, NaN if the state of any
-    interval is unknown."""
+def along(vehicle, geometry, profile, surface, states, driver, density, clearance_mm):
+    """The needs of `vehicle` (type, drivetrain, speed_kmh) along the road and at every stop of
+    `surface`, whose intervals have `states`. Fresh snow has `density` (kg/m3)."""
     stops = np.array(surface.stop_locations_m or (), float)
     starts = np.array([s.start_distance_m for s in surface.intervals])
-    if not states.keys() >= {*starts}:
-        return dict.fromkeys(NAMES, np.nan)
-    states = [states[a] for a in starts]
     bounds = np.r_[segment_boundaries(surface.road_length_m, 50), starts, stops]
     d, curvature, grade = aligned_intervals(geometry, profile, np.unique(bounds))
     speed = speed_profile(d, curvature, kmh_to_mps(vehicle["speed_kmh"]), tuple(stops), driver)
@@ -99,28 +95,42 @@ def friction_need(vehicle, geometry, profile, surface, states, driver, density, 
     steady = slope + ROLLING + snow[at]
     ahead = steady + accel
     drive = np.maximum(ahead, 0) / driven(slope, accel)
+    slow = np.maximum(-ahead, 0)
     brake = np.maximum(-(steady + np.minimum(accel, 0)), 0)
-    need = {
-        "drive": drive,
-        "brake": brake,
-        "side": side,
-        "combined": np.hypot(np.where(ahead > 0, drive, -ahead), side),
-    }
     slope = np.array([forward_grade(profile, x) for x in stops]) / 100
     accel = DYNAMICS.start_accel_mps2 / (G / np.hypot(1, slope))
     start = np.maximum(slope + ROLLING + snow[at_stop] + accel, 0) / driven(slope, accel)
 
-    def largest(values, where):
-        return float(np.nanmax(values[where], initial=0.0))
+    return {
+        "at": at,  # the interval of the surface
+        "drive": drive,
+        "slow": slow,
+        "brake": brake,  # as slow, but never helped by speeding up
+        "side": side,
+        "at_stop": at_stop,
+        "start": start,
+        "snow": snow,  # resistance of each interval
+    }
 
+
+def friction_need(vehicle, geometry, profile, surface, states, *assumed):
+    """NAMES, from `along`: 0 where a kind of surface is absent, NaN if the state of any interval is
+    unknown."""
+    starts = [s.start_distance_m for s in surface.intervals]
+    if not states.keys() >= {*starts}:
+        return dict.fromkeys(NAMES, np.nan)
+    states = [states[a] for a in starts]
+    n = along(vehicle, geometry, profile, surface, states, *assumed)
+    combined = np.hypot(n["drive"] + n["slow"], n["side"])
+    needs = {k: (n[k], n["at"]) for k in ("drive", "brake", "side")}
+    needs |= {"combined": (combined, n["at"]), "start": (n["start"], n["at_stop"])}
     found = kinds(surface, states)
     out = {
-        f"need_{limit}_on_{kind}": largest(values, on[at])
-        for limit, values in need.items()
+        f"need_{limit}_on_{kind}": float(np.nanmax(values[on[at]], initial=0.0))
+        for limit, (values, at) in needs.items()
         for kind, on in found.items()
     }
-    out |= {f"need_start_on_{kind}": largest(start, on[at_stop]) for kind, on in found.items()}
-    icy = (found["ice"] | found["snow_on_ice"])[at]
-    where = np.argmax(np.where(icy, need["combined"], -1))
-    temperature = states[at[where]].surface_temperature_c if icy.any() else np.nan
-    return out | {"max_snow_resistance": float(snow.max()), "ice_temperature_c": temperature}
+    icy = (found["ice"] | found["snow_on_ice"])[n["at"]]
+    where = n["at"][np.argmax(np.where(icy, combined, -1))]
+    temperature = states[where].surface_temperature_c if icy.any() else np.nan
+    return out | {"max_snow_resistance": float(n["snow"].max()), "ice_temperature_c": temperature}
