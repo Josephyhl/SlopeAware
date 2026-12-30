@@ -42,8 +42,6 @@ export function CoverageClasses({ coverage, all = false }: { coverage: Coverage;
 
 export const CoverageDot = ({ cls }: { cls: CoverageClass }) => <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: COVERAGE_COLOR[cls] }} aria-hidden />;
 
-const simulated = (w: SimWindow) => `${rate(w.rate)} of trials${w.low !== null && w.high !== null ? ` (95% interval ${rate(w.low)}–${rate(w.high)})` : ""}`;
-
 const withoutRate = (w: SimWindow | null) => (w?.reason === "unresolved" ? "No friction data" : "No result");
 
 /** How a section was judged, its result by each method, and every reason that limits it. */
@@ -54,7 +52,7 @@ export function SectionFacts({ section: s }: { section: JudgedSection }) {
       <p className="text-slate-600">
         {METHOD[s.cls]}.{s.model !== null && ` Largest window value ${rate(s.model)}.`}
       </p>
-      {s.physics && s.cls === "physics" && <p className="text-slate-600">Simulated, hardest window: a vehicle limit exceeded in {simulated(s.physics)}. This is not a model value.</p>}
+      {s.physics && s.cls === "physics" && <p className="text-slate-600">Simulated, hardest window: a vehicle limit exceeded in {rate(s.physics.rate)} of cases. This is not a model value.</p>}
       {[...new Set(cases.flatMap((x) => (x.model.value === null ? x.model.reasons : [])))].map((r) => (
         <p key={r}>Model: {r}</p>
       ))}
@@ -164,7 +162,7 @@ function CauseList({ causes, onFocusRange }: { causes: CauseGroup[]; onFocusRang
 }
 
 function FallbackState({ judged }: { judged: RouteCoverage }) {
-  const { fallback, notRun, tooFast, simulateAll } = judged;
+  const { fallback, tooFast } = judged;
   if (tooFast)
     return <p className="text-slate-500">The physics simulator covers {SIMULATED_KMH[0]}–{SIMULATED_KMH[1]} km/h, so it was not used for the stretches without a model estimate.</p>;
   if (fallback.status === "loading")
@@ -174,15 +172,6 @@ function FallbackState({ judged }: { judged: RouteCoverage }) {
       </p>
     );
   if (fallback.status === "error") return <p role="alert" className="text-red-700">The stretches without a model estimate could not be simulated: {fallback.message}</p>;
-  if (notRun?.windows)
-    return (
-      <p className="text-slate-600">
-        {notRun.windows} stretches ({km(notRun.distanceM)}) farther from the destination were not simulated.{" "}
-        <button type="button" onClick={simulateAll} className="font-medium text-primary hover:text-primary-dark">
-          Simulate them too
-        </button>
-      </p>
-    );
   return null;
 }
 

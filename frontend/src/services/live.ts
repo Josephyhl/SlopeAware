@@ -116,7 +116,7 @@ export function createLiveServices(base = ""): Services {
       statusPath: `/api/simulation/${job.id}`,
       cancelPath: `/api/simulation/${job.id}`,
       maxWaitMs: POLL_MS / 2,
-      // A cached simulation may already be complete; its result comes with the next read.
+      // A repeated simulation may already be complete; its result comes with the next read.
       pending: (s) => s.status === "queued" || s.status === "running" || (s.status === "completed" && !s.result),
       onProgress: (s) => onProgress({ status: s.status, stage: s.stage, progress: s.progress, windows: s.windows }),
       signal,
@@ -126,13 +126,13 @@ export function createLiveServices(base = ""): Services {
   };
 
   const physics: PhysicsService = {
-    async simulate(analysisId, vehicles, surface, trials, onProgress, signal, assumptions = []) {
-      const body = { vehicles: vehicles.map(simVehicle), surface: simSurface(surface), trials, assumptions: assumptions.map(simAssumption) };
+    async simulate(analysisId, vehicles, surface, onProgress, signal, assumptions = []) {
+      const body = { vehicles: vehicles.map(simVehicle), surface: simSurface(surface), assumptions: assumptions.map(simAssumption) };
       return toSimulation(await simulation(analysisId, body, onProgress, signal));
     },
-    async withoutEstimate(analysisId, vehicle, scenario, provider, assumptions, complete, signal) {
+    async withoutEstimate(analysisId, vehicle, scenario, provider, assumptions, signal) {
       const surface = simSurface({ mode: "reconstructed", scenario, provider, density: "typical" });
-      const body = { vehicles: [simVehicle(vehicle)], surface, scope: "without_estimate", complete, assumptions: assumptions.map(simAssumption) };
+      const body = { vehicles: [simVehicle(vehicle)], surface, scope: "without_estimate", assumptions: assumptions.map(simAssumption) };
       return toFallback(await simulation(analysisId, body, () => undefined, signal));
     },
   };

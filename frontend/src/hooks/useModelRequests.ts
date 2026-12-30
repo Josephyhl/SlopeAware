@@ -41,10 +41,8 @@ const settled = (signal: AbortSignal) => new Promise<void>((resolve) => {
  */
 export function useRouteCoverage(service: PhysicsService | null | undefined, analysisId: string | null, vehicle: Vehicle, provider: ForecastProvider, assumptions: Assumption[], estimate: ModelEstimate | null) {
   const known = useRef(new Map<string, Fallback>());
-  const [completeKey, setCompleteKey] = useState("");
   const scenario = useMemo(() => coverageScenario(estimate), [estimate]);
   const key = JSON.stringify([analysisId, vehicle, scenario?.scenario, provider, assumptions]);
-  const complete = completeKey === key;
   const missing = !!scenario?.windowValues.some((w) => w.value === null);
   const tooFast = vehicle.speedKmh < SIMULATED_KMH[0] || vehicle.speedKmh > SIMULATED_KMH[1];
   const start = useMemo(() => {
@@ -52,14 +50,14 @@ export function useRouteCoverage(service: PhysicsService | null | undefined, ana
     if (!run || !missing || tooFast) return null;
     const [id, v, name, source, assumed] = JSON.parse(key) as [string, Vehicle, string, ForecastProvider, Assumption[]];
     return async (signal: AbortSignal) => {
-      const before = known.current.get(`${key}${complete}`);
+      const before = known.current.get(key);
       if (before) return before;
       await settled(signal);
-      const result = await run(id, v, name, source, assumed, complete, signal);
-      known.current.set(`${key}${complete}`, result);
+      const result = await run(id, v, name, source, assumed, signal);
+      known.current.set(key, result);
       return result;
     };
-  }, [service, key, missing, tooFast, complete]);
+  }, [service, key, missing, tooFast]);
   const fallback = useRequest(start);
   const found = fallback.status === "ready" ? fallback.data : null;
   return useMemo(() => {
@@ -72,10 +70,8 @@ export function useRouteCoverage(service: PhysicsService | null | undefined, ana
       within: (at: Span) => judgedWithin(coverage, scenario.windowValues, found, at),
       causes: rejectionCauses(coverage, scenario.windowValues),
       fallback,
-      notRun: found?.notRun ?? null,
       tooFast: missing && tooFast,
-      simulateAll: () => setCompleteKey(key),
     };
-  }, [scenario, found, fallback, missing, tooFast, key]);
+  }, [scenario, found, fallback, missing, tooFast]);
 }
 export type RouteCoverage = NonNullable<ReturnType<typeof useRouteCoverage>>;

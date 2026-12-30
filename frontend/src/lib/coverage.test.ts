@@ -45,7 +45,7 @@ describe("judged sections", () => {
     classes: { limited: cls, physics: cls, insufficient: cls, basic: cls },
     sections: [section(0, 1000, "limited"), section(1000, 2000, "physics"), section(2000, 3000, "insufficient"), section(3000, 4000, "basic", ["Terrain only"])],
   } as unknown as Coverage;
-  const simulated = (startM: number, rate: number | null, text: string | null = null) => ({ startM, endM: startM + 500, status: rate === null ? "unsupported" : "simulated", reason: null, rate, low: null, high: null, text });
+  const simulated = (startM: number, rate: number | null, text: string | null = null) => ({ startM, endM: startM + 500, status: rate === null ? "unsupported" : "simulated", reason: null, rate, text });
   const fallback = { windows: [simulated(1000, 0.1), simulated(1500, 0.3), simulated(2000, null, "No material"), simulated(2500, null, "No material")], conditional: [] } as unknown as Fallback;
 
   it("keeps model values and simulated rates in their own fields", () => {

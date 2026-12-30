@@ -1,7 +1,7 @@
 import { AlertTriangle, Loader2, Play, Plus, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { label, pct, rate, share, span } from "../lib/format";
-import type { Assumption, ForecastProvider, PhysicsService, SimCategory, SimRate, SimCondition, SimDensity, SimProgress, SimSection, SimSurface, SimTrials, SimulationResult, SimVehicleResult } from "../services/types";
+import { label, rate, share, span } from "../lib/format";
+import type { Assumption, ForecastProvider, PhysicsService, SimCategory, SimCondition, SimDensity, SimProgress, SimRate, SimSection, SimSurface, SimulationResult, SimVehicleResult } from "../services/types";
 import type { Vehicle } from "../types";
 import { NO_ASSUMPTIONS } from "./Assumptions";
 import { scenarioLabel } from "./ModelCard";
@@ -47,11 +47,9 @@ const ROWS: { key: SimCategory; label: string }[] = [
 const KIND: Record<string, string> = { traction: "Traction", braking: "Braking", cornering: "Cornering", combined: "Combined grip", hill_start: "Hill start" };
 
 const range = (a: number, b: number) => `km ${span(a, b)}`;
-/** The rate, or its bounds when fewer than 90% of trials could be evaluated. */
-const value = (x: SimRate | null | undefined) =>
-  !x || x.rate === null ? "—" : x.coverage !== null && x.coverage < 0.9 && x.lower !== null && x.upper !== null ? `${rate(x.lower)}–${rate(x.upper)}` : rate(x.rate);
-const partial = (x: SimRate | null | undefined) => !!x && x.rate !== null && x.coverage !== null && x.coverage < 0.9;
 const lengthText = (r: SimVehicleResult) => (r.length ? `${(r.length.exceededM / 1000).toFixed(r.length.exceededM < 1000 ? 2 : 1)} km` : "—");
+const known = (x: SimRate | null | undefined) => x?.rate ?? (x?.minimum && x.minimum >= 0.01 ? x.minimum : null);
+const rateText = (x: SimRate | null | undefined) => (x?.rate == null && known(x) !== null ? "≥ " : "") + rate(known(x));
 const barColor = (r: number) => (r >= 0.5 ? "bg-red-500" : r >= 0.1 ? "bg-amber-500" : "bg-primary");
 
 interface Settings {
@@ -62,9 +60,8 @@ interface Settings {
   depth: number;
   rho: number;
   others: Vehicle[];
-  trials: SimTrials;
 }
-const DEFAULTS: Settings = { mode: "reconstructed", scenario: "none", density: "typical", condition: "ice", depth: 10, rho: 120, others: [], trials: 500 };
+const DEFAULTS: Settings = { mode: "reconstructed", scenario: "none", density: "typical", condition: "ice", depth: 10, rho: 120, others: [] };
 
 /** Settings and results per analysis, kept when the panel remounts (layout or model switch). */
 const MEMORY = new Map<string, { settings: Settings; results: Map<string, SimulationResult>; last: SimulationResult | null }>();
@@ -105,14 +102,14 @@ export default function PhysicsPanel({
       mem.settings = { ...s, ...patch };
       return mem.settings;
     });
-  const { mode, scenario, density, condition, depth, rho, others, trials } = settings;
+  const { mode, scenario, density, condition, depth, rho, others } = settings;
   const [state, setState] = useState<PhysicsState>({ status: "idle" });
   const abort = useRef<AbortController | null>(null);
 
   const speed = Math.min(60, Math.max(5, vehicle.speedKmh));
   const vehicles = [{ ...vehicle, speedKmh: speed }, ...others.map((o) => ({ ...o, speedKmh: speed, transmission: vehicle.transmission }))];
   const surface: SimSurface = mode === "reconstructed" ? { mode, scenario, provider, density } : { mode, condition, depthCm: depth, densityKgM3: rho };
-  const key = JSON.stringify([vehicles, surface, trials, assumptions]);
+  const key = JSON.stringify([vehicles, surface, assumptions]);
   const current = mem.results.get(key) ?? null;
   const shown = state.status === "ready" ? state.result : (current ?? mem.last);
 
@@ -125,7 +122,7 @@ export default function PhysicsPanel({
     abort.current = ctrl;
     setState({ status: "running", progress: null });
     try {
-      const result = await service.simulate(analysisId, vehicles, surface, trials, (p) => !ctrl.signal.aborted && setState({ status: "running", progress: p }), ctrl.signal, assumptions);
+      const result = await service.simulate(analysisId, vehicles, surface, (p) => !ctrl.signal.aborted && setState({ status: "running", progress: p }), ctrl.signal, assumptions);
       mem.results.set(key, result);
       mem.last = result;
       if (!ctrl.signal.aborted) setState({ status: "ready", result });
@@ -149,7 +146,7 @@ export default function PhysicsPanel({
         <SimBadge>Experimental</SimBadge>
       </div>
       <p className="text-[11.5px] leading-snug text-slate-500">
-        Runs vehicle physics on this route's real roads. Results are the share of simulated trials that exceed a vehicle limit, not a crash or accessibility probability.
+        Runs vehicle physics on this route's real roads. Tire grip, snow drag and red lights are only known as ranges: a result is the share of these cases in which a vehicle limit is exceeded, not a crash or accessibility probability.
       </p>
 
       <div className="space-y-2">
@@ -202,7 +199,7 @@ export default function PhysicsPanel({
       </div>
 
       <div className="space-y-2">
-        <div className="text-[11px] font-medium text-slate-500">Vehicles · same road, weather and random draws</div>
+        <div className="text-[11px] font-medium text-slate-500">Vehicles · same road and weather</div>
         <ul className="space-y-1.5">
           <li className="rounded-lg bg-canvas px-2.5 py-1.5 text-[12px] text-navy ring-1 ring-slate-200/70">
             <span className="font-medium">1</span> · {vehicleSummary(vehicles[0], true)}
@@ -231,15 +228,6 @@ export default function PhysicsPanel({
       </div>
 
       <div className="flex items-center gap-2">
-        <Segmented
-          label="Analysis depth"
-          value={trials}
-          onChange={(v) => set({ trials: v })}
-          options={[
-            { value: 500, label: "Quick · 500", title: "500 Monte Carlo trials" },
-            { value: 2000, label: "Detailed · 2,000", title: "2,000 Monte Carlo trials" },
-          ]}
-        />
         {running ? (
           <button type="button" onClick={stop} className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-canvas">
             <Square size={12} /> Stop
@@ -307,10 +295,8 @@ function Results({ result, stale, assumed, onFocusRange }: { result: SimulationR
       <div className="flex items-end justify-between gap-3">
         <div>
           <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Any limit exceeded</div>
-          <div className="text-[30px] font-semibold leading-none tabular-nums text-navy">{value(route)}</div>
-          <div className="mt-1 text-[11px] text-slate-500">
-            {partial(route) ? `of trials · ${pct(route!.coverage!)} could be evaluated` : route && route.low !== null && route.high !== null ? `of trials · 95% interval ${rate(route.low)}–${rate(route.high)}` : "of trials"}
-          </div>
+          <div className="text-[30px] font-semibold leading-none tabular-nums text-navy">{rateText(route)}</div>
+          <div className="mt-1 text-[11px] text-slate-500">of cases</div>
         </div>
         <div className="text-right">
           <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Simulated</div>
@@ -345,7 +331,7 @@ function Results({ result, stale, assumed, onFocusRange }: { result: SimulationR
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-slate-500">No stretch exceeded a limit in 5% or more of trials.</p>
+          <p className="text-xs text-slate-500">No stretch exceeded a limit in 5% or more of cases.</p>
         )}
       </div>
 
@@ -373,8 +359,8 @@ function Results({ result, stale, assumed, onFocusRange }: { result: SimulationR
         </ul>
       </details>
       <p className="text-[10.5px] leading-snug text-slate-400">
-        {result.physics} · {result.trials.toLocaleString()} trials · {result.windows} window runs{result.cachedWindows ? ` (${result.cachedWindows} cached)` : ""} · {result.runtimeS.toFixed(1)} s
-        {first.signalStops ? ` · ${first.signalStops} signal stops drawn` : ""}
+        {result.physics} · {result.windows} window runs · {result.runtimeS.toFixed(1)} s
+        {first.lights ? ` · ${first.lights} traffic lights, each red half of the time` : ""}
       </p>
     </div>
   );
@@ -385,20 +371,20 @@ function Categories({ r }: { r: SimVehicleResult }) {
     <ul className="space-y-1.5" aria-label="Exceedance by limit">
       {ROWS.map(({ key, label: name }) => {
         const x = r.route[key];
-        const na = !x || !x.applicable || x.rate === null;
+        const value = known(x);
         const top = r.largest[key];
         return (
           <li key={key} className="grid grid-cols-[110px_1fr_64px] items-center gap-2 text-xs">
             <span className="text-slate-600" title={top ? `Highest on ${range(top.startM, top.endM)}` : undefined}>
               {name}
             </span>
-            {na ? (
+            {value === null ? (
               <span className="text-[11px] text-slate-400">{x && !x.applicable ? "No stop or not applicable" : "Could not be evaluated"}</span>
             ) : (
-              <Bar value={partial(x) ? x.lower! : x.rate!} className={barColor(partial(x) ? x.lower! : x.rate!)} />
+              <Bar value={value} className={barColor(value)} />
             )}
-            <span className={`text-right tabular-nums font-medium ${partial(x) ? "text-amber-700" : "text-navy"}`} title={partial(x) ? `Only ${pct(x!.coverage!)} of trials could be evaluated` : undefined}>
-              {na ? "—" : value(x)}
+            <span className="text-right font-medium tabular-nums text-navy" title={value !== null && x?.rate === null ? "The other cases could not be evaluated" : undefined}>
+              {rateText(x)}
             </span>
           </li>
         );
@@ -440,8 +426,8 @@ function Comparison({ result }: { result: SimulationResult }) {
                 </span>
               </th>
               {cols.map((c) => (
-                <td key={c} className={`py-1.5 pl-1.5 text-right tabular-nums font-medium ${partial(r.route[c]) ? "text-amber-700" : "text-navy"}`}>
-                  {r.route[c]?.applicable === false ? "—" : value(r.route[c])}
+                <td key={c} className="py-1.5 pl-1.5 text-right font-medium tabular-nums text-navy">
+                  {rateText(r.route[c])}
                 </td>
               ))}
               <td className="whitespace-nowrap py-1.5 pl-1.5 text-right tabular-nums font-medium text-navy">{lengthText(r)}</td>
