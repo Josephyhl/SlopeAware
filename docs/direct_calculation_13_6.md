@@ -39,7 +39,7 @@ lights.
 | Whole recorded routes | 168 | 0.16 | 2.5 | |
 
 - **Mostly noise.** Except with traffic lights the difference is about as large as the trials' own error.
-- **Length over a limit.** It differs by 2 m on average, at most by 39 m in the audit's windows and 59 m on
+- **Length over a limit.** It differs by 2 m on average, at most by 39 m in the audit's windows and 40 m on
   chosen surfaces.
 - **Same coverage.** The same windows have a result, except two of 2,770: one only by trials, one only calculated.
 - **Whole routes.** 37 of the 168 are neither 0 nor 1; the others agree easily.
@@ -70,7 +70,9 @@ The random trials remain for datasets and as the reference
 
 - This is agreement with a simulator. No result was compared with what happened to a vehicle.
 - A result without an interval is not a certain one. The friction ranges themselves are partly assumed.
-- The expected length leaves out windows where no case is decided along the whole window, as before.
+- The expected length left out windows where no case is decided along the whole window. Since Phase
+  13.8 each window with less than 90 % decided adds the part certainly over a limit, and the length is
+  marked as a lower bound.
 
 ## Reproduce
 
