@@ -88,7 +88,7 @@ are compared with the 17,125 eligible training rows only.
 | Outside training domain | Any physical input beyond the training minimum or maximum; untrained material on more than 5%; mostly gravel or dirt without snow ([why](#snow-free-gravel-and-dirt)); speed outside 5–40 km/h; a tire and device pair no eligible training row had; snow chains or socks on anything but asphalt fully covered in snow or ice; ice without snow on it or above −1 °C ([why](#ice)) | No |
 
 The coverage of a route puts every metre in one class: the two statuses with an estimate, then
-"Physics simulation only" and "Depends on the assumed material" (both from the
+"Physics simulator" and "Depends on the assumed material" (both from the
 [simulator](physics_simulator_demo_10c6e.md#7-where-the-model-has-no-estimate), only where the model
 has no estimate), then outside the domain, insufficient data, and basic terrain only. Only the first
 two count as model coverage. A user may state a material where no source confirms one, or a

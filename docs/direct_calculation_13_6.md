@@ -1,7 +1,9 @@
 # The simulator without random trials (Phase 13.6)
 
 The app's physics simulator (phys-exp2) no longer draws 500 or 2,000 random trials. It calculates the
-same shares directly. The physics, its assumptions and the ML model v1.0, still the default, are unchanged.
+same shares directly. The physics, its assumptions and the ML model v1.0 are unchanged. Since
+Phase 13.7 the calculation is the app's default result
+([what the user sees](physics_simulator_demo_10c6e.md#1-what-the-user-sees)).
 
 ## Why it can be calculated
 
