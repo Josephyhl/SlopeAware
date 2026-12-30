@@ -1,6 +1,8 @@
 """Phase 13.5: the inputs and the training rows of the Model V2 candidate."""
 
+import json
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -15,6 +17,7 @@ from tests.test_model_integration import VEHICLE, straight  # noqa: F401
 from tests.test_pipeline import dem  # noqa: F401
 from tests.test_route_simulation_10c6e import part, request
 
+ROOT = Path(__file__).resolve().parents[1]
 FRICTION = 0.3
 STOPS = (400.0, 900.0)
 
@@ -94,8 +97,11 @@ def test_paved_rows_in_icy_weather_are_repeated_with_chains_and_socks():
     }
 
 
-def test_the_candidates_dataset_extends_the_50k_plan():
-    cfg = ig.load("configs/experimental/dataset_phys_exp2_v2.json")
+def test_the_candidates_dataset_extends_the_50k_plan(tmp_path):
+    spec = json.loads((ROOT / "configs/experimental/dataset_phys_exp2_v2.json").read_text())
+    path = tmp_path / "spec.json"
+    path.write_text(json.dumps(spec | {"signal_positions": None}))  # that file is not in Git
+    cfg = ig.load(path, ROOT)
     assert cfg["physics"] == "phys-exp2" and cfg["devices_on_ice"]
     [tier] = [t for t in cfg["tiers"] if t["name"] == "x1"]
     assert tier["train"] == {"synthetic_roads": 4000, "real_configurations": 24000}
