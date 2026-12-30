@@ -471,7 +471,7 @@ def rebuilt(inputs, wins):
 PAVED = {"asphalt", "concrete"}
 
 
-def _allows(row, material):
+def allows(row, material):
     """Whether the sources leave room for assuming `material` here."""
     if row["surface_type"] == "rock":
         return False
@@ -492,7 +492,7 @@ def assumed_rows(rows, assumptions):
         for r in rows:
             lo, hi = max(r["start_m"], a["start_m"]), min(r["end_m"], a["end_m"])
             change = {}
-            if a.get("material") and _allows(r, a["material"]):
+            if a.get("material") and allows(r, a["material"]):
                 change["material"] = change["assumed_material"] = a["material"]
             if a.get("maintenance"):
                 change["assumed_maintenance"] = a["maintenance"]

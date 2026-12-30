@@ -11,7 +11,7 @@ from slopeaware.experimental import route_simulation as rs
 from slopeaware.ml.frozen import ModelUnavailable
 from slopeaware.pipeline import model, section_estimates
 from tests.test_api import A, B, make, wait  # noqa: F401
-from tests.test_assumptions import unpaved  # noqa: F401
+from tests.test_assumptions import driveway, unpaved  # noqa: F401
 from tests.test_model_integration import VEHICLE, needs_release, straight  # noqa: F401
 from tests.test_pipeline import NOW, dem  # noqa: F401
 from tests.test_route_coverage import assert_accounts_for_all
@@ -19,6 +19,7 @@ from tests.test_route_simulation_10c6e import part
 
 SURFACE = {"mode": "reconstructed", "scenario": "none", "provider": "open_meteo",
            "density": "typical"}  # fmt: skip
+UNPAVED = ["gravel", "dirt", "compacted", "fine_gravel"]
 
 
 def request(**k):
@@ -162,7 +163,7 @@ def test_materials_are_compared_on_the_same_road(unpaved, no_model):  # noqa: F8
     assert covered == pytest.approx(sum(s["end_m"] - s["start_m"] for s in stretches), abs=10)
     for c in out["conditional"]:
         assert c["status"] == "confirmed"
-        assert [s["material"] for s in c["scenarios"]] == list(fallback.CANDIDATES)
+        assert [s["material"] for s in c["scenarios"]] == UNPAVED
         for s in c["scenarios"]:
             assert (s["physics"]["start_m"], s["physics"]["end_m"]) == (
                 pytest.approx(c["start_m"], abs=0.1), pytest.approx(c["end_m"], abs=0.1),
@@ -176,8 +177,19 @@ def test_materials_are_compared_on_the_same_road(unpaved, no_model):  # noqa: F8
                for r in w.rows if r["surface_type"] == "unpaved")  # fmt: skip
 
 
+def test_a_driveway_without_a_surface_may_also_be_paved(driveway):  # noqa: F811
+    total, parts = driveway["sections"]["distance_m"], driveway["model_inputs"]
+    out = fallback.run(parts, total, [], request(scope="route"), Simulate())
+    assert out["conditional"] and out["coverage"]["classes"]["physics"]["m"] == 0
+    for c in out["conditional"]:
+        assert c["status"] == "unknown"
+        assert [s["material"] for s in c["scenarios"]] == [*UNPAVED, "asphalt"]
+        assert all(s["physics"]["rate"] is not None for s in c["scenarios"])
+    [stretch] = section_estimates.unspecified(parts)
+    assert stretch["status"] == "unknown"
+
+
 def test_a_settled_window_is_not_judged_again_by_material(unpaved, no_model, monkeypatch):  # noqa: F811
-    """Such as one where a few metres of known road already exceed a limit in every trial."""
     total, parts = unpaved["sections"]["distance_m"], unpaved["model_inputs"]
     gravel = [{"start_m": 0, "end_m": total, "material": "gravel"}]
     assumed, _ = section_estimates.assume(parts, gravel)

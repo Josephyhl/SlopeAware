@@ -67,13 +67,21 @@ def assume(parts, assumptions):
     return out, applied
 
 
+def unnamed(row):
+    """Whether a road is unpaved, or a driveway that may be, and no source names its material."""
+    driveway = (row.get("osm_tags") or {}).get("service") == "driveway"
+    return row["material"] == "unknown" and (
+        row["surface_type"] == "unpaved" or (row["surface_type"] == "unknown" and driveway)
+    )
+
+
 def unspecified(parts):
-    """Stretches known to be unpaved whose material no source names, and how certain that is."""
+    """Stretches of `unnamed` material, and how certain it is that they are unpaved."""
     out = []
     for p in parts:
         for r in p["inputs"]["source"]["rows"]:
             s, e = _in_core(p, r["start_m"], r["end_m"])
-            if r["surface_type"] != "unpaved" or r["material"] != "unknown" or e <= s:
+            if not unnamed(r) or e <= s:
                 continue
             if out and s - out[-1]["end_m"] < 1 and out[-1]["status"] == r["surface_status"]:
                 out[-1]["end_m"] = e
