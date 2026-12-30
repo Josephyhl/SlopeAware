@@ -216,6 +216,7 @@ def test_only_the_opt_in_paths_import_experimental():
         "api/simulation.py",
         "dataset/integrated_generation.py",
         "research/vehicle_scenarios.py",
+        "research/window_trials.py",
     }
 
 

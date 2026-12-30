@@ -66,7 +66,6 @@ class Settings:
     dem_cache_max_mb: float = field(default_factory=lambda: float(_env("DEM_CACHE_MAX_MB", 0)))
     keep_results: int = field(default_factory=lambda: int(_env("KEEP_RESULTS", 500)))
     keep_results_days: float = field(default_factory=lambda: float(_env("KEEP_RESULTS_DAYS", 30)))
-    sim_workers: int = field(default_factory=lambda: int(_env("SIM_WORKERS", 4)))
     sim_timeout_s: float = field(default_factory=lambda: float(_env("SIM_TIMEOUT_S", 900)))
     weather_max_age_s: float = field(default_factory=lambda: float(_env("WEATHER_MAX_AGE_S", 3600)))
     cors_origins: tuple = field(

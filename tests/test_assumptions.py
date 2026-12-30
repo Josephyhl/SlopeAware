@@ -124,7 +124,7 @@ def test_estimate_and_simulation_accept_assumptions(make, monkeypatch):  # noqa:
     monkeypatch.setattr("slopeaware.pipeline.run.pd.Timestamp.now", lambda tz=None: NOW)
     vehicle = {"vehicleType": "suv", "drivetrain": "awd", "tireType": "winter",
                "tractionDevice": "none", "speedKmh": 30}  # fmt: skip
-    with make(sim_workers=1) as c:
+    with make() as c:
         client = c.app.state.runtime["jobs"].client
         monkeypatch.setattr(client, "get_json", Unpaved(client.dem_path).get_json)
         route = c.post("/api/routes", json={"origin": A, "destination": B}).json()["routes"][0]

@@ -17,7 +17,6 @@ from ..pipeline.section_estimates import assessed, coverage, estimate, unassesse
 from ..pipeline.wording import cause, describe
 from . import route_simulation as rs
 
-AUTOMATIC = 100  # windows simulated without being asked, those nearest the destination first
 CANDIDATES = ("gravel", "dirt", "compacted", "fine_gravel")  # unpaved kinds with friction data
 
 
@@ -27,15 +26,11 @@ def run(parts, total, basic, request, simulate):
     [vehicle], surface = request["vehicles"], request["surface"]
     shown, gaps = assessed(parts, total, unassessed({"basic": basic}))
     judged = _judged(parts, shown, vehicle, surface, total, gaps)
-    values = iter(judged["window_values"])
-    open_ = [
-        (pi, w) for pi, wins in enumerate(shown) for w in wins if next(values)["value"] is None
-    ]
-    open_.sort(key=lambda x: -x[1].end_m)
-    keep = len(open_) if request["complete"] else AUTOMATIC
-    only = {}
-    for pi, w in open_[:keep]:
-        only.setdefault(pi, []).append(_own(parts[pi], w))
+    values, only = iter(judged["window_values"]), {}
+    for pi, wins in enumerate(shown):
+        for w in wins:
+            if next(values)["value"] is None:
+                only.setdefault(pi, []).append(_own(parts[pi], w))
 
     done = rs.simulated(parts, total, request, simulate, only)
     settled = [w for w, out in done if out is not None and rs.summarize(out) is None]
@@ -47,18 +42,10 @@ def run(parts, total, basic, request, simulate):
         if any(s["model"]["value"] is not None or s["physics"]["reason"] is None
                for s in c["scenarios"])
     ]  # fmt: skip
-    left = open_[keep:]
-    done += [
-        (dict(part=pi, start_m=w.start_m, end_m=w.end_m, reason="not_run"), None) for pi, w in left
-    ]
     return rs.combine(done, request, total, basic) | {
         "scope": request["scope"],
         "coverage": coverage(judged, total, gaps, sorted(found)),
         "conditional": conditional,
-        "not_run": {
-            "windows": len(left),
-            "distance_m": round(sum(w.end_m - w.start_m for _, w in left), 1),
-        },
     }
 
 
@@ -89,7 +76,7 @@ def _conditional(parts, total, vehicle, request, simulate, only, settled):
     have: the model's estimate and the simulator's, on the same road with all else unchanged.
     The windows in `settled` have a result whatever that material is."""
     unnamed = {}
-    for pi in sorted(only):  # `only` starts at the destination; the model reads a road forwards
+    for pi in only:
         source = parts[pi]["inputs"]["source"]
         known = {w["span"] for w in settled if w["part"] == pi}
         spans = sorted({(w.start_m, w.end_m) for w in only[pi]} - known)
@@ -116,7 +103,7 @@ def _conditional(parts, total, vehicle, request, simulate, only, settled):
         physics = {}
         for w, out in simulate(tasks):
             reason = w["reason"] if out is None else rs.summarize(out)
-            physics[w["start_m"], w["end_m"]] = rs.window(w, out, request["trials"], reason)
+            physics[w["start_m"], w["end_m"]] = rs.window(w, out, reason)
         for w, v in zip((w for wins in shown for w in wins), judged["window_values"]):
             status = (
                 "confirmed"

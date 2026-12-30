@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from slopeaware.experimental import integrated
+from slopeaware.experimental import direct, integrated
 from slopeaware.experimental import route_simulation as rs
 from slopeaware.roads import access
 from slopeaware.surface.classification import classify
@@ -23,8 +23,8 @@ def part(inputs):
     return [dict(lo=0.0, k=1.0, core=(0.0, total), eta=T, inputs=inputs)], total
 
 
-def request(surface, vehicles=(VEHICLE,), trials=500):
-    return dict(vehicles=list(vehicles), surface=surface, trials=trials)
+def request(surface, vehicles=(VEHICLE,)):
+    return dict(vehicles=list(vehicles), surface=surface)
 
 
 @pytest.mark.parametrize(
@@ -42,24 +42,20 @@ def test_fresh_snow_keeps_the_requested_depth_and_density():
     s = rs.manual_state({"condition": "fresh_snow", "depth_cm": 25, "density_kg_m3": 220}, T)
     assert s.fresh_snow_depth_cm == pytest.approx(25)
     assert s.parameters.fresh_density_kg_m3 == 220
-    assert rs.density_of({"mode": "manual", "density_kg_m3": 220}) == ("dense", 220.0)
-    assert rs.density_of({"mode": "manual", "density_kg_m3": 80}) == ("light", 80.0)
-    assert rs.density_of({"mode": "reconstructed", "density": "typical"}) == ("typical", 125.0)
+    assert rs.density_of({"mode": "manual", "density_kg_m3": 220}) == 220
+    assert rs.density_of({"mode": "reconstructed", "density": "typical"}) == 125
     with pytest.raises(ValueError):
         rs.manual_state({"condition": "lava"}, T)
 
 
 def test_config_is_phys_exp2_without_changing_production():
-    cfg = rs.config(500)
-    assert cfg["physics"] == "phys-exp2" and cfg["samples"] == 500
-    assert cfg["minimum_evaluable"] == 450 and cfg["local_features"] is False
+    cfg = direct.config()
+    assert cfg["physics"] == "phys-exp2"
     assert {k: cfg[k] for k in integrated.NAMES} == integrated.PHYSICS["phys-exp2"]
     assert access.OWNERSHIP_POLICY == "vtrans"
-    with pytest.raises(ValueError):
-        rs.config(1000)
 
 
-def test_windows_simulate_and_combine_trial_by_trial(straight):  # noqa: F811
+def test_windows_simulate_and_combine(straight):  # noqa: F811
     parts, total = part(straight)
     req = request({"mode": "manual", "condition": "ice"}, (VEHICLE, SUV, VEHICLE))
     items = rs.tasks(parts, total, req)
@@ -67,16 +63,14 @@ def test_windows_simulate_and_combine_trial_by_trial(straight):  # noqa: F811
     outs = [(w, rs.run_safe(p)) for w, p in items]
     assert not any("error" in o for _, o in outs)
     out = rs.combine(outs, req, total)
-    assert out["physics"] == "phys-exp2" and out["trials"] == 500
+    assert out["physics"] == "phys-exp2"
     first, suv, again = out["results"]
-    assert first["route"] == again["route"]  # one seed: identical vehicles agree exactly
+    assert first["route"] == again["route"]  # identical vehicles agree exactly
     for res in out["results"]:
         for k, r in res["route"].items():
             big = res["largest"][k]
             if r["rate"] is not None and big is not None:
-                assert r["rate"] >= big["value"] - 1e-9  # any-window rate >= each window
-                assert r["low"] <= r["rate"] <= r["high"]
-                assert r["lower"] <= r["rate"] <= r["upper"] or r["coverage"] < 1
+                assert 1 >= r["rate"] >= big["value"]  # any-window rate >= each window
         assert 0 <= res["length"]["exceeded_m"] <= total and 0 <= res["length"]["share"] <= 1
         # The fake road's second half has no mapped material: left out and marked.
         assert res["coverage"]["share"] == pytest.approx(0.5, abs=0.01)
@@ -103,22 +97,19 @@ def test_unsupported_and_basic_sections_are_marked(straight):  # noqa: F811
 
 def test_vehicles_are_compared_on_common_windows():
     req = request({"mode": "manual", "condition": "ice"}, (VEHICLE, SUV))
-    bits = {k: np.packbits(np.zeros((3, 4), bool), axis=1) for k in rs.KEYS}
-    ok = dict(quality="eligible", unsupported="", bits=bits, rates=dict.fromkeys(rs.KEYS, 0.0),
-              segments=[], stops=[], mapped=0, signal_stops=0, exceeded_m=0.0,
-              length_m=1000.0)  # fmt: skip
-    bad = ok | dict(quality="unresolved", unsupported="unknown material")
+    ok = dict(unsupported="", limits=dict.fromkeys(rs.KEYS, np.zeros((2, 1, 1))),
+              rates=dict.fromkeys(rs.KEYS, 0.0), segments=[], stops=[], mapped=0, lights=0,
+              exceeded_m=0.0, length_m=1000.0)  # fmt: skip
+    bad = ok | dict(rates={"route": None}, unsupported="unknown material")
     w = lambda i, v: dict(part=0, window=i, start_m=1000.0 * i, end_m=1000.0 * (i + 1),  # noqa: E731
                           lo=0.0, k=1.0, core=(0.0, 2000.0), materials=["asphalt"],
                           vehicle=v)  # fmt: skip
     items = [(w(0, 0), ok), (w(1, 0), ok), (w(0, 1), ok), (w(1, 1), bad)]
-    req["trials"] = 4
     a, b = rs.combine(items, req, 2000.0)["results"]
     assert a["coverage"]["share"] == b["coverage"]["share"] == 0.5
     assert a["coverage"]["sections"][1]["reasons"] == [rs.UNSUPPORTED["other_vehicle"]]
     assert b["coverage"]["sections"][1]["reasons"] == [rs.UNSUPPORTED["unresolved"]]
-    one = rs.combine(items[:2], request({"mode": "manual", "condition": "ice"}) | {"trials": 4},
-                     2000.0)["results"][0]  # fmt: skip
+    one = rs.combine(items[:2], request(req["surface"]), 2000.0)["results"][0]
     assert one["coverage"]["share"] == 1.0
 
 
@@ -146,7 +137,7 @@ def test_simulation_endpoint(make, monkeypatch):  # noqa: F811
     v = {"vehicleType": "suv", "drivetrain": "awd", "tireType": "winter", "tractionDevice": "none",
          "speedKmh": 30}  # fmt: skip
     body = {"vehicles": [v], "surface": {"mode": "manual", "condition": "packed_snow"}}
-    with make(sim_workers=1) as c:
+    with make() as c:
         route = c.post("/api/routes", json={"origin": A, "destination": B}).json()["routes"][0]
         job = c.post(
             "/api/analysis", json={"route_id": route["id"], "departure_utc": "2026-12-26T12:00:00Z"}
@@ -166,14 +157,13 @@ def test_simulation_endpoint(make, monkeypatch):  # noqa: F811
         assert "crash" in " ".join(s["result"]["limitations"])
         again = c.post(f"/api/analysis/{job['id']}/simulate", json=body).json()
         assert again["id"] == sid  # cached
-        other = c.post(f"/api/analysis/{job['id']}/simulate", json=body | {"trials": 2000}).json()
-        assert other["id"] != sid
+        other = body | {"surface": {"mode": "manual", "condition": "dry"}}
+        assert c.post(f"/api/analysis/{job['id']}/simulate", json=other).json()["id"] != sid
         assert c.delete(f"/api/simulation/{sid}").status_code == 409
         assert c.get("/api/simulation/none").status_code == 404
         for bad in (
             {"vehicles": [v | {"speedKmh": 100}], "surface": body["surface"]},
             {"vehicles": [v] * 5, "surface": body["surface"]},
-            body | {"trials": 1000},
             {"vehicles": [v], "surface": {"mode": "manual", "condition": "lava"}},
             {"vehicles": [v], "surface": {"mode": "manual", "condition": "fresh_snow",
                                           "depth_cm": 80}},
@@ -184,14 +174,14 @@ def test_simulation_endpoint(make, monkeypatch):  # noqa: F811
         assert r.status_code == 422 and r.json()["error"]["code"] == "no_custom_events"
         assert c.post("/api/analysis/0000/simulate", json=body).status_code == 404
         c.app.state.runtime["jobs"].jobs[job["id"]].model_inputs = None
-        r = c.post(f"/api/analysis/{job['id']}/simulate", json=body | {"trials": 2000})
+        r = c.post(f"/api/analysis/{job['id']}/simulate", json=body)
         assert r.status_code == 422
 
 
 def test_store_cancels_queued_jobs():
     from slopeaware.api.simulation import SimJob, SimulationStore
 
-    store = SimulationStore(workers=1)
+    store = SimulationStore()
     job = SimJob("x", "a", {}, "k")
     store.jobs["x"] = job
     assert store.cancel("x") and job.status == "cancelled"
@@ -199,25 +189,23 @@ def test_store_cancels_queued_jobs():
     store.shutdown()
 
 
-def test_confirmed_exceedance_counts_as_known():
-    n = 4
-    pack = lambda a, u, e: np.packbits(np.array([a, u, e], bool), axis=1)  # noqa: E731
-    w1 = {k: pack([1] * n, [1, 1, 0, 0], [1, 0, 0, 0]) for k in rs.KEYS}  # hit and unresolved
-    w2 = {k: pack([1] * n, [0] * n, [0, 0, 1, 0]) for k in rs.KEYS}
-    used = [({}, dict(bits=w1)), ({}, dict(bits=w2))]
-    r = rs._route(used, n)["traction"]
-    # Trials 0 and 2 exceeded, trial 1 unresolved, trial 3 clear: 2 of 3 known.
-    assert (r["rate"], r["evaluable"], r["unknown"]) == (0.6667, 3, 1)
-    assert (r["lower"], r["upper"]) == (0.5, 0.75)
+def test_a_route_joins_its_windows_in_every_scenario():
+    """Limits by window: shares of the grip range that are too low, and whether the rest is in
+    doubt, for every pattern of lights and scenario."""
+    lit = np.array([[[0.2], [0.6]], [[0], [0]]])  # two patterns of lights, one scenario
+    snow = np.array([[[0.1, 0.5]], [[0, 0]]])  # two scenarios of the snow
+    route = rs._route([({}, dict(limits=dict.fromkeys(rs.KEYS, x))) for x in (lit, snow)])
+    mean = pytest.approx((0.2 + 0.5 + 0.6 + 0.6) / 4)
+    assert route["route"] == dict(rate=mean, minimum=mean, applicable=True)
+    # Where friction data is missing, only what already exceeds a limit is known.
+    doubt = np.array([[[0.95, 1.0]], [[1, 1]]])
+    route = rs._route([({}, dict(limits=dict.fromkeys(rs.KEYS, doubt)))])
+    assert route["route"]["rate"] == 1.0
+    route = rs._route([({}, dict(limits=dict.fromkeys(rs.KEYS, doubt * [[[0.5]], [[1]]])))])
+    assert route["route"] == dict(rate=None, minimum=0.4875, applicable=True)
 
 
 def test_critical_kind_ignores_unknown_rates():
     assert rs._kind([0.0, float("nan"), 0.77, 0.794]) == "cornering"
     assert rs._kind([0.1, 0.0, 0.2, 0.6]) == "combined"
     assert rs._kind([0.5, float("nan"), float("nan"), 0.52]) == "traction"
-
-
-def test_bits_round_trip():
-    a = np.array([True, False, True, True, False])
-    packed = np.packbits(np.stack([a, ~a, a]), axis=1)
-    assert (np.unpackbits(packed, axis=1, count=5).astype(bool)[0] == a).all()

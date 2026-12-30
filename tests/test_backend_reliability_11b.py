@@ -2,10 +2,7 @@
 
 import json
 import os
-import threading
 import time
-from concurrent.futures import Future
-from concurrent.futures.process import BrokenProcessPool
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,7 +20,7 @@ from tests.test_api import A, ApiClient, B, wait
 from tests.test_model_integration import STRAIGHT
 from tests.test_pipeline import NOW, FakeClient, dem  # noqa: F401
 
-REQUEST = {"vehicles": [{"vehicle_type": "suv"}], "surface": {"mode": "manual"}, "trials": 500}
+REQUEST = {"vehicles": [{"vehicle_type": "suv"}], "surface": {"mode": "manual"}}
 
 
 # ------------------------------------------------------------- terrain failures
@@ -127,7 +124,7 @@ def _sim(store, id, key, status):
 
 
 def test_simulation_eviction_keeps_unfinished_jobs_and_newer_keys():
-    store = SimulationStore(workers=1)
+    store = SimulationStore()
     store.runner = Hold()
     _sim(store, "running", "k-run", "running")  # the oldest job, still running
     _sim(store, "old", "k-dup", "failed")
@@ -141,7 +138,7 @@ def test_simulation_eviction_keeps_unfinished_jobs_and_newer_keys():
 
 
 def test_simulation_store_refuses_work_beyond_the_queue_limit():
-    store = SimulationStore(workers=1)
+    store = SimulationStore()
     store.runner = Hold()
     for i in range(MAX_ACTIVE):
         _sim(store, f"q{i}", f"k{i}", "queued")
@@ -149,33 +146,6 @@ def test_simulation_store_refuses_work_beyond_the_queue_limit():
         store.submit("a", [], 1000.0, [], REQUEST)
     store.jobs["q0"].status = "completed"
     assert store.submit("a", [], 1000.0, [], REQUEST).status == "queued"
-
-
-class FakeProcess:
-    terminated = False
-
-    def terminate(self):
-        self.terminated = True
-
-
-class FakePool:
-    """Futures that succeed, fail as after a worker crash, or never finish."""
-
-    def __init__(self, mode):
-        self.mode, self.futures, self.closed = mode, [], False
-        self._processes = {1: FakeProcess()}
-
-    def submit(self, fn, payload):
-        f = Future()
-        if self.mode == "ok":
-            f.set_result({"n": 1, "quality": "eligible"})
-        elif self.mode == "crash":
-            f.set_exception(BrokenProcessPool("a child process terminated abruptly"))
-        self.futures.append(f)
-        return f
-
-    def shutdown(self, wait=True, cancel_futures=False):
-        self.closed = True
 
 
 @pytest.fixture
@@ -189,60 +159,31 @@ def windows(monkeypatch):
     monkeypatch.setattr(rs, "combine", lambda done, request, total, basic: {"n": len(done)})
 
 
-def _store(workers, pools, **k):
-    store = SimulationStore(workers=workers, **k)
-    store._new_pool = lambda: pools.pop(0)
-    return store
-
-
-def test_a_worker_crash_fails_one_job_and_the_next_gets_a_new_pool(windows):
-    crashed, healthy = FakePool("crash"), FakePool("ok")
-    store = _store(2, [crashed, healthy])
-    first = SimJob("s1", "a", REQUEST, "k1")
-    store._run(first, [], 1000.0, [])
-    assert first.status == "failed" and "worker stopped unexpectedly" in first.message
-    assert crashed.closed and store.pool is None
-    second = SimJob("s2", "a", REQUEST | {"trials": 2000}, "k2")
-    store._run(second, [], 1000.0, [])
-    assert second.status == "completed" and second.result == {"n": 3}
-    assert store.pool is healthy
-
-
-def test_a_timeout_stops_running_windows(windows):
-    stuck = FakePool("hang")
-    store = _store(2, [stuck], timeout_s=0.05)
-    job = SimJob("s1", "a", REQUEST, "k1")
-    store._run(job, [], 1000.0, [])
-    assert job.status == "timeout"
-    assert stuck.closed and stuck._processes[1].terminated and store.pool is None
-
-
-def test_cancelling_a_running_job_cancels_its_waiting_windows(windows):
-    slow = FakePool("hang")
-    store = _store(2, [slow])
+def test_cancelling_stops_a_running_job_between_windows(windows, monkeypatch):
+    store, ran = SimulationStore(), []
     job = _sim(store, "s1", "k1", "queued")
-    worker = threading.Thread(target=store._run, args=(job, [], 1000.0, []), daemon=True)
-    worker.start()
-    try:
-        end = time.monotonic() + 10
-        while job.status != "running" or not slow.futures:
-            assert time.monotonic() < end, "the job never started its windows"
-            time.sleep(0.01)
-        assert store.cancel("s1")
-        worker.join(5)
-    finally:
-        job.cancel.set()
-    assert job.status == "cancelled" and all(f.cancelled() for f in slow.futures)
-    assert store.pool is slow  # nothing was stuck, so the pool is kept
 
-
-def test_in_process_runs_time_out_between_windows(windows, monkeypatch):
-    def slow(payload):
-        time.sleep(0.03)
+    def cancelled(payload):
+        ran.append(payload)
+        assert job.status == "running" and store.cancel("s1")
         return {"n": 1}
 
+    monkeypatch.setattr(simulation_api.rs, "run_safe", cancelled)
+    store._run(job, [], 1000.0, [])
+    assert job.status == "cancelled" and ran == ["payload-0"]
+
+
+def test_a_timeout_stops_a_job_and_the_next_one_runs(windows, monkeypatch):
+    def slow(payload):
+        time.sleep(0.03)
+        return {"n": 1, "rates": {"route": 0.5}}
+
     monkeypatch.setattr(simulation_api.rs, "run_safe", slow)
-    store = SimulationStore(workers=1, timeout_s=0.05)
+    store = SimulationStore(timeout_s=0.05)
     job = SimJob("s1", "a", REQUEST, "k1")
     store._run(job, [], 1000.0, [])
     assert job.status == "timeout"
+    store.timeout_s = 10
+    job = SimJob("s2", "a", REQUEST, "k2")
+    store._run(job, [], 1000.0, [])
+    assert job.status == "completed" and job.result == {"n": 3} and job.windows == 3
