@@ -1,7 +1,7 @@
 // The backend's JSON and its conversion to the types of the interface.
 import { cumulativeDistance } from "../lib/geo";
 import type { LonLat, Material, Place, Route, Vehicle } from "../types";
-import type { Applicability, Approach, ApproachSurface, Assumption, Coverage, DataStatus, Fallback, ForecastProvider, ModelEstimate, ModelReason, RoadFixture, RouteSections, SimCritical, SimRate, SimSection, SimSurface, SimTrials, SimulationResult, SimVehicleResult, SimWindow, SurfacePlace, SurfaceSnapshot, TerrainFixture, UnnamedStretch, WeatherSnapshot } from "./types";
+import type { Applicability, Approach, ApproachSurface, Assumption, Coverage, DataStatus, Fallback, ForecastProvider, ModelEstimate, ModelReason, RoadFixture, RouteSections, SimCritical, SimRate, SimSection, SimSurface, SimulationResult, SimVehicleResult, SimWindow, SurfacePlace, SurfaceSnapshot, TerrainFixture, UnnamedStretch, WeatherSnapshot } from "./types";
 
 export interface ApiCandidate {
   lat: number;
@@ -357,11 +357,9 @@ interface ApiSimWindow extends ApiSpan {
   status: string;
   reason: string | null;
   rate: number | null;
-  low?: number | null;
-  high?: number | null;
   text?: string | null;
 }
-const simWindow = (w: ApiSimWindow): SimWindow => ({ ...span(w), status: w.status, reason: w.reason, rate: w.rate, low: w.low ?? null, high: w.high ?? null, text: w.text ?? null });
+const simWindow = (w: ApiSimWindow): SimWindow => ({ ...span(w), status: w.status, reason: w.reason, rate: w.rate, text: w.text ?? null });
 
 export interface ApiSimulation {
   id: string;
@@ -370,11 +368,9 @@ export interface ApiSimulation {
   progress: number;
   message: string | null;
   windows: number;
-  cached_windows: number;
   runtime_s: number | null;
   result: null | {
     physics: string;
-    trials: SimTrials;
     distance_m: number;
     limitations: string[];
     results: {
@@ -386,13 +382,12 @@ export interface ApiSimulation {
       coverage: { simulated_m: number; share: number; sections: { start_m: number; end_m: number; status: SimSection["status"]; reasons: string[] }[] };
       windows: ApiSimWindow[];
       mapped_share: number | null;
-      signal_stops: number;
+      lights: number;
       compute_s: number;
     }[];
     /** Only when the simulation was asked for what the model cannot judge. */
     coverage?: ApiCoverage;
     conditional?: (ApiUnnamed & { scenarios: { material: Material; model: { status: Applicability; value: number | null; reasons: { cause: string; text: string }[] }; physics: ApiSimWindow | null }[] })[];
-    not_run?: { windows: number; distance_m: number };
   };
 }
 
@@ -406,11 +401,9 @@ export function toSimulation(s: ApiSimulation): SimulationResult {
   return {
     id: s.id,
     physics: r.physics,
-    trials: r.trials,
     distanceM: r.distance_m,
     limitations: r.limitations,
     windows: s.windows,
-    cachedWindows: s.cached_windows,
     runtimeS: s.runtime_s ?? 0,
     results: r.results.map((v) => ({
       vehicle: {
@@ -428,7 +421,7 @@ export function toSimulation(s: ApiSimulation): SimulationResult {
       coverage: { simulatedM: v.coverage.simulated_m, share: v.coverage.share, sections: v.coverage.sections.map((x) => ({ ...span(x), status: x.status, reasons: x.reasons })) },
       windows: v.windows.map(simWindow),
       mappedShare: v.mapped_share,
-      signalStops: v.signal_stops,
+      lights: v.lights,
       computeS: v.compute_s,
     })),
   };
@@ -447,6 +440,5 @@ export function toFallback(s: ApiSimulation): Fallback {
         physics: x.physics && simWindow(x.physics),
       })),
     })),
-    notRun: { windows: r.not_run?.windows ?? 0, distanceM: r.not_run?.distance_m ?? 0 },
   };
 }

@@ -595,20 +595,14 @@ export type SimDensity = "light" | "typical" | "dense";
 export type SimSurface =
   | { mode: "reconstructed"; scenario: string; provider: ForecastProvider; density: SimDensity }
   | { mode: "manual"; condition: SimCondition; depthCm: number; densityKgM3: number };
-export type SimTrials = 500 | 2000;
 export type SimCategory = "traction" | "braking" | "cornering" | "combined" | "hill_start" | "clearance" | "no_finite_stop" | "route";
 
+/** The share of cases over a limit, null where too few can be decided; `minimum` counts only
+ *  those that certainly are. */
 export interface SimRate {
   rate: number | null;
-  low: number | null;
-  high: number | null;
-  evaluable: number;
-  unknown: number;
-  coverage: number | null;
+  minimum: number | null;
   applicable: boolean;
-  /** Bounds when some trials stay unresolved: all of them non-exceeded, or all exceeded. */
-  lower: number | null;
-  upper: number | null;
 }
 
 export interface SimCritical {
@@ -626,15 +620,13 @@ export interface SimSection {
   reasons: string[];
 }
 
-/** The simulator's answer for one window: a rate with its 95% interval, or what limits it. */
+/** The simulator's answer for one window: a rate, or what limits it. */
 export interface SimWindow {
   startM: number;
   endM: number;
   status: string;
   reason: string | null;
   rate: number | null;
-  low: number | null;
-  high: number | null;
   text: string | null;
 }
 
@@ -645,7 +637,6 @@ export interface Fallback {
   windows: SimWindow[];
   /** Unpaved road without a named material, under each material it could have. */
   conditional: ConditionalStretch[];
-  notRun: { windows: number; distanceM: number };
 }
 
 /** Unpaved road whose material no source names, and how certain it is that it is unpaved. */
@@ -669,19 +660,17 @@ export interface SimVehicleResult {
   coverage: { simulatedM: number; share: number; sections: SimSection[] };
   windows: SimWindow[];
   mappedShare: number | null;
-  signalStops: number;
+  lights: number;
   computeS: number;
 }
 
 export interface SimulationResult {
   id: string;
   physics: string;
-  trials: SimTrials;
   distanceM: number;
   results: SimVehicleResult[];
   limitations: string[];
   windows: number;
-  cachedWindows: number;
   runtimeS: number;
 }
 
@@ -693,9 +682,9 @@ export interface SimProgress {
 }
 
 export interface PhysicsService {
-  simulate(analysisId: string, vehicles: Vehicle[], surface: SimSurface, trials: SimTrials, onProgress: (p: SimProgress) => void, signal?: AbortSignal, assumptions?: Assumption[]): Promise<SimulationResult>;
-  /** Simulates only what the model cannot judge; `complete` lifts the limit on how much of it. */
-  withoutEstimate?(analysisId: string, vehicle: Vehicle, scenario: string, provider: ForecastProvider, assumptions: Assumption[], complete: boolean, signal?: AbortSignal): Promise<Fallback>;
+  simulate(analysisId: string, vehicles: Vehicle[], surface: SimSurface, onProgress: (p: SimProgress) => void, signal?: AbortSignal, assumptions?: Assumption[]): Promise<SimulationResult>;
+  /** Simulates only what the model cannot judge. */
+  withoutEstimate?(analysisId: string, vehicle: Vehicle, scenario: string, provider: ForecastProvider, assumptions: Assumption[], signal?: AbortSignal): Promise<Fallback>;
 }
 
 export interface Services {

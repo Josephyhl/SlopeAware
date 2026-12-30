@@ -362,7 +362,7 @@ def test_workers_are_replaced_after_a_crash_and_end_with_the_server():
     assert _left(pids) == []
 
 
-# The real application, which names its workers once both pools run (and are busy, if asked).
+# The real application, which names its workers once they run (and are busy, if asked).
 SERVER = """
 import os
 import time
@@ -378,13 +378,12 @@ def create():
     @asynccontextmanager
     async def started(app):
         async with lifespan(app):
-            pools = app.state.runtime["pool"].pool, app.state.runtime["sims"]._executor()
-            for pool in pools:
-                assert [f.result() for f in [pool.submit(abs, -1) for _ in range(2)]] == [1, 1]
-                if os.environ["BUSY"] == "1":
-                    for _ in range(2):
-                        pool.submit(time.sleep, 120)
-            print("workers", *(pid for pool in pools for pid in pool._processes), flush=True)
+            pool = app.state.runtime["pool"].pool
+            assert [f.result() for f in [pool.submit(abs, -1) for _ in range(2)]] == [1, 1]
+            if os.environ["BUSY"] == "1":
+                for _ in range(2):
+                    pool.submit(time.sleep, 120)
+            print("workers", *pool._processes, flush=True)
             yield
 
     app.router.lifespan_context = started
@@ -401,7 +400,6 @@ def test_no_worker_outlives_the_server(tmp_path, name, busy):
         "SLOPEAWARE_CACHE_DIR": str(tmp_path / "http"),
         "SLOPEAWARE_DEM_CACHE": str(tmp_path / "dem"),
         "SLOPEAWARE_WORKERS": "2",
-        "SLOPEAWARE_SIM_WORKERS": "2",
         "SLOPEAWARE_WARM_START": "0",
         "SLOPEAWARE_OFFLINE": "1",
         "BUSY": str(busy),
@@ -420,7 +418,7 @@ def test_no_worker_outlives_the_server(tmp_path, name, busy):
             time.sleep(0.05)
         line = next(x for x in log.read_text().splitlines() if x.startswith("workers"))
         pids = [int(pid) for pid in line.split()[1:]]
-        assert len(pids) == 4 and all(map(_exists, pids))
+        assert len(pids) == 2 and all(map(_exists, pids))
         server.send_signal(getattr(signal, name))
         server.wait(30)
         assert _left(pids) == []

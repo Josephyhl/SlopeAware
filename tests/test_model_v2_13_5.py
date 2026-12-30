@@ -11,6 +11,7 @@ from slopeaware.dataset import integrated_generation as ig
 from slopeaware.experimental import friction_need as fn
 from slopeaware.experimental import integrated
 from slopeaware.experimental import route_simulation as rs
+from slopeaware.experimental.direct import config
 from slopeaware.risk import monte_carlo
 from slopeaware.vehicle.speed_profile import DRIVERS
 from tests.test_model_integration import VEHICLE, straight  # noqa: F401
@@ -25,14 +26,13 @@ STOPS = (400.0, 900.0)
 def window(inputs, surface, vehicle):
     """The first window of the test road, which is asphalt, with two stops in it."""
     (_, payload), *_ = rs.tasks(*part(inputs), request(surface, [vehicle]))
-    cfg, row, geometry, profile, ground, states, end, density = payload
-    road = (geometry, profile, replace(ground, stop_locations_m=STOPS), states)
-    return cfg, row, road, end, density
+    row, geometry, profile, ground, states, end, density, *_ = payload
+    return row, (geometry, profile, replace(ground, stop_locations_m=STOPS), states), end, density
 
 
-def need(cfg, row, road, density):
-    clearance_mm = cfg["presets"][row["vehicle_type"]][1]
-    return fn.friction_need(row, *road, DRIVERS["typical"], density[1], clearance_mm)
+def need(row, road, density):
+    clearance_mm = config()["presets"][row["vehicle_type"]][1]
+    return fn.friction_need(row, *road, DRIVERS["typical"], density, clearance_mm)
 
 
 @pytest.mark.parametrize(
@@ -57,11 +57,13 @@ def test_the_need_is_the_simulators_own_utilization(straight, monkeypatch, surfa
     monkeypatch.setattr(monte_carlo, "_tire_draws", same)
     for drivetrain in ("fwd", "rwd", "awd", "four_wd"):
         vehicle = VEHICLE | {"drivetrain": drivetrain, "tire_type": "all_season"}
-        cfg, row, road, end, density = window(straight, surface, vehicle)
-        once = cfg | dict(samples=1, minimum_evaluable=1, uncertainty="none")
+        row, road, end, density = window(straight, surface, vehicle)
+        once = config() | dict(samples=1, minimum_evaluable=1, uncertainty="none")
         prepared = ({}, end, *road[2:], "[]", "live")
-        _, result = integrated.label(once, row, (*road[:2], None), prepared, density)
-        found = need(cfg, row, road, density)
+        ids = dict.fromkeys(("road_id", "geometry_hash", "vehicle_id"), "x")
+        row |= ids | {"simulation_seed": 0, "length_m": road[1].distance_m[-1]}
+        _, result = integrated.label(once, row, (*road[:2], None), prepared, (None, density))
+        found = need(row, road, density)
         [used] = result.trials.max_combined_utilization
         assert found[f"need_combined_on_{kind}"] == pytest.approx(used * FRICTION, abs=1e-5)
         start = found[f"need_start_on_{kind}"]
@@ -72,8 +74,8 @@ def test_the_need_is_the_simulators_own_utilization(straight, monkeypatch, surfa
 
 def test_a_stretch_with_an_unknown_surface_has_no_need(straight):  # noqa: F811
     surface = {"mode": "manual", "condition": "ice"}
-    cfg, row, road, _, density = window(straight, surface, VEHICLE)
-    assert np.isnan([*need(cfg, row, (*road[:3], {}), density).values()]).all()
+    row, road, _, density = window(straight, surface, VEHICLE)
+    assert np.isnan([*need(row, (*road[:3], {}), density).values()]).all()
 
 
 def test_paved_rows_in_icy_weather_are_repeated_with_chains_and_socks():

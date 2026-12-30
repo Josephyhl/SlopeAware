@@ -35,6 +35,7 @@ from slopeaware.experimental import (
 )
 from slopeaware.experimental import route_simulation as rs
 from slopeaware.research import vehicle_scenarios as vs
+from slopeaware.research import window_trials
 from tests.test_model_integration import VEHICLE, straight  # noqa: F401
 from tests.test_pipeline import dem  # noqa: F401
 
@@ -176,13 +177,13 @@ def _windows(inputs):
         ),
         ("reconstructed", {"mode": "reconstructed", "scenario": "none", "density": "light"}),
     ):
-        req = dict(vehicles=[VEHICLE, suv], surface=surface, trials=500)
+        req = dict(vehicles=[VEHICLE, suv], surface=surface)
         for where, payload in rs.tasks(parts, total, req):
             key = f"windows/{name}/{where['window']}/{where.get('vehicle', '-')}"
             if payload is None:
                 out[key] = dict(reason=where["reason"])
                 continue
-            res = rs.run_window(payload)
+            res = window_trials.run(payload, 61050, 500)
             out[key] = dict(
                 rates=_plain(res["rates"]),
                 quality=res["quality"],

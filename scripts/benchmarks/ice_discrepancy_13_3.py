@@ -34,13 +34,14 @@ import pandas as pd
 import route_performance as bench
 
 from slopeaware.dataset import generation, sampling
+from slopeaware.experimental import integrated
 from slopeaware.experimental import route_simulation as rs
 from slopeaware.ml import frozen
 from slopeaware.pipeline import Context
 from slopeaware.pipeline import model as mi
 from slopeaware.pipeline.section_estimates import assessed
 from slopeaware.pipeline.segmented import analyze_route
-from slopeaware.research import live_routes
+from slopeaware.research import live_routes, window_trials
 from slopeaware.roads.surface import SurfaceMaterial
 
 OUT = bench.ROOT / "data/experiments/ice_discrepancy_13_3"
@@ -342,21 +343,13 @@ def prepare(args):
 def simulated(task):
     """The rates of one case with some PARTS of the training simulator replaced by phys-exp2's."""
     case, parts, seed, trials = task
-    cfg = rs.config(2000) | dict.fromkeys(rs.integrated.NAMES, "v2")
-    cfg |= dict(speed_profile=None, friction_registry="v1", samples=trials,
-                minimum_evaluable=int(0.9 * trials))  # fmt: skip
+    cfg = dict.fromkeys(integrated.NAMES, "v2") | dict(speed_profile=None, friction_registry="v1")
     for p in parts:
         cfg |= PARTS[p]
-    ph = case["ph"]
-    row = case["vehicle"] | dict(
-        road_id=case["unit"], geometry_hash=case["unit"], vehicle_id="v", simulation_seed=seed,
-        length_m=float(ph.profile.distance_m[-1]),
-        signal_positions=json.dumps(list(case["info"].get("signal_positions_m") or ())),
-    )  # fmt: skip
-    out = rs.run_window(
-        (cfg, row, ph.geometry, ph.profile, ph.surface, ph.states, ph.end,
-         ("typical", rs.DENSITY["typical"]))
-    )  # fmt: skip
+    ph, lights = case["ph"], case["info"].get("signal_positions_m") or ()
+    road = (ph.geometry, ph.profile, ph.surface, ph.states, ph.end)
+    payload = (case["vehicle"], *road, rs.DENSITY["typical"], lights, None)
+    out = window_trials.run(payload, seed, trials, **cfg)
     ok = out["quality"] == "eligible"
     return {k: out["rates"][k] if ok else None for k in KINDS}
 

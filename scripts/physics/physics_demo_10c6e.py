@@ -1,7 +1,8 @@
 """Phase 10C.6E: run the experimental physics simulator on real routes through a running API.
 
 Usage: python scripts/physics/physics_demo_10c6e.py [--api http://127.0.0.1:8010] [--departure ISO]
-Writes data/experiments/physics_demo_10c6e/runs.json. Simulated exceedance, not crash risk.
+Writes data/experiments/physics_demo_10c6e/runs_direct.json; runs.json has the results of Phase
+10C.6E with random trials. Simulated exceedance, not crash risk.
 """
 
 import argparse
@@ -36,12 +37,10 @@ BOSTON_STOWE = (
     {"lat": 44.529027, "lon": -72.7842753, "label": "Mansfield Base Lodge"},
 )
 CASES = [
-    ("quick_reconstructed", [SEDAN], RECON, 500),
-    ("quick_fresh_snow", [SEDAN], SNOW, 500),
-    ("quick_ice_compare", [SEDAN, SUV, CHAINS], ICE, 500),
-    ("quick_packed_compare", [SEDAN, SUV, SEDAN | {"speedKmh": 15}], PACKED, 500),
-    ("detailed_reconstructed", [SEDAN], RECON, 2000),
-    ("quick_reconstructed_repeat", [SEDAN], RECON, 500),
+    ("reconstructed", [SEDAN], RECON),
+    ("fresh_snow", [SEDAN], SNOW),
+    ("ice_compare", [SEDAN, SUV, CHAINS], ICE),
+    ("packed_compare", [SEDAN, SUV, SEDAN | {"speedKmh": 15}], PACKED),
 ]
 
 
@@ -72,20 +71,16 @@ def poll(api, path, done=("queued", "running"), every=0.5, limit=1800):
 def summary(sim):
     out = []
     for r in sim["result"]["results"]:
-        route = r["route"]
         out.append(dict(
             vehicle={k: r["vehicle"][k] for k in ("vehicle_type", "drivetrain", "tire_type",
                                                    "traction_device", "speed_kmh")},
-            rates={k: v and v["rate"] for k, v in route.items()},
-            bounds={k: v and [v["lower"], v["upper"], v["coverage"]] for k, v in route.items()},
+            rates={k: v and v["rate"] for k, v in r["route"].items()},
             length=r["length"],
-            route_interval=[route["route"] and route["route"]["low"],
-                            route["route"] and route["route"]["high"]],
             coverage=r["coverage"]["share"],
             unsupported=[s for s in r["coverage"]["sections"] if s["status"] == "unsupported"][:8],
             critical=r["critical"][:5],
             mapped_share=r["mapped_share"],
-            signal_stops=r["signal_stops"],
+            lights=r["lights"],
             compute_s=r["compute_s"],
         ))  # fmt: skip
     return out
@@ -102,7 +97,7 @@ def main():
                                         "alternatives": False})["routes"][0]  # fmt: skip
     routes["boston_stowe_mountain"] = (found["id"], "mountain", 5)
     routes["boston_stowe_full"] = (found["id"], "full", 5)
-    path = OUT / "runs.json"
+    path = OUT / "runs_direct.json"
     runs = json.loads(path.read_text()) if path.exists() else {}
     for name, (rid, mode, last) in routes.items():
         if a.only and name not in a.only:
@@ -123,15 +118,15 @@ def main():
             runs[name] = entry
             path.write_text(json.dumps(runs, indent=1))
             continue
-        for case, vehicles, surface, trials in CASES:
+        for case, vehicles, surface in CASES:
             t = time.perf_counter()
             sim = call(a.api, f"/api/analysis/{job['id']}/simulate",
-                       {"vehicles": vehicles, "surface": surface, "trials": trials})  # fmt: skip
+                       {"vehicles": vehicles, "surface": surface})  # fmt: skip
             sim = poll(a.api, f"/api/simulation/{sim['id']}", every=0.25)
             wall = time.perf_counter() - t
             entry["cases"][case] = dict(
-                status=sim["status"], message=sim["message"], trials=trials,
-                window_runs=sim["windows"], cached=sim["cached_windows"],
+                status=sim["status"], message=sim["message"],
+                window_runs=sim["windows"],
                 runtime_s=sim["runtime_s"], wall_s=round(wall, 2),
                 results=summary(sim) if sim["result"] else None,
             )  # fmt: skip

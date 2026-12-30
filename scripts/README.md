@@ -36,6 +36,7 @@ offline.
 | [route_performance](benchmarks/route_performance.py) | Record routes, then measure, profile and compare their analysis offline |
 | [stress_api](benchmarks/stress_api.py) | Load, cancellation, provider failures, expiry and leaks of the HTTP API, offline |
 | [page_performance.mjs](benchmarks/page_performance.mjs) | Measure the built page against a recorded route in Chromium |
+| [direct_calculation_13_6](benchmarks/direct_calculation_13_6.py) | Compare the app's calculated simulator results with random trials |
 | [ice_discrepancy_13_3](benchmarks/ice_discrepancy_13_3.py) | Compare the frozen model, its training simulator and the app's simulator on icy roads |
 
 ## datasets

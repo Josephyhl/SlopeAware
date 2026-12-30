@@ -149,12 +149,9 @@ class SimulationRequest(BaseModel):
 
     vehicles: list[SimVehicle] = Field(min_length=1, max_length=4)
     surface: ReconstructedSurface | ManualSurface = Field(discriminator="mode")
-    trials: Literal[500, 2000] = 500
     assumptions: list[Assumption] = Field(default=[], max_length=20)
-    # "without_estimate" runs only what the frozen model cannot judge for the one vehicle, and
-    # without `complete` no more than a fixed number of windows
+    # "without_estimate" runs only what the frozen model cannot judge for the one vehicle
     scope: Literal["route", "without_estimate"] = "route"
-    complete: bool = False
 
     @model_validator(mode="after")
     def scope_fits(self):
@@ -174,7 +171,6 @@ class SimulationStatus(BaseModel):
     created_utc: str
     updated_utc: str
     windows: int
-    cached_windows: int
     runtime_s: float | None
     request: dict[str, Any]
     result: dict[str, Any] | None = None

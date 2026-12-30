@@ -8,7 +8,7 @@ export function duration(s: number): string {
 export const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
 /** A share of the route; only nothing is "0%" and only all of it is "100%". */
 export const share = (x: number) => (x > 0 && x < 0.005 ? "<1%" : x >= 0.995 && x < 0.9999 ? ">99%" : pct(x));
-/** A share of trials; small ones keep a decimal. */
+/** A share of trials or cases; small ones keep a decimal. */
 export const rate = (r: number | null | undefined) => (r === null || r === undefined ? "—" : r > 0 && r < 0.0005 ? "<0.1%" : pct(r, r > 0 && r < 0.01 ? 1 : 0));
 /** Kilometres such as "1.2–3.4"; short stretches keep a second decimal. */
 export const span = (startM: number, endM: number, digits = endM - startM < 500 ? 2 : 1) => {

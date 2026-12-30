@@ -252,14 +252,14 @@ describe("App in live mode", () => {
     };
   };
   const simulated = {
-    id: "sim1", status: "completed", stage: "done", progress: 1, message: null, windows: 2, cached_windows: 0, runtime_s: 1,
+    id: "sim1", status: "completed", stage: "done", progress: 1, message: null, windows: 2, runtime_s: 1,
     result: {
-      physics: "phys-exp2", trials: 500, distance_m: 12408, limitations: [],
+      physics: "phys-exp2", distance_m: 12408, limitations: [],
       results: [{
-        vehicle: {}, route: {}, largest: {}, critical: [], length: null, mapped_share: 0, signal_stops: 0, compute_s: 1,
+        vehicle: {}, route: {}, largest: {}, critical: [], length: null, mapped_share: 0, lights: 0, compute_s: 1,
         coverage: { simulated_m: 2000, share: 0.16, sections: [] },
         windows: [
-          { start_m: 10008, end_m: 12008, status: "simulated", reason: null, rate: 0.12, low: 0.09, high: 0.15, text: null },
+          { start_m: 10008, end_m: 12008, status: "simulated", reason: null, rate: 0.12, text: null },
           { start_m: 12008, end_m: 12408, status: "unsupported", reason: "unresolved", rate: null, text: "No source names the road material" },
         ],
       }],
@@ -397,11 +397,11 @@ describe("App in live mode", () => {
     expect(await screen.findByText("on 81% of the route", undefined, { timeout: 3000 })).toBeInTheDocument();
     const coverage = (await screen.findByRole("heading", { name: "Data coverage" })).closest("details")!;
     expect(await within(coverage).findByText(/km 10\.0–12\.0 · Physics simulation only/, undefined, { timeout: 3000 })).toBeInTheDocument();
-    expect(within(coverage).getByText(/in 12% of trials \(95% interval 9%–15%\)\. This is not a model value/)).toBeInTheDocument();
+    expect(within(coverage).getByText(/in 12% of cases\. This is not a model value/)).toBeInTheDocument();
     expect(within(coverage).getByText("Simulator: No source names the road material")).toBeInTheDocument();
     const simulate = vi.mocked(fetch).mock.calls.filter(([u]) => String(u).endsWith("/simulate")).map(([, i]) => JSON.parse(String(i!.body)));
     expect(simulate).toHaveLength(1);
-    expect(simulate[0]).toMatchObject({ scope: "without_estimate", complete: false, surface: { mode: "reconstructed", scenario: "none" } });
+    expect(simulate[0]).toMatchObject({ scope: "without_estimate", surface: { mode: "reconstructed", scenario: "none" } });
 
     await user.click(within(coverage).getByRole("radio", { name: "By reason" }));
     expect(within(coverage).getByText("Sharp bend").closest("details")).toHaveTextContent("Outside what the model supports · 2 stretches · 2.40 km");

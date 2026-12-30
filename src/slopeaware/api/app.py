@@ -48,7 +48,7 @@ def create_app(settings: Settings | None = None, client: GeoClient | None = None
                 state["pool"].warm()
             threading.Thread(target=load_model, name="load-model", daemon=True).start()
         state["jobs"] = JobStore(settings, client, state["pool"])
-        state["sims"] = SimulationStore(settings.sim_workers, settings.sim_timeout_s)
+        state["sims"] = SimulationStore(settings.sim_timeout_s)
         yield
         state["sims"].shutdown()
         state["jobs"].executor.shutdown(wait=False, cancel_futures=True)

@@ -11,7 +11,7 @@ router = APIRouter()
 
 @router.post("/api/analysis/{id}/simulate", response_model=SimulationStatus, status_code=202)
 def simulate(request: Request, id: str, body: SimulationRequest):
-    """Experimental phys-exp2 Monte Carlo on the analysed windows of one finished analysis."""
+    """Experimental phys-exp2 simulation of the analysed windows of one finished analysis."""
     limit(request, "simulate")
     found = find(request, id)
     if found["status"] not in ("completed", "partial"):
@@ -25,14 +25,13 @@ def simulate(request: Request, id: str, body: SimulationRequest):
     req = {
         "vehicles": [vehicle_inputs(v) for v in body.vehicles],
         "surface": body.surface.model_dump(),
-        "trials": body.trials,
     }
     if body.surface.mode == "reconstructed":
         req["surface"] = {k: req["surface"][k] for k in ("mode", "scenario", "provider", "density")}
     elif body.surface.condition != "fresh_snow":
         req["surface"] = {"mode": "manual", "condition": body.surface.condition}
     if body.scope != "route":
-        req |= {"scope": body.scope, "complete": body.complete}
+        req["scope"] = body.scope
     if body.assumptions:
         req["assumptions"] = [a.model_dump() for a in body.assumptions]
     parts, _ = assumed(job.model_inputs, body.assumptions)

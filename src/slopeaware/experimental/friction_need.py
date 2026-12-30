@@ -22,6 +22,8 @@ from . import snow_resistance, vehicle_dynamics
 DYNAMICS = vehicle_dynamics.model("dyn-exp1")
 SNOW = snow_resistance.model("snow-exp2")
 ROLLING = 0.012  # the background rolling coefficient of the labels
+CENTRAL = (0.0,) * 5
+DEPTH_SPREAD = 0.2  # of the snow depth in the labels
 KINDS = (
     "ice",
     "snow_on_ice",
@@ -62,25 +64,39 @@ def kinds(surface, states):
     }
 
 
-def along(vehicle, geometry, profile, surface, states, driver, density, clearance_mm):
+def along(
+    vehicle,
+    geometry,
+    profile,
+    surface,
+    states,
+    driver,
+    density,
+    clearance_mm,
+    draws=CENTRAL,
+    cuts=(),
+):
     """The needs of `vehicle` (type, drivetrain, speed_kmh) along the road and at every stop of
-    `surface`, whose intervals have `states`. Fresh snow has `density` (kg/m3)."""
+    `surface`, whose intervals have `states`. Fresh snow has `density` (kg/m3).
+
+    `draws` are the assumptions about snow in [-1, 1]: the four of `snow_resistance.drag` and its
+    depth. With arrays of them, what depends on snow has a row for each. The road is also divided
+    at `cuts`.
+    """
     stops = np.array(surface.stop_locations_m or (), float)
     starts = np.array([s.start_distance_m for s in surface.intervals])
-    bounds = np.r_[segment_boundaries(surface.road_length_m, 50), starts, stops]
+    bounds = np.r_[segment_boundaries(surface.road_length_m, 50), starts, stops, cuts]
     d, curvature, grade = aligned_intervals(geometry, profile, np.unique(bounds))
     speed = speed_profile(d, curvature, kmh_to_mps(vehicle["speed_kmh"]), tuple(stops), driver)
     at, at_stop = (starts.searchsorted(x, "right") - 1 for x in (d[:-1], stops))
 
+    *drag, depth = (np.asarray(x)[..., None] for x in draws)
+    depth = 1 + DEPTH_SPREAD * depth
+    loose = np.array([100 * (s.fresh_snow_swe_mm or 0) / density for s in states]) * depth
+    packed = np.array([s.packed_snow_depth_cm or 0 for s in states], float) * depth
     radius = snow_resistance.RADIUS_M[vehicle["vehicle_type"]]
-    loose = np.array([100 * (s.fresh_snow_swe_mm or 0) / density for s in states])
-    packed = np.array([s.packed_snow_depth_cm or 0 for s in states], float)
-    snow = np.array(
-        [
-            snow_resistance.drag(SNOW, *depths, density, clearance_mm, radius).lower
-            for depths in zip(loose, packed)
-        ]
-    )
+    drag = snow_resistance.drag(SNOW, loose, packed, density, clearance_mm, radius, drag)
+    snow = drag.lower
     axles = vehicle_dynamics.geometry(vehicle["vehicle_type"], vehicle["drivetrain"])
 
     def driven(slope, accel):
@@ -92,25 +108,28 @@ def along(vehicle, geometry, profile, surface, states, driver, density, clearanc
     slope = grade / 100
     normal = G / np.hypot(1, slope)
     accel, side = speed.accel_mps2 / normal, speed.speed_mps**2 * np.abs(curvature) / normal
-    steady = slope + ROLLING + snow[at]
+    steady = slope + ROLLING + snow[..., at]
     ahead = steady + accel
     drive = np.maximum(ahead, 0) / driven(slope, accel)
     slow = np.maximum(-ahead, 0)
     brake = np.maximum(-(steady + np.minimum(accel, 0)), 0)
     slope = np.array([forward_grade(profile, x) for x in stops]) / 100
     accel = DYNAMICS.start_accel_mps2 / (G / np.hypot(1, slope))
-    start = np.maximum(slope + ROLLING + snow[at_stop] + accel, 0) / driven(slope, accel)
+    start = np.maximum(slope + ROLLING + snow[..., at_stop] + accel, 0) / driven(slope, accel)
 
     return {
-        "length": np.diff(d),
+        "distance": d,
         "at": at,  # the interval of the surface
         "drive": drive,
         "slow": slow,
         "brake": brake,  # as slow, but never helped by speeding up
+        "hold": np.maximum(-steady, 0),  # to come to a stop at all
         "side": side,
         "at_stop": at_stop,
         "start": start,
-        "snow": snow,  # resistance of each interval
+        "snow": snow,  # resistance of each interval; at least this much where not `measured`
+        "measured": drag.supported,
+        "clearance_mm": drag.remaining_mm,
     }
 
 

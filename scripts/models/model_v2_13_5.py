@@ -7,7 +7,6 @@
     python scripts/models/model_v2_13_5.py train       # the candidate
     python scripts/models/model_v2_13_5.py report      # against v1.0, on roads neither has seen
     python scripts/models/model_v2_13_5.py fresh       # the same on roads made after every choice
-    python scripts/models/model_v2_13_5.py direct      # the simulator without random draws
 
 The training data comes from `slopeaware.dataset.integrated_generation` with
 configs/experimental/dataset_phys_exp2_v2.json. The benchmark reuses the cases of
@@ -16,11 +15,9 @@ scripts/benchmarks/ice_discrepancy_13_3.py. Results: docs/model_v2_13_5.md.
 
 import argparse
 import json
-import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import optuna
@@ -35,21 +32,16 @@ from slopeaware.dataset.features import FULL_SCHEMA, SPATIAL
 from slopeaware.dataset.kinematics import GEOMETRY, KINEMATIC
 from slopeaware.dataset.schema import CATEGORIES
 from slopeaware.dataset.v2_windows import load_windows
-from slopeaware.experimental import integrated, signals, snow_resistance
 from slopeaware.experimental import route_simulation as rs
-from slopeaware.experimental.friction_need import NAMES, SNOW, along, friction_need
-from slopeaware.friction.mixed_surface import contact_indices
-from slopeaware.friction.model import friction_profile
-from slopeaware.friction.parameters import DIRECTIONS
-from slopeaware.friction.tires import TireConfiguration
+from slopeaware.experimental import signals, snow_resistance
+from slopeaware.experimental.direct import config
+from slopeaware.experimental.friction_need import NAMES, SNOW, friction_need
 from slopeaware.ml import frozen
 from slopeaware.ml import v2 as ex
 from slopeaware.ml.dataset import COLUMNS
 from slopeaware.pipeline import model as mi
-from slopeaware.research import live_routes
-from slopeaware.risk import monte_carlo
+from slopeaware.research import live_routes, window_trials
 from slopeaware.surface.local import COMPACT, CURVES, RUNS, local_features
-from slopeaware.vehicle.forces import kmh_to_mps
 from slopeaware.vehicle.speed_profile import DRIVERS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -82,23 +74,17 @@ INPUTS = [
     "gravel_ratio",
     "dirt_ratio",
 ]
-CONTACTS = 12  # equal parts of the draw that decides which of its contacts a mixed surface has
 LIGHTS = 8  # runs per window with traffic lights, each with its own red and green ones
 
 
 # --- inputs -------------------------------------------------------------------------------------
 
 
-def stopping(surface, red):
-    """The surface where the vehicle also stops at the lights that are `red`."""
-    stops = sorted({*(surface.stop_locations_m or ()), *red})
-    return replace(surface, stop_locations_m=tuple(stops))
-
-
 def need(vehicle, geometry, profile, surface, states, red, density):
-    """`friction_need` of a stretch with `red` lights."""
-    surface = stopping(surface, red)
-    clearance_mm = rs.config(2000)["presets"][vehicle["vehicle_type"]][1]
+    """`friction_need` where the vehicle also stops at the lights that are `red`."""
+    stops = sorted({*(surface.stop_locations_m or ()), *red})
+    surface = replace(surface, stop_locations_m=tuple(stops))
+    clearance_mm = config()["presets"][vehicle["vehicle_type"]][1]
     driver = DRIVERS["typical"]
     return friction_need(vehicle, geometry, profile, surface, states, driver, density, clearance_mm)
 
@@ -149,23 +135,13 @@ def as_row(case, seed):
     )  # fmt: skip
 
 
-def reds(case, seed):
-    """The traffic lights that are red in a simulation with this seed."""
-    return signals.active("sig-exp1", as_row(case, seed))
-
-
-def simulator(task):
-    """One case as the app simulates it."""
-    case, seed, trials = task
-    ph, density = case["ph"], ("typical", rs.DENSITY["typical"])
-    cfg = rs.config(2000) | dict(samples=trials, minimum_evaluable=int(0.9 * trials))
-    row, road = as_row(case, seed), (ph.geometry, ph.profile, ph.surface, ph.states, ph.end)
-    return rs.run_window((cfg, row, *road, density))
-
-
 def simulated(task):
-    """The exceedance of one case, None if the simulator cannot tell."""
-    out = simulator(task)
+    """The exceedance of one case in phys-exp2, None if the simulator cannot tell."""
+    case, seed, trials = task
+    ph, lights = case["ph"], case["info"].get("signal_positions_m") or ()
+    road = (ph.geometry, ph.profile, ph.surface, ph.states, ph.end)
+    payload = (case["vehicle"], *road, rs.DENSITY["typical"], lights, None)
+    out = window_trials.run(payload, seed, trials)
     return out["rates"]["route"] if out["quality"] == "eligible" else None
 
 
@@ -178,19 +154,8 @@ def described(task):
     x |= v | local_features(ph.surface, ph.profile, ph.geometry, ph.states)
     x |= mi.window_kinematics(ph, v["speed_kmh"], DRIVERS["typical"])
     road = (ph.geometry, ph.profile, ph.surface, ph.states)
-    return [x | need(v, *road, reds(case, seed), rs.DENSITY["typical"]) for seed in seeds]
-
-
-def drawn(rng):
-    """A vehicle without a traction device, drawn at random."""
-    choices = dict(
-        vehicle_type=list(rs.config(500)["presets"]),
-        drivetrain=["fwd", "rwd", "awd", "four_wd"],
-        tire_type=["summer", "all_season", "all_weather", "winter", "studded_winter"],
-        speed_kmh=[10.0, 20.0, 30.0, 40.0],
-    )
-    v = {k: rng.choice(values).item() for k, values in choices.items()}
-    return v | dict(traction_device="none", transmission="automatic")
+    reds = [signals.active("sig-exp1", as_row(case, seed)) for seed in seeds]
+    return [x | need(v, *road, red, rs.DENSITY["typical"]) for red in reds]
 
 
 def recorded(groups):
@@ -200,7 +165,7 @@ def recorded(groups):
         for view in (v for v in views if v.startswith("recorded")):
             for w, ph in views[view]:
                 case = dict(set="recorded weather", road=road, group=groups[road], surface=view)
-                n, v = len(out), drawn(rng)
+                n, v = len(out), window_trials.random_vehicle(rng)
                 out.append(case | dict(ph=ph, info=w.info, vehicle=v, unit=f"r{n}", seed=n))
     return out
 
@@ -211,7 +176,7 @@ def compared(cases, places=300, vehicles=6):
     found = [c for c in cases if c["set"] == "controlled"]
     chosen = [found[i] for i in rng.choice(len(found), places, replace=False)]
     return [
-        c | dict(set="vehicles", unit=f"v{n}", vehicle=drawn(rng))
+        c | dict(set="vehicles", unit=f"v{n}", vehicle=window_trials.random_vehicle(rng))
         for n, c in enumerate(chosen)
         for _ in range(vehicles)
     ]
@@ -410,116 +375,6 @@ def fresh(args):
         compare(source, y.iloc[at], {k: v[at] for k, v in found.items()}, rows.group)
 
 
-def calculated(case):
-    """What the simulator reports for a case, without random draws: the share of the grip range in
-    which each limit is exceeded, and the mean length of road over any limit, for each contact that
-    mixed surfaces can have. Every assumption but the grip has its central value. NaN where missing
-    friction data could change the result."""
-    ph, v = case["ph"], case["vehicle"]
-    surface = stopping(ph.surface, reds(case, case["seed"]))
-    speed = kmh_to_mps(v["speed_kmh"])
-    tire = TireConfiguration(v["tire_type"], v["traction_device"])
-    names, density, cfg = integrated.PHYSICS["phys-exp2"], rs.DENSITY["typical"], rs.config(500)
-    physics = integrated.extend(monte_carlo.Physics(), names, SimpleNamespace(**v), density, {})
-    registry = physics.registry(cfg["friction_registry"])
-    given = dict(mode="synthetic", registry=registry, speed_mps=speed)
-    sections = friction_profile(case["unit"], surface, ph.states, tire, ph.end, **given)
-    contacts = [physics.contacts(s, speed, "equal", None, registry) for s in sections]
-    road = (ph.geometry, ph.profile, surface, [s.state for s in sections])
-    n = along(v, *road, DRIVERS["typical"], density, cfg["presets"][v["vehicle_type"]][1])
-
-    ranks = (np.arange(CONTACTS) + 0.5) / CONTACTS if any(contacts) else np.array([0.5])
-    chosen = np.array(
-        [
-            [c[i].estimate for i in contact_indices(c, ranks)] if c else [s.estimate] * len(ranks)
-            for s, c in zip(sections, contacts)
-        ]
-    ).T
-    low, high = (
-        np.array([[[getattr(getattr(e, d), edge) for e in row] for row in chosen]
-                  for d in DIRECTIONS], float)
-        for edge in ("lower_bound", "upper_bound")
-    )  # fmt: skip
-    there, wide = n["at"], high - low
-
-    def share(need, direction, at=there):
-        """The part of the grip range below the need, at every place."""
-        return np.clip((need - low[direction][:, at]) / wide[direction][:, at], 0, 1)
-
-    under, over = np.zeros_like(low[0][:, there]), np.ones_like(low[0][:, there])
-    for _ in range(12):  # combined grip has no closed form: halve the range that holds the answer
-        middle = (under + over) / 2
-        drive, brake, side = low[:, :, there] + wide[:, :, there] * middle
-        exceeded = np.hypot(n["drive"] / drive + n["slow"] / brake, n["side"] / side) > 1
-        under, over = np.where(exceeded, middle, under), np.where(exceeded, over, middle)
-    shares = {
-        "traction": share(n["drive"], 0),
-        "braking": share(n["brake"], 1),
-        "cornering": share(n["side"], 2),
-        "combined": np.where(np.isnan(drive), np.nan, under.round(3)),
-    }
-    anywhere = np.max([*shares.values()], axis=0)
-    shares["hill_start"] = share(n["start"], 0, n["at_stop"])
-    shares["route"] = np.hstack([anywhere, shares["hill_start"]])
-
-    def rate(x):
-        worst = np.max(x, axis=1, initial=0, where=~np.isnan(x))
-        return np.where(np.isnan(x).any(1) & (worst < 1), np.nan, worst)
-
-    return {k: rate(x) for k, x in shares.items()} | {"exceeded_m": anywhere @ n["length"]}
-
-
-def direct(args):
-    """How close `calculated` comes to every result of the simulator, on single windows and on
-    whole routes, and how long both take."""
-    cases, rng = pd.read_pickle(AUDIT / "cases.pkl")[::7], np.random.default_rng(1307)
-    single, routes = len(cases), []
-    for n, (_, _, views) in enumerate(pd.read_pickle(AUDIT / "replays.pkl")):
-        for windows in [*views.values()] * 3:
-            route = dict(vehicle=drawn(rng), seed=len(routes))
-            routes.append(range(len(cases), len(cases) + len(windows)))
-            cases += [
-                route | dict(ph=ph, info=w.info, unit=f"{n}-{i}")
-                for i, (w, ph) in enumerate(windows)
-            ]
-    start = time.perf_counter()
-    found = [calculated(c) for c in cases]
-    print(f"{1000 * (time.perf_counter() - start) / len(cases):.1f} ms per window")
-    with ProcessPoolExecutor(args.workers) as pool:
-        runs = list(pool.map(simulator, [(c, c["seed"], 2000) for c in cases], chunksize=8))
-
-    mine = pd.DataFrame([{k: np.mean(x) for k, x in f.items()} for f in found])
-    truth = pd.DataFrame([r["rates"] | {"exceeded_m": r["exceeded_m"]} for r in runs]).astype(float)
-    truth = truth[mine.columns].where(pd.Series([r["quality"] == "eligible" for r in runs]))
-    print(f"without a value: {mine.route.isna().sum()}, simulator {truth.route.isna().sum()}")
-    lit = pd.Series([bool(c["info"].get("signal_positions_m")) for c in cases])
-    usable = mine.route.notna() & truth.route.notna()
-    whole = []
-    for route in routes:  # exceeded in a trial, or at a level of grip, if any window is
-        used = [i for i in route if usable[i]]
-        if used:
-            levels = [np.broadcast_to(found[i]["route"], CONTACTS) for i in used]
-            simulated = rs._route([(None, runs[i]) for i in used], 2000)["route"]["rate"]
-            whole.append((np.max(levels, axis=0).mean(), simulated))
-    whole = pd.DataFrame(whole, columns=["mine", "truth"])
-    for name, a, b in (
-        ("single windows", mine[:single], truth[:single]),
-        ("windows with lights", mine[lit], truth[lit]),
-        ("whole routes", whole[["mine"]], whole[["truth"]].set_axis(["mine"], axis=1)),
-    ):
-        table = (a - b).abs().describe().T[["count", "mean", "max"]]
-        rates = b.drop(columns="exceeded_m", errors="ignore")
-        table["random error"] = (0.8 * np.sqrt(rates * (1 - rates) / 2000)).mean()  # simulator's
-        print(f"\n## {name}\n\n{table.round(4).to_string()}")
-    print(f"\nroutes neither 0 nor 1: {whole.truth.between(0.01, 0.99).sum()}")
-    for trials in (500, 2000):
-        start = time.perf_counter()
-        for c in cases[:single:15]:
-            simulator((c, c["seed"], trials))
-        took = 1000 * (time.perf_counter() - start) / len(cases[:single:15])
-        print(f"{took:.1f} ms, {trials} trials")
-
-
 def near(limit_m=15.0):
     """Training windows that come within `limit_m` of a road of the benchmark routes."""
     path = OUT / "near.json"
@@ -553,7 +408,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument(
         "step",
-        choices=("data", "needs", "benchmark", "tune", "train", "report", "fresh", "direct"),
+        choices=("data", "needs", "benchmark", "tune", "train", "report", "fresh"),
     )
     p.add_argument("--workers", type=int, default=6)
     p.add_argument("--trials", type=int, default=40, help="settings tried by tune")

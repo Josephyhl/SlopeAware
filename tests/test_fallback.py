@@ -9,7 +9,7 @@ import pytest
 from slopeaware.experimental import fallback
 from slopeaware.experimental import route_simulation as rs
 from slopeaware.ml.frozen import ModelUnavailable
-from slopeaware.pipeline import model, section_estimates
+from slopeaware.pipeline import section_estimates
 from tests.test_api import A, B, make, wait  # noqa: F401
 from tests.test_assumptions import unpaved  # noqa: F401
 from tests.test_model_integration import VEHICLE, needs_release, straight  # noqa: F401
@@ -22,8 +22,7 @@ SURFACE = {"mode": "reconstructed", "scenario": "none", "provider": "open_meteo"
 
 
 def request(**k):
-    return {"vehicles": [VEHICLE], "surface": SURFACE, "trials": 500, "complete": False,
-            "scope": "without_estimate"} | k  # fmt: skip
+    return {"vehicles": [VEHICLE], "surface": SURFACE, "scope": "without_estimate"} | k
 
 
 class Simulate:
@@ -79,8 +78,7 @@ def test_only_stretches_without_an_estimate_are_simulated(straight, monkeypatch)
     section = out["coverage"]["sections"][0]
     assert section["class"] == "physics" and section["reasons"] == ["Too fast."]
     [window] = out["results"][0]["windows"]
-    assert window["low"] <= window["rate"] <= window["high"] and window["evaluable"] >= 450
-    assert "value" not in window and out["conditional"] == []
+    assert 0 <= window["rate"] <= 1 and "value" not in window and out["conditional"] == []
 
 
 def test_the_same_window_has_the_same_result_in_a_whole_simulation(straight, no_model):  # noqa: F811
@@ -169,29 +167,12 @@ def test_model_and_simulator_results_stay_apart(unpaved):  # noqa: F811
     assert by["compacted"]["physics"]["rate"] is not None
 
 
-def test_the_automatic_run_is_bounded(straight, no_model, monkeypatch):  # noqa: F811
-    """It starts at the destination, and the rest is run on request."""
-    parts, total = part(straight)
-    d = straight["source"]["points"].distance_m
-    wins = model.windows_at(straight["source"], d[model.window_edges(d, 700.0)])
-    parts[0]["inputs"] = model.rebuilt(straight, wins)
-    monkeypatch.setattr(fallback, "AUTOMATIC", 1)
-    out = fallback.run(parts, total, [], request(), Simulate())
-    windows = out["results"][0]["windows"]
-    waiting = [w for w in windows if w["reason"] == "not_run"]
-    assert out["not_run"]["windows"] == len(waiting) == len(wins) - 1
-    assert max(w["end_m"] for w in windows if w["reason"] != "not_run") == round(total, 1)
-    assert_accounts_for_all(out["coverage"], total)
-    full = fallback.run(parts, total, [], request(complete=True), Simulate())
-    assert full["not_run"] == {"windows": 0, "distance_m": 0}
-
-
-def test_the_endpoint_reuses_simulated_windows(make, monkeypatch, no_model):  # noqa: F811
+def test_the_endpoint_simulates_what_has_no_estimate(make, monkeypatch, no_model):  # noqa: F811
     monkeypatch.setattr("slopeaware.pipeline.run.pd.Timestamp.now", lambda tz=None: NOW)
     v = {"vehicleType": "suv", "drivetrain": "awd", "tireType": "winter", "tractionDevice": "none",
          "speedKmh": 30}  # fmt: skip
     body = {"vehicles": [v], "surface": {"mode": "reconstructed"}}
-    with make(sim_workers=1) as c:
+    with make() as c:
         route = c.post("/api/routes", json={"origin": A, "destination": B}).json()["routes"][0]
         start = {"route_id": route["id"], "departure_utc": "2026-12-26T12:00:00Z"}
         job = c.post("/api/analysis", json=start).json()
@@ -206,9 +187,8 @@ def test_the_endpoint_reuses_simulated_windows(make, monkeypatch, no_model):  # 
                 time.sleep(0.05)
             return s
 
-        finished({})
         s = finished({"scope": "without_estimate"})
-        assert s["result"]["scope"] == "without_estimate" and s["cached_windows"] > 0
+        assert s["result"]["scope"] == "without_estimate"
         assert_accounts_for_all(s["result"]["coverage"], s["result"]["distance_m"])
         manual = {"mode": "manual", "condition": "ice"}
         for bad in ({"vehicles": [v, v]}, {"surface": manual}):

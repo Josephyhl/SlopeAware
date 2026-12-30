@@ -10,6 +10,7 @@ from slopeaware.experimental import integrated as it
 from slopeaware.experimental import route_simulation as rs
 from slopeaware.experimental import vehicle_dynamics as vd
 from slopeaware.research import vehicle_scenarios as vs
+from slopeaware.research import window_trials
 from slopeaware.risk import monte_carlo
 from slopeaware.risk.monte_carlo import Physics, current
 from tests import test_physics_regression_11d as reg
@@ -89,11 +90,11 @@ def test_live_windows_in_parallel_threads_match_serial(straight):  # noqa: F811
         {"mode": "manual", "condition": "ice"},
         {"mode": "manual", "condition": "fresh_snow", "depth_cm": 20, "density_kg_m3": 220},
     ):
-        req = dict(vehicles=[VEHICLE, suv], surface=surface, trials=500)
+        req = dict(vehicles=[VEHICLE, suv], surface=surface)
         payloads += [p for _, p in rs.tasks(parts, total, req) if p is not None]
 
     def window(p):
-        out = rs.run_window(p)
+        out = window_trials.run(p, 61050, 500)
         out.pop("elapsed_s")
         return reg._digest(out | {"bits": {k: v.tobytes().hex() for k, v in out["bits"].items()}})
 
