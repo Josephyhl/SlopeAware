@@ -1,7 +1,7 @@
-"""What can still be said about the stretches that have no model estimate.
+"""What each stretch of a route can be judged by.
 
-Each stretch gets the first of these that applies: the frozen model's estimate (with full or
-limited confidence), the phys-exp2 simulator's own result, results under each material the road
+Each gets the first of these that applies: the frozen model's estimate (only with the scope
+"without_estimate"), the phys-exp2 simulator's own result, results under each material the road
 could have where it is known to be unpaved but not of what, or the reasons why there is nothing.
 
 The simulator decides by its own friction data whether it can judge a stretch; that the model
@@ -21,25 +21,32 @@ CANDIDATES = ("gravel", "dirt", "compacted", "fine_gravel")  # unpaved kinds wit
 
 
 def run(parts, total, basic, request, simulate):
-    """The simulator's results where one vehicle has no model estimate, and the route's coverage
-    by every method. `simulate` runs (where, payload) pairs (see api.simulation)."""
-    [vehicle], surface = request["vehicles"], request["surface"]
-    shown, gaps = assessed(parts, total, unassessed({"basic": basic}))
-    judged = _judged(parts, shown, vehicle, surface, total, gaps)
-    values, only = iter(judged["window_values"]), {}
-    for pi, wins in enumerate(shown):
-        for w in wins:
-            if next(values)["value"] is None:
-                only.setdefault(pi, []).append(_own(parts[pi], w))
+    """The simulator's results for the route, or only where the model has no estimate, and the
+    route's coverage for the first vehicle. `simulate` runs (where, payload) pairs (see
+    api.simulation)."""
+    gaps, only = unassessed({"basic": basic}), None
+    if request["scope"] != "route":
+        shown, gaps = assessed(parts, total, gaps)
+        judged = _judged(parts, shown, request, total, gaps)
+        values, only = iter(judged["window_values"]), {}
+        for pi, wins in enumerate(shown):
+            for w in wins:
+                if next(values)["value"] is None:
+                    only.setdefault(pi, []).append(_own(parts[pi], w))
 
     done = rs.simulated(parts, total, request, simulate, only)
-    settled = [w for w, out in done if out is not None and rs.summarize(out) is None]
-    conditional = _conditional(parts, total, vehicle, request, simulate, only, settled)
+    settled, rest = [], []
+    for w, out in done:
+        if w.get("vehicle", 0) == 0:
+            (settled if out and rs.summarize(out) is None else rest).append(w)
+    if only is None:  # the simulator's own windows
+        judged = _without_value((w["start_m"], w["end_m"]) for w in settled + rest)
+    conditional = _conditional(parts, total, request, simulate, rest)
     found = [(w["start_m"], w["end_m"], "physics") for w in settled]
     found += [
         (c["start_m"], c["end_m"], "conditional")
         for c in conditional
-        if any(s["model"]["value"] is not None or s["physics"]["reason"] is None
+        if any((s["model"] or {}).get("value") is not None or s["physics"]["reason"] is None
                for s in c["scenarios"])
     ]  # fmt: skip
     return rs.combine(done, request, total, basic) | {
@@ -54,36 +61,42 @@ def _own(part, shown):
     return next(w for w in part["inputs"]["windows"] if w.index == shown.index)
 
 
-def _judged(parts, shown, vehicle, surface, total, gaps):
-    """The model's scenario for this vehicle, or every window without a value when the model is
-    not installed."""
+def _without_value(windows, reasons=()):
+    """(start, end) windows as those of a model scenario that has no value for any of them."""
+    windows = [
+        {"start_m": a, "end_m": b, "status": "insufficient", "value": None,
+         "reasons": [*range(len(reasons))]}
+        for a, b in windows
+    ]  # fmt: skip
+    return {"window_values": windows, "reasons": reasons}
+
+
+def _judged(parts, shown, request, total, gaps):
+    """The model's scenario for the first vehicle, or every window without a value when the model
+    is not asked or not installed."""
+    windows, surface = [(w.start_m, w.end_m) for wins in shown for w in wins], request["surface"]
+    if request["scope"] == "route":
+        return _without_value(windows)
     try:
-        out = estimate(parts, [vehicle], surface["provider"], total, gaps)
+        out = estimate(parts, request["vehicles"], surface["provider"], total, gaps)
     except ModelUnavailable as e:
         reason = {"status": "insufficient", "feature": "model", "message": str(e)}
-        windows = [
-            {"start_m": w.start_m, "end_m": w.end_m, "status": "insufficient", "value": None,
-             "reasons": [0]}
-            for wins in shown for w in wins
-        ]  # fmt: skip
-        return {"window_values": windows, "reasons": [reason]}
+        return _without_value(windows, [reason])
     scenarios = out["results"][0]["scenarios"]
     return next(s for s in scenarios if s["scenario"] == surface["scenario"])
 
 
-def _conditional(parts, total, vehicle, request, simulate, only, settled):
-    """Every stretch that is unpaved without a named material, under each material it could
-    have: the model's estimate and the simulator's, on the same road with all else unchanged.
-    The windows in `settled` have a result whatever that material is."""
+def _conditional(parts, total, request, simulate, rest):
+    """Every stretch of the windows in `rest`, which have no result, that is unpaved without a
+    named material, under each material it could have: the simulator's result for the first
+    vehicle, and the model's estimate where it is asked, on the same road with all else
+    unchanged."""
+    request = request | {"vehicles": request["vehicles"][:1]}
     unnamed = {}
-    for pi in only:
-        source = parts[pi]["inputs"]["source"]
-        known = {w["span"] for w in settled if w["part"] == pi}
-        spans = sorted({(w.start_m, w.end_m) for w in only[pi]} - known)
-        cut = [p for span in spans for p in rs.pieces(source, *span)]
-        cut = [p for p in cut if all(_unnamed(r) for r in p.rows)]
-        if cut:
-            unnamed[pi] = cut
+    for w in rest:
+        cut = rs.pieces(parts[w["part"]]["inputs"]["source"], *w["span"])
+        if cut := [p for p in cut if all(_unnamed(r) for r in p.rows)]:
+            unnamed.setdefault(w["part"], []).extend(cut)
     found = {}
     for material in CANDIDATES if unnamed else ():
         assumed = dict(enumerate(parts))
@@ -93,7 +106,7 @@ def _conditional(parts, total, vehicle, request, simulate, only, settled):
             assumed[pi] = parts[pi] | {"inputs": model.rebuilt(inputs, wins)}
         mine = [assumed[pi] for pi in unnamed]
         shown, _ = assessed(mine, total)
-        judged = _judged(mine, shown, vehicle, request["surface"], total, ())
+        judged = _judged(mine, shown, request, total, ())
         tasks = rs.tasks(
             list(assumed.values()),
             total,
@@ -120,7 +133,9 @@ def _conditional(parts, total, vehicle, request, simulate, only, settled):
             stretch["scenarios"].append(
                 {
                     "material": material,
-                    "model": {
+                    "model": None
+                    if request["scope"] == "route"
+                    else {
                         "status": v["status"],
                         "value": v["value"],
                         "reasons": [{"cause": cause(r), "text": describe(r)} for r in why],

@@ -192,11 +192,6 @@ def simulated(parts, total, request, simulate, only=None):
     return done
 
 
-def run(parts, total, basic, request, simulate):
-    """The result of a simulation of the whole route."""
-    return combine(simulated(parts, total, request, simulate), request, total, basic)
-
-
 def run_safe(payload):
     try:
         return direct.window(payload)

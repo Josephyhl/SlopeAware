@@ -25,13 +25,12 @@ def simulate(request: Request, id: str, body: SimulationRequest):
     req = {
         "vehicles": [vehicle_inputs(v) for v in body.vehicles],
         "surface": body.surface.model_dump(),
+        "scope": body.scope,
     }
     if body.surface.mode == "reconstructed":
         req["surface"] = {k: req["surface"][k] for k in ("mode", "scenario", "provider", "density")}
     elif body.surface.condition != "fresh_snow":
         req["surface"] = {"mode": "manual", "condition": body.surface.condition}
-    if body.scope != "route":
-        req["scope"] = body.scope
     if body.assumptions:
         req["assumptions"] = [a.model_dump() for a in body.assumptions]
     parts, _ = assumed(job.model_inputs, body.assumptions)

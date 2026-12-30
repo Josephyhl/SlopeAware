@@ -147,7 +147,7 @@ class ManualSurface(BaseModel):
 class SimulationRequest(BaseModel):
     """Experimental phys-exp2 simulation of a finished analysis (Phase 10C.6E)."""
 
-    vehicles: list[SimVehicle] = Field(min_length=1, max_length=4)
+    vehicles: list[SimVehicle] = Field(min_length=1, max_length=12)  # every setup under Compare
     surface: ReconstructedSurface | ManualSurface = Field(discriminator="mode")
     assumptions: list[Assumption] = Field(default=[], max_length=20)
     # "without_estimate" runs only what the frozen model cannot judge for the one vehicle

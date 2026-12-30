@@ -105,9 +105,8 @@ class SimulationStore:
         start = time.perf_counter()
         job.touch(status="running", stage="preparing")
         try:
-            work = fallback.run if job.request.get("scope") == "without_estimate" else rs.run
             job.touch(stage="simulating")
-            result = work(
+            result = fallback.run(
                 parts, total, basic, job.request, lambda items: self._simulate(job, items, start)
             )
             job.touch(

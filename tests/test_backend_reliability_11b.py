@@ -12,7 +12,6 @@ from slopeaware.api import simulation as simulation_api
 from slopeaware.api.config import Settings
 from slopeaware.api.jobs import Job, JobStore
 from slopeaware.api.simulation import KEEP_JOBS, MAX_ACTIVE, Busy, SimJob, SimulationStore
-from slopeaware.experimental import route_simulation as rs
 from slopeaware.maps.client import GeoServiceError
 from slopeaware.pipeline import Context
 from slopeaware.pipeline import segmented as sg
@@ -150,13 +149,12 @@ def test_simulation_store_refuses_work_beyond_the_queue_limit():
 
 @pytest.fixture
 def windows(monkeypatch):
-    """Three fake windows; the summary only counts what was simulated."""
+    """A job of three fake windows, whose result only counts them."""
     items = [
         (dict(part=0, window=i, span=(i, i + 1), materials=["asphalt"], vehicle=0), f"payload-{i}")
         for i in range(3)
     ]
-    monkeypatch.setattr(rs, "tasks", lambda parts, total, request, only=None: items)
-    monkeypatch.setattr(rs, "combine", lambda done, request, total, basic: {"n": len(done)})
+    monkeypatch.setattr(simulation_api.fallback, "run", lambda *args: {"n": len(args[-1](items))})
 
 
 def test_cancelling_stops_a_running_job_between_windows(windows, monkeypatch):
