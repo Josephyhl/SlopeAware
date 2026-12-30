@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AnalysisState } from "../components/Analysis";
 import { analyzeRoute } from "../services/analysis";
-import { DEFAULT_ASSUMPTIONS } from "../services/surface";
+import { defaultAssumptions } from "../services/surface";
 import type { CustomEventInput, ForecastProvider, MaintenanceAssumptions, ModeChoice, Services } from "../services/types";
 import type { Route, Vehicle } from "../types";
 
@@ -23,7 +23,7 @@ interface Trip {
 export function useAnalysis(services: Services, { route, departureUtc, departure, events, mode }: Trip) {
   const live = services.mode === "live";
   const [vehicle, setVehicle] = useState<Vehicle>(DEFAULT_VEHICLE);
-  const [assumptions, setAssumptions] = useState<MaintenanceAssumptions>(DEFAULT_ASSUMPTIONS);
+  const [assumptions, setAssumptions] = useState<MaintenanceAssumptions>(defaultAssumptions(live));
   const [provider, setProvider] = useState<ForecastProvider>("open_meteo");
   const [state, setState] = useState<AnalysisState>({ status: "idle" });
   const [analyzedKey, setAnalyzedKey] = useState("");

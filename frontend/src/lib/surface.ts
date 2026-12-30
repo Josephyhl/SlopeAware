@@ -53,6 +53,7 @@ export const SURFACE_CATEGORY: Record<SurfaceOverlay, (e: SurfaceEstimate) => Ca
 
 export const MAINTENANCE_LABEL: Record<Maintenance, string> = {
   unknown: "Unknown (range of scenarios)",
+  typical: "Usual maintenance",
   none: "No maintenance",
   plowed_1h: "Plowed 1 h before",
   plowed_3h: "Plowed 3 h before",

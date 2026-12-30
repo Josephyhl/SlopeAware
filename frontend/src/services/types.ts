@@ -267,9 +267,11 @@ export interface DepartureWeather {
 
 export const SURFACE_CONDITIONS = ["dry", "wet", "fresh_snow", "packed_snow", "ice", "slush", "mixed", "unknown"] as const;
 export type SurfaceCondition = (typeof SURFACE_CONDITIONS)[number];
-export const MAINTENANCE = ["unknown", "none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h", "plowed_salted_1h", "custom"] as const;
+export const MAINTENANCE = ["unknown", "typical", "none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h", "plowed_salted_1h", "custom"] as const;
 /** An assumption unless "custom" lists events whose source is "record"; none exist for this route yet. */
 export type Maintenance = (typeof MAINTENANCE)[number];
+/** What "typical" maintenance means for one road. */
+export type Treatment = "none" | "plowed" | "salted";
 export type Jurisdiction = "state" | "municipal" | "private" | "unknown";
 export type MaintenanceAssumptions = Record<Jurisdiction, Maintenance>;
 export type ForecastProvider = "open_meteo" | "nws";
@@ -309,7 +311,7 @@ export interface SurfaceSnapshot {
   conditions: SurfaceCondition[];
   units: { id: number; openMeteoCell: [number, number]; nwsGrid: string; openMeteoElevationM: number; nwsElevationM: number | null; samples: string[]; nwsForecast?: boolean }[];
   /** `unit` −1: not analysed in this mode. `hour`: the section's arrival hour on long routes. */
-  intervals: { startM: number; endM: number; unit: number; bridge: boolean; hour?: number | null }[];
+  intervals: { startM: number; endM: number; unit: number; bridge: boolean; hour?: number | null; treatment?: Treatment | null }[];
   runs: Record<string, Record<ForecastProvider, Record<string, RunSeries>>>;
   sensitivity: SensitivityRow[];
   events: SensitivityRow[];

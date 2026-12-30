@@ -142,7 +142,7 @@ export default function ApproachSection({
           ))}
         </dl>
         <p className="leading-snug text-slate-500">
-          Snow, ice, water and temperature are reconstructed from the forecast. Their ranges span no maintenance and plowing 1–12 h before; no case is more
+          Snow, ice, water and temperature are reconstructed from the forecast. Their ranges span usual maintenance, one plow pass 1–12 h before and none; no case is more
           likely than another here.
         </p>
 

@@ -1,8 +1,8 @@
 import { analyzeRoute } from "./analysis";
 import { createDemoServices, demoRoute, STOWE_BUNDLE } from "./demo";
 import { DEFAULT_DEPARTURE, departureRange, NOW_INDEX, SCENARIOS, surfaceSnapshot } from "./stowe";
-import { DEFAULT_ASSUMPTIONS, estimateAt as at } from "./surface";
-import type { MaintenanceAssumptions } from "./types";
+import { DEFAULT_ASSUMPTIONS, defaultAssumptions, estimateAt as at, maintenanceOptions } from "./surface";
+import type { MaintenanceAssumptions, SurfaceSnapshot } from "./types";
 import type { Vehicle } from "../types";
 
 const A = "stowe-visitor-center";
@@ -19,7 +19,8 @@ describe("reconstructed surface", () => {
   it("spans every maintenance scenario when maintenance is unknown", () => {
     for (const unit of units) {
       const range = estimateAt(unit, NOW_INDEX, "unknown", "open_meteo");
-      for (const m of SCENARIOS.filter((m) => m !== "custom")) {
+      for (const m of SCENARIOS) {
+        if (m === "custom" || m === "typical") continue;
         const e = estimateAt(unit, NOW_INDEX, m, "open_meteo");
         expect(e.snowCm!).toBeGreaterThanOrEqual(range.snowRange![0]);
         expect(e.snowCm!).toBeLessThanOrEqual(range.snowRange![1]);
@@ -84,6 +85,21 @@ describe("reconstructed surface", () => {
     const a = await analyzeRoute(bundle, demoRoute(A, B), DEFAULT_DEPARTURE, vehicle, DEFAULT_ASSUMPTIONS, "open_meteo", estimates);
     expect(a.profile[1].surface.status).toBe("estimated");
     expect(a.profile[1].surface.snowCm).not.toBeNull();
+  });
+
+  it("reads each road as it is usually treated", async () => {
+    const runs = Object.fromEntries(
+      Object.entries(surfaceSnapshot.runs).map(([unit, by]) => [unit, { ...by, open_meteo: { ...by.open_meteo, plowed: by.open_meteo.plowed_1h, salted: by.open_meteo.plowed_12h } }]),
+    );
+    expect(maintenanceOptions(surfaceSnapshot)).not.toContain("typical");
+    for (const treatment of ["none", "plowed", "salted"] as const) {
+      const surface: SurfaceSnapshot = { ...surfaceSnapshot, runs, intervals: surfaceSnapshot.intervals.map((x) => ({ ...x, treatment })) };
+      expect(maintenanceOptions(surface)).toContain("typical");
+      const a = await analyzeRoute({ ...STOWE_BUNDLE, surface }, demoRoute(A, B), DEFAULT_DEPARTURE, vehicle, defaultAssumptions(true), "open_meteo", estimates);
+      const known = a.profile.filter((p) => p.surface.status === "estimated").map((p) => p.surface);
+      expect(known.length).toBeGreaterThan(0);
+      for (const s of known) expect(s).toMatchObject({ maintenance: "typical", ...at(surface, s.unit, a.weather.hourIndex, treatment, "open_meteo") });
+    }
   });
 
   it("mirrors the surface on the reversed route", async () => {

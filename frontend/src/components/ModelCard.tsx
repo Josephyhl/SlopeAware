@@ -21,6 +21,7 @@ const STATUS_CLASS: Record<Applicability, string> = {
 };
 
 const SCENARIO_LABEL: Record<string, string> = {
+  typical: "Usual maintenance",
   none: "No maintenance",
   plowed_1h: "Plowed 1 h before",
   plowed_3h: "Plowed 3 h before",

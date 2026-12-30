@@ -84,7 +84,8 @@ describe("PhysicsPanel", () => {
     const [, vehicles, surface] = service.simulate.mock.calls[0];
     expect(vehicles).toHaveLength(2);
     expect(vehicles[1].tireType).toBe("all_season");
-    expect(surface).toEqual({ mode: "reconstructed", scenario: "none", provider: "nws", density: "typical" });
+    expect(surface).toEqual({ mode: "reconstructed", scenario: "typical", provider: "nws", density: "typical" });
+    expect(screen.getByText(/public roads are plowed every 2 h while it snows/)).toBeInTheDocument();
     expect(screen.getByRole("table")).toHaveTextContent("2 · All-seasonSUV · AWD / 4WD30%30%—≥ 1.25 km");
   });
 
