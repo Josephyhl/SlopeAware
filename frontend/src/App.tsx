@@ -3,7 +3,7 @@ import Assumptions, { NO_ASSUMPTIONS } from "./components/Assumptions";
 import { AnalysisBody, RouteHeader } from "./components/Analysis";
 import Compare from "./components/compare/Compare";
 import DataSources from "./components/DataSources";
-import EngineSwitch, { type Engine } from "./components/EngineSwitch";
+import EngineSwitch from "./components/EngineSwitch";
 import type { Tab } from "./components/Header";
 import { DesktopLayout, MobileLayout } from "./components/Layout";
 import PhysicsPanel from "./components/Physics";
@@ -16,11 +16,12 @@ import { useMediaQuery } from "./hooks/useMediaQuery";
 import { useModelEstimate, useRouteCoverage, useSpeedProfile } from "./hooks/useModelRequests";
 import { useRoutePlanning } from "./hooks/useRoutePlanning";
 import { useRouteSelection } from "./hooks/useRouteSelection";
+import { useSimulation } from "./hooks/useSimulation";
 import { coverageGaps } from "./lib/coverage";
 import { blockedReason } from "./lib/planning";
 import { STOWE_TZ, utcToZonedInput, zonedToUtc } from "./lib/time";
 import RouteMap from "./map/RouteMap";
-import type { Assumption, CustomEventInput, ModeChoice, Services, SimVehicleResult, SpeedMode } from "./services/types";
+import type { Assumption, CustomEventInput, Engine, ModeChoice, Services, SpeedMode } from "./services/types";
 import type { LonLat } from "./types";
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -32,8 +33,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
   const [departureUtc, setDepartureUtc] = useState(() => services.data.window(null).minUtc);
   const [events, setEvents] = useState<CustomEventInput[]>([]);
   const [mode, setMode] = useState<ModeChoice>({ mode: "full", lastMileKm: 5 });
-  const [engine, setEngine] = useState<Engine>("ml");
-  const [physicsResult, setPhysicsResult] = useState<SimVehicleResult | null>(null);
+  const [engine, setEngine] = useState<Engine>("physics");
   const [metric, setMetric] = useState<Metric>("elevation");
   const [speedMode, setSpeedMode] = useState<SpeedMode>("constant");
   const [profileOpen, setProfileOpen] = useState(true);
@@ -54,7 +54,11 @@ export default function App({ services, onMode }: { services: Services; onMode?:
   const assumptions = assumed.for === analysisId ? assumed.list : NO_ASSUMPTIONS;
   const { model, retryModel } = useModelEstimate(services.model, analysisId, vehicle, provider, assumptions);
   const estimate = model.status === "ready" && !stale ? model.data : null;
-  const judged = useRouteCoverage(services.physics, analysisId, vehicle, provider, assumptions, estimate);
+  const physicsOn = engine === "physics" && !!services.physics;
+  const sim = useSimulation(services.physics, stale ? null : analysisId, vehicle, provider, assumptions, physicsOn);
+  const byModel = useRouteCoverage(services.physics, analysisId, vehicle, provider, assumptions, physicsOn ? null : estimate);
+  const judged = physicsOn ? sim.judged : byModel;
+  const simulated = physicsOn && sim.state.status === "ready" ? sim.state.data.results[0] : null;
   const speed = useSpeedProfile(services.model, analysisId, vehicle.speedKmh, speedMode);
   const { hover, selectedSegment, selectSegment, range: stretch, clearRange, focus, selectFromList, focusRange } = useRouteSelection(route, analysis, () => {
     if (!desktop) setSheetOpen(false);
@@ -67,19 +71,11 @@ export default function App({ services, onMode }: { services: Services; onMode?:
 
   const segments = analysis && !stale ? analysis.segments : null;
   const selected = segments?.find((s) => s.id === selectedSegment) ?? null;
-  const physicsOn = engine === "physics" && !!services.physics;
-  const mlGaps = useMemo(() => (analysis && !stale ? coverageGaps(analysis, judged?.coverage ?? null) : null), [analysis, stale, judged?.coverage]);
-  const physicsGaps = useMemo(
-    () => (physicsResult && !stale ? physicsResult.coverage.sections.filter((s) => s.status === "unsupported").map((s) => ({ startM: s.startM, endM: s.endM, label: s.reasons[0] ?? "Not simulated" })) : null),
-    [physicsResult, stale],
-  );
-  // Kept mounted while the ML model is shown, so its settings and results survive a switch.
-  const physicsPanel =
-    services.physics && analysisId && !stale ? (
-      <div hidden={!physicsOn}>
-        <PhysicsPanel key={analysisId} service={services.physics} analysisId={analysisId} vehicle={vehicle} provider={provider} assumptions={assumptions} customEvents={events.length > 0} onResult={setPhysicsResult} onFocusRange={focusRange} />
-      </div>
-    ) : undefined;
+  const gaps = useMemo(() => {
+    if (simulated) return simulated.coverage.sections.filter((s) => s.status === "unsupported").map((s) => ({ ...s, label: s.reasons[0] ?? "Not simulated" }));
+    return analysis && !stale ? coverageGaps(analysis, judged?.coverage ?? null) : null;
+  }, [analysis, stale, judged?.coverage, simulated]);
+  const engineSwitch = services.physics && analysisId ? <EngineSwitch engine={engine} onEngine={setEngine} /> : undefined;
   const profileProps = {
     profile: analysis?.profile ?? null,
     segments,
@@ -142,8 +138,10 @@ export default function App({ services, onMode }: { services: Services; onMode?:
           onCancel={study.cancel}
           withEstimate={!!services.estimates || !!services.model}
           model={services.model && !physicsOn ? model : undefined}
-          engineSwitch={services.physics && analysisId ? <EngineSwitch engine={engine} onEngine={setEngine} /> : undefined}
-          physics={physicsPanel}
+          engineSwitch={engineSwitch}
+          simulated={physicsOn ? sim.state : undefined}
+          physics={physicsOn && analysisId && !stale && <PhysicsPanel sim={sim} assumed={!!estimate?.assumed.length} customEvents={events.length > 0} onFocusRange={focusRange} />}
+          assumed={!!estimate?.assumed.length}
           speedMode={speedMode}
           onRetryModel={retryModel}
           onAssumptions={study.changeAssumptions}
@@ -175,7 +173,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
     tab,
     onTab: setTab,
     card: selected && <SegmentCard segment={selected} sections={judged?.within(selected) ?? []} demand={!!services.estimates} onClose={() => selectSegment(null)} />,
-    children: tab === "plan" ? planContent : <Compare services={services} analysis={stale ? null : analysis} vehicle={vehicle} provider={provider} assumptions={assumptions} onVehicle={study.changeVehicle} />,
+    children: tab === "plan" ? planContent : <Compare services={services} engineSwitch={engineSwitch} sim={physicsOn ? sim : undefined} analysis={stale ? null : analysis} vehicle={vehicle} provider={provider} assumptions={assumptions} onVehicle={study.changeVehicle} />,
   };
 
   const padding = desktop
@@ -199,9 +197,9 @@ export default function App({ services, onMode }: { services: Services; onMode?:
         attributionBottom={desktop ? (profileOpen ? 248 : 62) : 0}
         onSelectSegment={selectSegment}
         demand={!!services.estimates}
-        gaps={physicsOn ? physicsGaps : mlGaps}
-        gapLabel={physicsOn ? "Not simulated" : undefined}
-        hotspots={physicsOn && physicsResult && !stale ? physicsResult.critical : null}
+        gaps={gaps}
+        gapLabel={simulated ? "Not simulated" : undefined}
+        hotspots={simulated?.critical ?? null}
         onView={setMapCenter}
       />
 

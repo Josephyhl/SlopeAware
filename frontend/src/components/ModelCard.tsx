@@ -29,6 +29,8 @@ const SCENARIO_LABEL: Record<string, string> = {
   custom: "Your events",
 };
 export const scenarioLabel = (s: string) => SCENARIO_LABEL[s] ?? s;
+/** The same for a chosen surface condition, inside a sentence. */
+export const underLabel = (s: string) => (SCENARIO_LABEL[s] ?? label(s)).toLowerCase();
 const ORDER: Applicability[] = ["supported", "limited", "insufficient", "outside"];
 export const worst = (xs: Applicability[]) => xs.reduce<Applicability>((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a), "supported");
 

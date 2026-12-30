@@ -4,23 +4,20 @@ import { useRequest } from "../../hooks/useRequest";
 import { km, label, pct, share } from "../../lib/format";
 import type { Vehicle } from "../../types";
 import { NO_ASSUMPTIONS } from "../Assumptions";
-import { ExcludedList, overall, scenarioLabel, STATUS_LABEL, StatusPill, worst } from "../ModelCard";
-import { VEHICLE_OPTIONS } from "../Planner";
-import { Disclosure, Select, SimBadge, Skeleton } from "../ui";
-import { type CompareProps, EMPTY, Helps, Meaning, type Option, points, same, SetupGrid, setupWords, SideBySide, TIRES, usePick } from "./setups";
+import { ExcludedList, overall, STATUS_LABEL, StatusPill, worst } from "../ModelCard";
+import { Disclosure, SimBadge, Skeleton } from "../ui";
+import { type CompareProps, EMPTY, MaintenanceSelect, Meaning, SetupComparison, setups, setupWords } from "./setups";
 
 /** One batch request to the frozen model; terrain, weather and surface come from the finished analysis. */
 export default function ModelCompare({ services, analysis, vehicle, provider = "open_meteo", assumptions = NO_ASSUMPTIONS, onVehicle }: CompareProps) {
   const [scenario, setScenario] = useState("none");
-  const [picked, setPicked] = usePick(vehicle);
   const id = analysis?.bundle.analysisId ?? null;
   const base = JSON.stringify({ ...vehicle, drivetrain: null, tireType: null });
 
   const service = services.model;
   const start = useMemo(() => {
     if (!id || !service) return null;
-    const v = JSON.parse(base) as Vehicle;
-    const vehicles = VEHICLE_OPTIONS.drivetrain.flatMap((d) => TIRES.map((t) => ({ ...v, drivetrain: d, tireType: t })));
+    const vehicles = setups(JSON.parse(base) as Vehicle);
     return () => service.estimate(id, vehicles, provider, assumptions);
   }, [service, id, base, provider, assumptions]);
   const request = useRequest(start);
@@ -41,19 +38,6 @@ export default function ModelCompare({ services, analysis, vehicle, provider = "
   const find = (v: Vehicle) => common?.values[data.results.findIndex((r) => r.vehicle.drivetrain === v.drivetrain && r.vehicle.tireType === v.tireType)] ?? null;
   const any = !!common?.values.length;
   const status = any ? worst(common.values.map((s) => s.status)) : overall(data.results.flatMap((r) => r.scenarios.filter((s) => s.scenario === scenario)));
-  const option = (v: Vehicle): Option | null => {
-    const s = find(v);
-    return s && { vehicle: v, value: s.lower };
-  };
-  const mine = find(vehicle);
-  const baseOpt = option(vehicle);
-  const alternatives = [...TIRES.map((t) => ({ ...vehicle, tireType: t })), ...VEHICLE_OPTIONS.drivetrain.map((d) => ({ ...vehicle, drivetrain: d }))]
-    .filter((v) => !same(v, vehicle))
-    .flatMap((v) => option(v) ?? []);
-  const best = baseOpt ? (alternatives.filter((o) => points(o.value) < points(baseOpt.value)).sort((a, b) => a.value - b.value)[0] ?? null) : null;
-  const pickV = picked ?? best?.vehicle ?? null;
-  const pick = pickV ? option(pickV) : null;
-  const theirs = pickV ? find(pickV) : null;
   const windowKm = data.windows.length ? data.windows.reduce((a, w) => a + (w.endM - w.startM), 0) / data.windows.length / 1000 : 0;
   const sum = (s: { upper: number } | null) => (s ? pct(s.upper) : "—");
 
@@ -74,24 +58,14 @@ export default function ModelCompare({ services, analysis, vehicle, provider = "
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="text-xs text-slate-500">
-          Maintenance{" "}
-          <Select size="sm" className="ml-1" value={scenario} onChange={(e) => setScenario(e.target.value)}>
-            {options.map((o) => (
-              <option key={o} value={o}>
-                {scenarioLabel(o)}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <MaintenanceSelect value={scenario} options={options} onChange={setScenario} />
         <StatusPill status={status} />
       </div>
       {!any ? (
         <div className={`${EMPTY} space-y-2 text-left`}>
           <p className="text-[13px] font-medium text-navy">No comparison: {STATUS_LABEL[status].toLowerCase()}</p>
           <p>
-            There is no stretch where the model has a value for every setup. The physics simulator under Plan can compare up to four vehicles where it has
-            friction data.
+            There is no stretch where the model has a value for every setup. The physics simulator compares them where it has friction data.
           </p>
           {common && <ExcludedList excluded={common.excluded} />}
         </div>
@@ -106,51 +80,18 @@ export default function ModelCompare({ services, analysis, vehicle, provider = "
               <ExcludedList excluded={common.excluded} />
             </details>
           )}
-          <SetupGrid
-            cell={(d, t) => {
-              const s = find({ ...vehicle, drivetrain: d, tireType: t });
-              return { value: s?.lower ?? null };
-            }}
-            base={baseOpt?.value ?? null}
+          <SetupComparison
             vehicle={vehicle}
-            picked={pickV}
-            onPick={setPicked}
+            value={(v) => find(v)?.lower ?? null}
+            onVehicle={onVehicle}
+            rows={(picked) => {
+              const [mine, theirs] = [find(vehicle), picked && find(picked)];
+              return [
+                { name: "Summed over stretches", mine: sum(mine), theirs: sum(theirs) },
+                { name: "Confidence", mine: mine ? STATUS_LABEL[mine.status] : "—", theirs: theirs ? STATUS_LABEL[theirs.status] : "—" },
+              ];
+            }}
           />
-          {!mine && (
-            <p className="text-[11px] text-slate-500">Your tires ({label(vehicle.tireType)}) are not in this grid, so changes are not shown.</p>
-          )}
-          {baseOpt && (
-            <>
-              <Helps base={baseOpt} options={alternatives} picked={pickV} onPick={setPicked} />
-              <SideBySide
-                base={baseOpt}
-                pick={pick}
-                onUse={onVehicle}
-                rows={[
-                  {
-                    name: "Tires",
-                    mine: label(vehicle.tireType),
-                    theirs: pickV ? label(pickV.tireType) : "—",
-                  },
-                  {
-                    name: "Drivetrain",
-                    mine: label(vehicle.drivetrain),
-                    theirs: pickV ? label(pickV.drivetrain) : "—",
-                  },
-                  {
-                    name: "Summed over stretches",
-                    mine: sum(mine),
-                    theirs: sum(theirs),
-                  },
-                  {
-                    name: "Confidence",
-                    mine: mine ? STATUS_LABEL[mine.status] : "—",
-                    theirs: theirs ? STATUS_LABEL[theirs.status] : "—",
-                  },
-                ]}
-              />
-            </>
-          )}
         </>
       )}
       <Disclosure

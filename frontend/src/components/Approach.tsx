@@ -164,7 +164,7 @@ export default function ApproachSection({
         </Part>
 
         {coverage && judged && (
-          <Part title="Model and simulator">
+          <Part title={judged.engine === "ml" ? "Model and simulator" : "Physics simulator"}>
             <div className="space-y-2">
               <CoverageBar coverage={coverage} />
               <CoverageClasses coverage={coverage} />

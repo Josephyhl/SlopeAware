@@ -5,8 +5,10 @@ import { label, pct } from "../../lib/format";
 import { severityOf } from "../../services/analysis";
 import type { Assumption, ForecastProvider, Services } from "../../services/types";
 import type { Drivetrain, RouteAnalysis, TireType, TractionDevice, Vehicle } from "../../types";
+import type { Simulation } from "../../hooks/useSimulation";
+import { scenarioLabel } from "../ModelCard";
 import { VEHICLE_OPTIONS } from "../Planner";
-import { SEVERITY_CLASS } from "../ui";
+import { SEVERITY_CLASS, Select } from "../ui";
 
 export const TIRES: TireType[] = ["all_season", "all_weather", "winter", "studded_winter"];
 export const DEVICES: TractionDevice[] = ["none", "snow_socks", "snow_chains"];
@@ -19,6 +21,10 @@ export interface CompareProps {
   /** What the user assumes on chosen stretches; the same for every setup. */
   assumptions?: Assumption[];
   onVehicle: (v: Vehicle) => void;
+  /** The ML model / physics simulator choice. */
+  engineSwitch?: ReactNode;
+  /** The simulation shown under Plan, whose surface the comparison shares. */
+  sim?: Simulation;
 }
 
 export const EMPTY = "rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs leading-snug text-slate-500";
@@ -270,4 +276,59 @@ export function usePick(vehicle: Vehicle) {
   const now = JSON.stringify(vehicle);
   const pick = state.for === now ? state.pick : null;
   return [pick, (v: Vehicle | null) => setState({ for: now, pick: v })] as const;
+}
+
+/** Every drivetrain with every tire type; the rest is the user's vehicle. */
+export const setups = (vehicle: Vehicle) => VEHICLE_OPTIONS.drivetrain.flatMap((drivetrain) => TIRES.map((tireType) => ({ ...vehicle, drivetrain, tireType })));
+
+export function MaintenanceSelect({ value, options, onChange }: { value: string; options: string[]; onChange: (scenario: string) => void }) {
+  return (
+    <label className="text-xs text-slate-500">
+      Maintenance{" "}
+      <Select size="sm" className="ml-1" value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {scenarioLabel(o)}
+          </option>
+        ))}
+      </Select>
+    </label>
+  );
+}
+
+/** The grid of setups, what helps most, and the user's setup next to a selected one. */
+export function SetupComparison({ vehicle, value, rows, onVehicle }: { vehicle: Vehicle; value: (v: Vehicle) => number | null; rows: (picked: Vehicle | null) => Row[]; onVehicle: (v: Vehicle) => void }) {
+  const [picked, setPicked] = usePick(vehicle);
+  const option = (v: Vehicle): Option | null => {
+    const x = value(v);
+    return x === null ? null : { vehicle: v, value: x };
+  };
+  const base = option(vehicle);
+  const alternatives = [...TIRES.map((t) => ({ ...vehicle, tireType: t })), ...VEHICLE_OPTIONS.drivetrain.map((d) => ({ ...vehicle, drivetrain: d }))]
+    .filter((v) => !same(v, vehicle))
+    .flatMap((v) => option(v) ?? []);
+  const best = base ? (alternatives.filter((o) => points(o.value) < points(base.value)).sort((a, b) => a.value - b.value)[0] ?? null) : null;
+  const pick = picked ?? best?.vehicle ?? null;
+  return (
+    <>
+      <SetupGrid cell={(d, t) => ({ value: value({ ...vehicle, drivetrain: d, tireType: t }) })} base={base?.value ?? null} vehicle={vehicle} picked={pick} onPick={setPicked} />
+      {base ? (
+        <>
+          <Helps base={base} options={alternatives} picked={pick} onPick={setPicked} />
+          <SideBySide
+            base={base}
+            pick={pick && option(pick)}
+            onUse={onVehicle}
+            rows={[
+              { name: "Tires", mine: label(vehicle.tireType), theirs: pick ? label(pick.tireType) : "—" },
+              { name: "Drivetrain", mine: label(vehicle.drivetrain), theirs: pick ? label(pick.drivetrain) : "—" },
+              ...rows(pick),
+            ]}
+          />
+        </>
+      ) : (
+        <p className="text-[11px] text-slate-500">Your tires ({label(vehicle.tireType)}) are not in this grid, so changes are not shown.</p>
+      )}
+    </>
+  );
 }

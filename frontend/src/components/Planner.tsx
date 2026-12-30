@@ -15,7 +15,7 @@ export const VEHICLE_OPTIONS = {
   tractionDevice: ["none", "snow_socks", "snow_chains"] as TractionDevice[],
 };
 
-/** Only the frozen model uses these; its training speeds were 5–40 km/h. */
+/** The model and the simulator use these; the model's training speeds were 5–40 km/h. */
 export const MODEL_OPTIONS = {
   transmission: ["automatic", "manual"] as Transmission[],
   speedKmh: [10, 15, 20, 25, 30, 35, 40],
@@ -44,7 +44,7 @@ interface Props {
   departureMax: string;
   timeZone: string;
   vehicle: Vehicle;
-  /** Show transmission and assumed speed, which only the frozen model uses. */
+  /** Show transmission and assumed speed, which the demo does not use. */
   modelInputs?: boolean;
   /** Live mode: which stretches get the full analysis. */
   mode?: ModeChoice;
@@ -237,8 +237,8 @@ export default function Planner(p: Props) {
               )}
               <VehicleSelect field="speedKmh" vehicle={p.vehicle} options={MODEL_OPTIONS.speedKmh} format={(o) => `${o} km/h`} onVehicle={p.onVehicle} />
               <p className="col-span-2 text-[11px] leading-snug text-slate-500">
-                The model holds one steady speed for the whole route and was trained at 5–40 km/h. This is an assumption, not
-                the posted limit or a recommended speed.
+                An assumption, not the posted limit or a recommended speed. The simulator slows down for sharp curves and stops; the ML
+                model holds this speed everywhere.
               </p>
             </>
           )}

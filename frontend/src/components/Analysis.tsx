@@ -1,9 +1,10 @@
 import { AlertTriangle, Info, RotateCw, Snowflake, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import type { RouteCoverage } from "../hooks/useModelRequests";
+import type { RequestState } from "../hooks/useRequest";
 import { duration, grade, km, label, pct } from "../lib/format";
 import { severityOf } from "../services/analysis";
-import type { ForecastProvider, MaintenanceAssumptions, Progress, SpeedMode } from "../services/types";
+import type { ForecastProvider, MaintenanceAssumptions, Progress, SimulationResult, SpeedMode } from "../services/types";
 import type { CategoryShare, Route, RouteAnalysis } from "../types";
 import ModelCard, { type ModelState } from "./ModelCard";
 import ApproachSection from "./Approach";
@@ -225,6 +226,8 @@ export function AnalysisBody({
   sources,
   engineSwitch,
   physics,
+  simulated,
+  assumed,
   judged = null,
   assumptions,
 }: {
@@ -234,8 +237,12 @@ export function AnalysisBody({
   assumptions?: ReactNode;
   /** Live mode: the ML model / physics simulator choice, shown above the summary. */
   engineSwitch?: ReactNode;
-  /** The experimental physics simulator panel; replaces the model section when given. */
+  /** The physics simulator's settings and results; replaces the model section when given. */
   physics?: ReactNode;
+  /** The simulation behind the summary, in place of the model's estimate. */
+  simulated?: RequestState<SimulationResult>;
+  /** Whether results rest on the user's assumptions. */
+  assumed?: boolean;
   /** Show a stretch of the route on the map and the profile. */
   onFocusRange?: OnFocusRange;
   speedMode?: SpeedMode;
@@ -261,7 +268,7 @@ export function AnalysisBody({
         <p className="mt-2 text-[13px] font-medium text-navy">No analysis yet</p>
         <p className="mt-1 text-xs leading-snug text-slate-500">
           Choose a departure time and vehicle, then analyze the route to see grades, weather, the
-          estimated road surface{withEstimate ? (model ? " and the frozen model's simulated exceedance" : " and the demo exceedance estimate") : ""}.
+          estimated road surface{withEstimate ? (model || simulated ? " and the simulated exceedance" : " and the demo exceedance estimate") : ""}.
         </p>
       </div>
     );
@@ -317,8 +324,7 @@ export function AnalysisBody({
       )}
       <AccessAlert analysis={analysis} />
       {engineSwitch}
-      {physics}
-      <TripSummary analysis={analysis} model={model && speedMode === "dynamic" ? { status: "idle" } : model} coverage={judged?.coverage} onSelectSegment={onSelectSegment} onApproach={approach?.length ? () => showApproach(approach[0]) : undefined} />
+      <TripSummary analysis={analysis} simulated={simulated} assumed={assumed} model={model && speedMode === "dynamic" ? { status: "idle" } : model} coverage={judged?.coverage} onSelectSegment={onSelectSegment} onApproach={approach?.length ? () => showApproach(approach[0]) : undefined} />
 
       {!!approach?.length && (
         <div ref={approachSection}>
@@ -328,6 +334,11 @@ export function AnalysisBody({
 
       <h3 className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Details</h3>
 
+      {physics && (
+        <DetailSection title="Physics simulator" summary="Limits, critical sections, other surfaces and vehicles" badge={<SimBadge>Experimental</SimBadge>} defaultOpen>
+          {physics}
+        </DetailSection>
+      )}
       {(model || analysis.estimate) && (
         <DetailSection title="Simulated exceedance" summary={estimateSummary} badge={<SimBadge>{model ? "Model v1.0" : "Demo heuristic"}</SimBadge>}>
           <div className="space-y-4">
