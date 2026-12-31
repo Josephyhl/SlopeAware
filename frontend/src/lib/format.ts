@@ -2,6 +2,9 @@ import type { SimRate, SimVehicleResult } from "../services/types";
 
 export const km = (m: number) => `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
 
+/** A length over a limit: metres up to a kilometre; only nothing is "0 m". */
+export const meters = (m: number) => (m > 0 && m < 0.5 ? "<1 m" : m < 999.5 ? `${Math.round(m)} m` : km(m));
+
 export function duration(s: number): string {
   const min = Math.round(s / 60);
   return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
@@ -70,4 +73,7 @@ export const label = (key: string) => LABELS[key] ?? key;
 export const known = (x: SimRate | null | undefined) => x?.rate ?? (x?.minimum && x.minimum >= 0.01 ? x.minimum : null);
 export const rateText = (x: SimRate | null | undefined) => (x?.rate == null && known(x) !== null ? "≥ " : "") + rate(known(x));
 /** The expected length over a limit, or the least it can be. */
-export const lengthText = (r: SimVehicleResult | null | undefined) => (r?.length ? (r.length.atLeast ? "≥ " : "") + km(r.length.exceededM) : "—");
+export const lengthText = (r: SimVehicleResult | null | undefined) => {
+  if (!r?.length || (r.length.atLeast && r.length.exceededM < 1)) return "—";
+  return (r.length.atLeast ? "≥ " : "") + meters(r.length.exceededM);
+};

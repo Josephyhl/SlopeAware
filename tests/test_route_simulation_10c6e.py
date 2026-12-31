@@ -162,6 +162,8 @@ def test_critical_stretches_merge_and_map_to_the_route():
     stop = dict(kind="hill_start", rate=0.3, start_m=1120.0, end_m=1120.0, peak_m=1120.0)
     assert found[1] == stop
     assert len(found) == 2
+    longer = dict(segments=[[200, 400, 0.4, 0, 0.4, 0, 0]], stops=[])
+    assert [c["start_m"] for c in rs._critical([(where, out), (where, longer)])[:2]] == [1200, 1050]
 
 
 def test_simulation_endpoint(make, monkeypatch):  # noqa: F811

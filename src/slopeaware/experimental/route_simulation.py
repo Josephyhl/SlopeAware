@@ -333,7 +333,7 @@ def _kind(by):
 
 
 def _critical(used):
-    """Stretches and stops exceeded in at least CRITICAL_RATE of trials, worst first."""
+    """Stretches and stops exceeded in at least CRITICAL_RATE of trials, worst and longest first."""
     found = []
     for where, o in used:
         run = None
@@ -360,7 +360,7 @@ def _critical(used):
                 m = round(_route_m(where, x), 1)
                 found.append(dict(kind="hill_start", rate=rate, start_m=m, end_m=m, peak_m=m))
     found = [c for c in found if c["end_m"] >= c["start_m"]]
-    return sorted(found, key=lambda c: -c["rate"])[:MAX_CRITICAL]
+    return sorted(found, key=lambda c: (-c["rate"], c["start_m"] - c["end_m"]))[:MAX_CRITICAL]
 
 
 def _coverage(sections, total):

@@ -27,11 +27,10 @@ The simulator's section offers the following.
 | Vehicles | The planner's vehicle (type, drivetrain, tyres, traction device, transmission, speed), plus up to three more for comparison. The Compare tab runs every drivetrain with four tire types on the same surface |
 
 **Results:**
-- **Headline.** "Any limit exceeded", and the share of the route that was simulated.
-- **Expected length over a limit.** The expected distance per trip on which any limit is exceeded, and its share of the simulated road. Where a window cannot be decided along its whole length, only what is certainly over a limit counts, and the length is shown as "≥". When every vehicle exceeds somewhere on a long icy road, this still separates them.
-- **Limits.** Traction, hill start, braking, cornering, combined grip, snow clearance and "cannot stop on grade". Where less than 90 % of the range can be decided, only the part certainly over the limit is shown ("≥ 51 %").
+- **Headline (Phase 13.10).** The expected distance per trip on which any limit is exceeded, and its share of the simulated road. Where a window cannot be decided along its whole length, only what is certainly over a limit counts ("≥"). The trip summary adds the hardest stretch and warns where the snow is deeper than the ground clearance, which the distance does not count. The Compare tab shows this distance for every setup.
+- **Limits.** The share of cases over any limit somewhere on the route, and over each: traction, hill start, braking, cornering, combined grip, snow clearance and "cannot stop on grade". Where less than 90 % of the range can be decided, only the part certainly over the limit is shown ("≥ 51 %").
 - **Comparison table** (two or more vehicles). Vehicles share the same road, weather and assumed ranges, and are compared only on windows every vehicle could simulate.
-- **Critical sections.** Stretches and stops exceeded in at least 5 % of cases, with route kilometres. Clicking one zooms the map to it. On the map they are drawn amber (≥ 5 %) or red (≥ 50 %).
+- **Critical sections.** Stretches and stops exceeded in at least 5 % of cases, the worst and longest first, with route kilometres. Clicking one zooms the map to it. On the map they are drawn amber (≥ 5 %) or red (≥ 50 %).
 - **Not simulated.** Unsupported stretches and why, dashed on the map: not analysed in this mode, material or surface outside the friction data, no surface state for the scenario, or not simulated for every compared vehicle.
 - **What this is not.** The limitations, and the model version, window runs and runtime.
 

@@ -1,7 +1,7 @@
 // Setup grid, alternatives and side-by-side table shared by the demo and the model comparison.
 import { ArrowRight, Check, Info } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
-import { label, pct } from "../../lib/format";
+import { label, meters, pct } from "../../lib/format";
 import { severityOf } from "../../services/analysis";
 import type { Assumption, ForecastProvider, Services } from "../../services/types";
 import type { Drivetrain, RouteAnalysis, TireType, TractionDevice, Vehicle } from "../../types";
@@ -32,14 +32,22 @@ const CARD = "rounded-2xl border border-slate-200 bg-white p-3";
 
 export const same = (a: Vehicle, b: Vehicle) => (Object.keys(a) as (keyof Vehicle)[]).every((k) => a[k] === b[k]);
 export const points = (x: number) => Math.round(x * 100);
-/** Difference in whole percentage points, from the rounded values shown, so the numbers add up on screen. */
-function delta(to: number, from: number) {
-  const d = points(to) - points(from);
-  if (d === 0) return "same";
-  return `${d > 0 ? "+" : "−"}${Math.abs(d)} ${Math.abs(d) === 1 ? "pt" : "pts"}`;
+
+/** How a value is shown. Differences are taken from the rounded values, so the numbers add up on screen. */
+interface Unit {
+  round: (x: number) => number;
+  text: (x: number) => string;
+  change: (d: number) => string;
 }
-const deltaClass = (to: number, from: number) =>
-  points(to) < points(from) ? "text-emerald-700" : points(to) > points(from) ? "text-red-700" : "text-slate-500";
+const SHARE: Unit = { round: points, text: pct, change: (d) => `${d} ${d === 1 ? "pt" : "pts"}` };
+export const LENGTH: Unit = { round: Math.round, text: meters, change: meters };
+
+function delta(to: number, from: number, { round, change }: Unit) {
+  const d = round(to) - round(from);
+  return d === 0 ? "same" : `${d > 0 ? "+" : "−"}${change(Math.abs(d))}`;
+}
+const deltaClass = (to: number, from: number, { round }: Unit) =>
+  round(to) < round(from) ? "text-emerald-700" : round(to) > round(from) ? "text-red-700" : "text-slate-500";
 
 /** What changed between two setups, in words. */
 function change(from: Vehicle, to: Vehicle) {
@@ -61,7 +69,7 @@ export function Meaning({ children }: { children: ReactNode }) {
     <span className="group relative inline-flex">
       <button
         type="button"
-        aria-label="What the % means"
+        aria-label="What the value means"
         aria-describedby={id}
         className="rounded-full p-0.5 text-slate-400 transition hover:text-primary focus-visible:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
@@ -72,7 +80,7 @@ export function Meaning({ children }: { children: ReactNode }) {
         role="tooltip"
         className="pointer-events-none invisible absolute right-0 top-full z-20 mt-1.5 w-64 rounded-xl border border-slate-200 bg-white p-3 text-xs leading-snug text-slate-600 opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
       >
-        <b className="mb-0.5 block font-semibold text-navy">What the % means</b>
+        <b className="mb-0.5 block font-semibold text-navy">What the value means</b>
         {children}
       </span>
     </span>
@@ -93,6 +101,7 @@ export function SetupGrid({
   picked,
   onPick,
   dots,
+  unit = SHARE,
 }: {
   cell: (d: Drivetrain, t: TireType) => Cell;
   base: number | null;
@@ -100,6 +109,7 @@ export function SetupGrid({
   picked: Vehicle | null;
   onPick: (v: Vehicle) => void;
   dots?: boolean;
+  unit?: Unit;
 }) {
   return (
     <table className="w-full table-fixed border-separate border-spacing-1 text-center">
@@ -125,7 +135,7 @@ export function SetupGrid({
               const v = { ...vehicle, drivetrain: d, tireType: t };
               const mine = same(v, vehicle);
               const selected = picked !== null && same(v, picked);
-              const text = value === null ? missing : pct(value);
+              const text = value === null ? missing : unit.text(value);
               return (
                 <td key={t} className="p-0">
                   <button
@@ -140,12 +150,12 @@ export function SetupGrid({
                     {dots && value !== null && (
                       <span className={`absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${SEVERITY_CLASS[severityOf(value)]}`} />
                     )}
-                    {mine && <Check size={10} className="absolute right-1 top-1" aria-hidden />}
+                    {mine && <Check size={10} className="absolute right-0.5 top-0.5" aria-hidden />}
                     <span className="block text-[13px] font-semibold">{text}</span>
                     <span
-                      className={`block text-[10px] font-medium ${selected || mine ? "text-white/80" : value !== null && base !== null ? deltaClass(value, base) : "text-slate-400"}`}
+                      className={`block text-[10px] font-medium ${selected || mine ? "text-white/80" : value !== null && base !== null ? deltaClass(value, base, unit) : "text-slate-400"}`}
                     >
-                      {mine ? "yours" : value !== null && base !== null ? delta(value, base) : " "}
+                      {mine ? "yours" : value !== null && base !== null ? delta(value, base, unit) : " "}
                     </span>
                   </button>
                 </td>
@@ -164,9 +174,9 @@ export interface Option {
 }
 
 /** One-change alternatives that lower the value, best first. */
-export function Helps({ base, options, picked, onPick }: { base: Option; options: Option[]; picked: Vehicle | null; onPick: (v: Vehicle) => void }) {
+export function Helps({ base, options, picked, onPick, unit = SHARE }: { base: Option; options: Option[]; picked: Vehicle | null; onPick: (v: Vehicle) => void; unit?: Unit }) {
   const better = options
-    .filter((o) => points(o.value) < points(base.value))
+    .filter((o) => unit.round(o.value) < unit.round(base.value))
     .sort((a, b) => a.value - b.value)
     .slice(0, 4);
   return (
@@ -189,9 +199,9 @@ export function Helps({ base, options, picked, onPick }: { base: Option; options
                   className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-canvas ${selected ? "bg-ice ring-1 ring-primary/40" : ""}`}
                 >
                   <span className="min-w-0 flex-1 text-navy">{change(base.vehicle, o.vehicle)}</span>
-                  <span className="tabular-nums text-slate-500">{pct(o.value)}</span>
-                  <span className={`w-14 text-right font-semibold tabular-nums ${deltaClass(o.value, base.value)}`}>
-                    {delta(o.value, base.value)}
+                  <span className="tabular-nums text-slate-500">{unit.text(o.value)}</span>
+                  <span className={`w-16 whitespace-nowrap text-right font-semibold tabular-nums ${deltaClass(o.value, base.value, unit)}`}>
+                    {delta(o.value, base.value, unit)}
                   </span>
                 </button>
               </li>
@@ -210,7 +220,7 @@ export interface Row {
 }
 
 /** Your setup next to the selected one, row by row, with the difference and a way to switch. */
-export function SideBySide({ base, pick, rows, onUse }: { base: Option; pick: Option | null; rows: Row[]; onUse: (v: Vehicle) => void }) {
+export function SideBySide({ base, pick, rows, onUse, unit = SHARE }: { base: Option; pick: Option | null; rows: Row[]; onUse: (v: Vehicle) => void; unit?: Unit }) {
   if (!pick)
     return (
       <p className="rounded-xl border border-dashed border-slate-200 px-3 py-3 text-xs text-slate-500">
@@ -237,10 +247,10 @@ export function SideBySide({ base, pick, rows, onUse }: { base: Option; pick: Op
             <th scope="row" className="py-1.5 text-left font-medium text-slate-500">
               Estimate
             </th>
-            <td className="py-1.5 text-[15px] font-semibold tabular-nums text-navy">{pct(base.value)}</td>
+            <td className="py-1.5 text-[15px] font-semibold tabular-nums text-navy">{unit.text(base.value)}</td>
             <td className="py-1.5 tabular-nums">
-              <span className="text-[15px] font-semibold text-navy">{pct(pick.value)}</span>{" "}
-              <span className={`font-semibold ${deltaClass(pick.value, base.value)}`}>{delta(pick.value, base.value)}</span>
+              <span className="text-[15px] font-semibold text-navy">{unit.text(pick.value)}</span>{" "}
+              <span className={`font-semibold ${deltaClass(pick.value, base.value, unit)}`}>{delta(pick.value, base.value, unit)}</span>
             </td>
           </tr>
           {rows.map((r) => (
@@ -297,7 +307,22 @@ export function MaintenanceSelect({ value, options, onChange }: { value: string;
 }
 
 /** The grid of setups, what helps most, and the user's setup next to a selected one. */
-export function SetupComparison({ vehicle, value, rows, onVehicle }: { vehicle: Vehicle; value: (v: Vehicle) => number | null; rows: (picked: Vehicle | null) => Row[]; onVehicle: (v: Vehicle) => void }) {
+export function SetupComparison({
+  vehicle,
+  value,
+  missing,
+  unit = SHARE,
+  rows,
+  onVehicle,
+}: {
+  vehicle: Vehicle;
+  value: (v: Vehicle) => number | null;
+  /** What to show for a setup without a value. */
+  missing?: (v: Vehicle) => string;
+  unit?: Unit;
+  rows: (picked: Vehicle | null) => Row[];
+  onVehicle: (v: Vehicle) => void;
+}) {
   const [picked, setPicked] = usePick(vehicle);
   const option = (v: Vehicle): Option | null => {
     const x = value(v);
@@ -307,18 +332,29 @@ export function SetupComparison({ vehicle, value, rows, onVehicle }: { vehicle: 
   const alternatives = [...TIRES.map((t) => ({ ...vehicle, tireType: t })), ...VEHICLE_OPTIONS.drivetrain.map((d) => ({ ...vehicle, drivetrain: d }))]
     .filter((v) => !same(v, vehicle))
     .flatMap((v) => option(v) ?? []);
-  const best = base ? (alternatives.filter((o) => points(o.value) < points(base.value)).sort((a, b) => a.value - b.value)[0] ?? null) : null;
+  const best = base ? (alternatives.filter((o) => unit.round(o.value) < unit.round(base.value)).sort((a, b) => a.value - b.value)[0] ?? null) : null;
   const pick = picked ?? best?.vehicle ?? null;
   return (
     <>
-      <SetupGrid cell={(d, t) => ({ value: value({ ...vehicle, drivetrain: d, tireType: t }) })} base={base?.value ?? null} vehicle={vehicle} picked={pick} onPick={setPicked} />
+      <SetupGrid
+        cell={(drivetrain, tireType) => {
+          const v = { ...vehicle, drivetrain, tireType };
+          return { value: value(v), missing: missing?.(v) };
+        }}
+        base={base?.value ?? null}
+        vehicle={vehicle}
+        picked={pick}
+        onPick={setPicked}
+        unit={unit}
+      />
       {base ? (
         <>
-          <Helps base={base} options={alternatives} picked={pick} onPick={setPicked} />
+          <Helps base={base} options={alternatives} picked={pick} onPick={setPicked} unit={unit} />
           <SideBySide
             base={base}
             pick={pick && option(pick)}
             onUse={onVehicle}
+            unit={unit}
             rows={[
               { name: "Tires", mine: label(vehicle.tireType), theirs: pick ? label(pick.tireType) : "—" },
               { name: "Drivetrain", mine: label(vehicle.drivetrain), theirs: pick ? label(pick.drivetrain) : "—" },
@@ -327,7 +363,9 @@ export function SetupComparison({ vehicle, value, rows, onVehicle }: { vehicle: 
           />
         </>
       ) : (
-        <p className="text-[11px] text-slate-500">Your tires ({label(vehicle.tireType)}) are not in this grid, so changes are not shown.</p>
+        <p className="text-[11px] text-slate-500">
+          {TIRES.includes(vehicle.tireType) ? "Your setup has no exact value" : `Your tires (${label(vehicle.tireType)}) are not in this grid`}, so changes are not shown.
+        </p>
       )}
     </>
   );

@@ -15,7 +15,7 @@ function vehicleResult(v: Vehicle, route: number): SimVehicleResult {
     route: { route: rate(route), traction: rate(route), braking: rate(null), cornering: rate(0), combined: rate(route), hill_start: rate(null, false), clearance: rate(null, true, 0.51), no_finite_stop: rate(0) },
     largest: { route: { value: route, startM: 0, endM: 2000 }, traction: null, braking: null, cornering: null, combined: null, hill_start: null, clearance: null, no_finite_stop: null },
     critical: [{ kind: "traction", rate: 0.62, startM: 11300, endM: 12100, peakM: 11800 }],
-    length: { exceededM: 1250, share: 0.125, atLeast: route < 0.4 },
+    length: { exceededM: route < 0.4 ? 1250 : 125, share: 0.0125, atLeast: route < 0.4 },
     coverage: { simulatedM: 10000, share: 0.83, sections: [{ startM: 0, endM: 10000, status: "simulated", reasons: [] }, { startM: 10000, endM: 12000, status: "unsupported", reasons: ["Road material or surface outside the simulator's friction data"] }] },
     windows: [],
     mappedShare: 0,
@@ -69,7 +69,7 @@ describe("PhysicsPanel", () => {
     expect(screen.getByText("Could not be evaluated")).toBeInTheDocument();
     expect(screen.getByText("≥ 51%")).toBeInTheDocument();
     expect(screen.getByText(/2 traffic lights, each red half of the time/)).toBeInTheDocument();
-    expect(screen.getByText("1.25 km")).toBeInTheDocument();
+    expect(screen.getByText("125 m").parentElement).toHaveTextContent("Over a vehicle limit125 mexpected, 1% of simulated road");
     fireEvent.click(screen.getByText("km 11.3–12.1"));
     expect(onFocus).toHaveBeenCalledWith(11150, 12250);
     expect(screen.getByText(/outside the simulator's friction data/)).toBeInTheDocument();

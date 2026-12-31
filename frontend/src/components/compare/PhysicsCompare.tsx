@@ -8,12 +8,11 @@ import type { Vehicle } from "../../types";
 import { NO_ASSUMPTIONS } from "../Assumptions";
 import { ExcludedList, underLabel } from "../ModelCard";
 import { Progress, SCENARIOS } from "../Physics";
-import { Segmented, SimBadge } from "../ui";
-import { type CompareProps, EMPTY, MaintenanceSelect, Meaning, SetupComparison, setups, setupWords } from "./setups";
+import { SimBadge } from "../ui";
+import { type CompareProps, EMPTY, LENGTH, MaintenanceSelect, Meaning, SetupComparison, setups, setupWords } from "./setups";
 
 /** Every setup in the physics simulator, on the surface chosen under Plan. */
 export default function PhysicsCompare({ services, analysis, vehicle, assumptions = NO_ASSUMPTIONS, onVehicle, sim }: CompareProps & { sim: Simulation }) {
-  const [metric, setMetric] = useState<"rate" | "length">("rate");
   const [progress, setProgress] = useState<SimProgress | null>(null);
   const id = analysis?.bundle.analysisId ?? null;
   const key = JSON.stringify([setups(sim.vehicles[0]), sim.surface, assumptions]);
@@ -44,26 +43,17 @@ export default function PhysicsCompare({ services, analysis, vehicle, assumption
         <div className="flex shrink-0 items-center gap-1.5">
           <SimBadge>Physics simulator</SimBadge>
           <Meaning>
-            Tire grip, snow drag and red lights are only known as ranges. The value is the share of these cases in which this setup exceeds a vehicle limit
-            somewhere on the route. Lower is better. It compares setups under the same assumptions and is not a crash chance.
+            Tire grip, snow drag and red lights are only known as ranges. The value is the distance over which this setup exceeds a vehicle limit, on
+            average over these cases. Lower is better. It compares setups under the same assumptions and is not a crash chance.
           </Meaning>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="text-xs text-slate-500">
         {settings.mode === "manual" ? (
-          <p className="text-xs text-slate-500">Surface chosen under Plan: {underLabel(settings.condition)}</p>
+          `Surface chosen under Plan: ${underLabel(settings.condition)}`
         ) : (
           <MaintenanceSelect value={settings.scenario} options={[...new Set([...SCENARIOS, settings.scenario])]} onChange={(scenario) => set({ scenario })} />
         )}
-        <Segmented
-          label="Compared by"
-          value={metric}
-          onChange={setMetric}
-          options={[
-            { value: "rate", label: "Any limit", title: "Share of cases over a limit anywhere on the route" },
-            { value: "length", label: "Length", title: "Expected share of the road over a limit" },
-          ]}
-        />
       </div>
       {request.status === "loading" && <Progress progress={progress} />}
       {request.status === "error" && (
@@ -83,14 +73,16 @@ export default function PhysicsCompare({ services, analysis, vehicle, assumption
           <SetupComparison
             vehicle={vehicle}
             value={(v) => {
-              const r = find(v);
-              return (metric === "rate" ? r?.route.route?.rate : r?.length?.atLeast ? null : r?.length?.share) ?? null;
+              const length = find(v)?.length;
+              return length && !length.atLeast ? length.exceededM : null;
             }}
+            missing={(v) => lengthText(find(v))}
+            unit={LENGTH}
             onVehicle={onVehicle}
             rows={(picked) => [
+              { name: "Any limit", mine: rateText(find(vehicle)?.route.route), theirs: rateText(find(picked)?.route.route) },
               { name: "Traction", mine: rateText(find(vehicle)?.route.traction), theirs: rateText(find(picked)?.route.traction) },
               { name: "Braking", mine: rateText(find(vehicle)?.route.braking), theirs: rateText(find(picked)?.route.braking) },
-              { name: "Length over a limit", mine: lengthText(find(vehicle)), theirs: lengthText(find(picked)) },
             ]}
           />
         </>
