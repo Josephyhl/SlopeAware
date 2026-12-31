@@ -1,4 +1,6 @@
-import type { RoadAttributes } from "../services/types";
+import type { RoadAttributes, RoadData } from "../services/types";
+import { meters } from "./format";
+import { clock } from "./time";
 
 export type RoadOverlayId = "material" | "class" | "winter" | "access";
 export type Overlay = "demand" | "coverage" | RoadOverlayId | "snow" | "ice" | "surface";
@@ -123,4 +125,15 @@ export function categoryShare<T extends { startM: number; endM: number }>(interv
     out.set(c.key, { ...c, share: (prev?.share ?? 0) + (r.endM - r.startM) / total });
   }
   return [...out.values()].sort((a, b) => b.share - a.share);
+}
+
+/** Where VTrans plow trucks drove shortly before the trip; null if their map was not read. */
+export function plowTrucks(road: Pick<RoadData, "intervals" | "provenance">): string | null {
+  if (!road.provenance.plow_trucks) return null;
+  const seen = road.intervals.filter((r) => r.winter.plowTruckAt);
+  if (!seen.length) return "No VTrans plow truck was recorded here in the last 90 minutes; not every plow is on their map.";
+  const length = seen.reduce((sum, r) => sum + r.endM - r.startM, 0);
+  const times = seen.map((r) => r.winter.plowTruckAt!).sort();
+  const [first, last] = [times[0], times[times.length - 1]].map((t) => clock(t));
+  return `VTrans plow trucks drove ${meters(length)} of this route at about ${first === last ? first : `${first} to ${last}`}. There, that pass replaces the assumed one; its salt is still assumed. The rest has no record.`;
 }

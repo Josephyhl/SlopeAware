@@ -17,7 +17,7 @@ class Tasks:
     """Threads for one analysis. Leaving the block never waits for a request in progress:
     such a thread ends by itself at its next `ctx.check()`."""
 
-    def __init__(self, ctx, threads=4):
+    def __init__(self, ctx, threads=5):
         self.ctx = ctx
         self.pool = ThreadPoolExecutor(threads, thread_name_prefix="analysis-io")
 

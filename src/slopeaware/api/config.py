@@ -17,6 +17,7 @@ PROVIDER_HOSTS = frozenset(
         "elevation.nationalmap.gov",
         "prd-tnm.s3.amazonaws.com",
         "maps.vtrans.vermont.gov",
+        "plowtrucks.vtrans.vermont.gov",
         "api.weather.gov",
         "api.open-meteo.com",
     }

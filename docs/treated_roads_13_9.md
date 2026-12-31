@@ -57,6 +57,26 @@ stays near 100 %, since one bad place on a route is enough. On one route of 15 k
 1.2 to 3.1 km: at −8 °C salt melts little and leaves ice under brine, which the simulator takes for wet
 ice, the lowest grip of all. In dry weather nothing changes.
 
+## Plow trucks that were seen (Phase 13.11)
+
+[Plow Finder](https://plowtrucks.vtrans.vermont.gov/), the state's public map, keeps the last 90 minutes
+of its plow trucks. For a trip in Vermont within two hours of now, an analysis reads the file behind the
+map once. Where a truck drove along the route, in its direction, in the two hours before the trip, that
+pass takes the place of the one assumed at that time, with its salt. The app shows the length and the
+times, rounded down to ten minutes.
+
+- **What the map gives.** Position, heading and time, about once a minute. On one quiet evening (9 trucks,
+  215 positions on the move) 98 % were within 10 m of a road centerline and 93 % on state highways. Nothing
+  says whether the blade was down or salt was spread, so the salt stays an assumption.
+- **What it changes.** At most the snow of one hour, since a pass is assumed every two hours anyway. It
+  mainly shows that somebody came.
+- **No truck proves nothing.** Some trucks have no transmitter, and town and private plows are not on the
+  map. Those stretches keep the assumption.
+- **Not an official interface.** It may change or stop, and the analysis then goes on without it. No terms
+  of use were found that allow or forbid this (2026-12-30); ask VTrans before offering it to others.
+
+The frozen model does not see these passes.
+
 ## Limits
 
 - **State highways only.** No sensor stands on a town, gravel or private road.
@@ -73,4 +93,5 @@ ice, the lowest grip of all. In dry weather nothing changes.
 
 - [treated.py](../src/slopeaware/surface/treated.py): the rule for each road and the surface model, one
   run for all weather units of a section (0.2 to 0.4 s).
+- [plow_trucks.py](../src/slopeaware/roads/plow_trucks.py): from truck positions to stretches of the route.
 - `python scripts/surface/treated_roads_13_9.py sensors` and `roads` give the tables above.
