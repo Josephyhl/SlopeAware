@@ -6,6 +6,7 @@ own; they only bound the route value (see ml/frozen.py).
 """
 
 from dataclasses import dataclass, field
+from itertools import groupby
 
 import numpy as np
 import pandas as pd
@@ -17,7 +18,7 @@ from ..memo import Memo
 from ..roads.access import ownership
 from ..roads.attributes import RoadAttributes, RoadInterval, SurfaceProfile
 from ..roads.maintenance import MaintenanceObservation, MaintenancePolicy
-from ..roads.route_attributes import ROAD_TYPES, carriageway
+from ..roads.route_attributes import ROAD_TYPES, carriageway, split
 from ..roads.surface import SurfaceMaterial
 from ..surface import reconstruction as rc
 from ..surface.maintenance import MaintenanceEvent
@@ -254,7 +255,10 @@ def physical(points, frame, z, wins, unit_inputs, end, events, only=None):
         dw = d[idx] - d[i]
         profile = RoadProfile(dw, z[idx])
         shapes_here = {s: geometry(dw, x[idx], y[idx]) for s, (x, y) in shapes.items()}
-        main_unit = max(set(w.units), key=w.units.count)
+        # The parts of a split row count once: a pass or an assumption leaves the weather alone.
+        whole = [r.get("row_start_m", r["start_m"]) for r in w.rows]
+        units = [u for (u, _), _ in groupby(zip(w.units, whole))]
+        main_unit = max(set(units), key=units.count)
         for provider in ("open_meteo", "nws"):
             weather = unit_inputs[main_unit][provider]["weather"]
             for scenario in [only] if only else unit_inputs[main_unit][provider]["states"]:
@@ -509,9 +513,7 @@ def assumed_rows(rows, assumptions):
             if hi <= lo or not change:
                 out.append(r)
                 continue
-            for s, e, extra in ((r["start_m"], lo, {}), (lo, hi, change), (hi, r["end_m"], {})):
-                if e > s:
-                    out.append(r | {"start_m": s, "end_m": e} | extra)
+            out += split(r, lo, hi, change)
             applied.append(
                 {
                     "start_m": lo,

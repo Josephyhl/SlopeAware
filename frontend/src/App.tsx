@@ -19,6 +19,7 @@ import { useRouteSelection } from "./hooks/useRouteSelection";
 import { useSimulation } from "./hooks/useSimulation";
 import { coverageGaps } from "./lib/coverage";
 import { blockedReason } from "./lib/planning";
+import { plowTrucks } from "./lib/road";
 import { STOWE_TZ, utcToZonedInput, zonedToUtc } from "./lib/time";
 import RouteMap from "./map/RouteMap";
 import type { Assumption, CustomEventInput, Engine, ModeChoice, Services, SpeedMode } from "./services/types";
@@ -140,7 +141,7 @@ export default function App({ services, onMode }: { services: Services; onMode?:
           model={services.model && !physicsOn ? model : undefined}
           engineSwitch={engineSwitch}
           simulated={physicsOn ? sim.state : undefined}
-          physics={physicsOn && analysisId && !stale && <PhysicsPanel sim={sim} assumed={!!estimate?.assumed.length} customEvents={events.length > 0} onFocusRange={focusRange} />}
+          physics={physicsOn && analysisId && !stale && <PhysicsPanel sim={sim} assumed={!!estimate?.assumed.length} customEvents={events.length > 0} plowTrucks={analysis && plowTrucks(analysis.road)} onFocusRange={focusRange} />}
           assumed={!!estimate?.assumed.length}
           speedMode={speedMode}
           onRetryModel={retryModel}

@@ -15,7 +15,7 @@ from ..maps.route import RoutePoints
 from . import model
 from .corridor import fetch_osm
 from .overlap import Cancelled, Tasks
-from .roads import fetch_vtrans, roads
+from .roads import fetch_trucks, fetch_vtrans, roads
 from .surface import surface
 from .terrain import elevation, terrain
 from .weather import WeatherWindowError, clean, early_nws, weather, window
@@ -116,6 +116,7 @@ def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
         osm = tasks.start(fetch_osm, ctx.client, points)
         heights = tasks.start(elevation, ctx, points)
         vtrans = tasks.start(fetch_vtrans, ctx, points)
+        trucks = tasks.start(fetch_trucks, ctx, points, eta, now)
         nws = tasks.start(early_nws, ctx, points) if _in_reach(departure, now) else None
 
         got = _stage(ctx, "road_network", errors, tasks.result, osm)
@@ -141,7 +142,9 @@ def analyze(ctx: Context, lat, lon, departure, events=None, now=None, eta=None):
             ctx,
             "roads",
             errors,
-            lambda: roads(ctx, points, osm_body, osm_time, tasks.result(vtrans)),
+            lambda: roads(
+                ctx, points, osm_body, osm_time, tasks.result(vtrans), tasks.result(trucks), eta
+            ),
         )
         rows, road_fixture, availability["roads"] = got if got else (None, None, None)
         road_rows = rows

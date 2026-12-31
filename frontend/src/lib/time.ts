@@ -30,3 +30,6 @@ export function utcToZonedInput(utcMs: number, timeZone = STOWE_TZ): string {
 export function formatLocal(utcMs: number, timeZone = STOWE_TZ, withZone = true): string {
   return new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...(withZone ? { timeZoneName: "short" } : {}) }).format(new Date(utcMs));
 }
+
+/** "9:10 PM" */
+export const clock = (iso: string, timeZone = STOWE_TZ) => new Date(iso).toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" });

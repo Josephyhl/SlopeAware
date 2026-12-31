@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { JudgedSection } from "../lib/coverage";
 import { grade, label, pct, span } from "../lib/format";
 import { accessCategory, classCategory, materialCategory, roadClass, surfaceEvidence, winterCategory } from "../lib/road";
+import { clock } from "../lib/time";
 import type { Segment } from "../types";
 import { CONDITION, fmtCm, fmtMm, fmtRange, MAINTENANCE_LABEL } from "../lib/surface";
 import { CoverageDot, SectionFacts } from "./Coverage";
@@ -42,6 +43,7 @@ export default function SegmentCard({ segment, sections, demand, onClose }: { se
     ["Jurisdiction", JURISDICTION[r.jurisdiction] ?? null],
     ["Winter policy", known(winter, winter.label)],
     ["Snow priority", r.winter.snowPriority === null ? null : `${r.winter.snowPriority} of 4`],
+    ...(r.winter.plowTruckAt ? [["Plow truck", `Passed about ${clock(r.winter.plowTruckAt)}`] as [string, Value]] : []),
     ["Access", access.key === "vehicle" ? [r.hgv === "no" && "No HGV", r.maxlengthM !== null && `${Math.round(r.maxlengthM / 0.3048)} ft max`].filter(Boolean).join(", ") : known(access, access.label)],
   ];
   const notes = [

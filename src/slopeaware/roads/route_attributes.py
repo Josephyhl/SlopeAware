@@ -52,6 +52,17 @@ def _at(rows, d):
     return next(r for r in rows if r["start_m"] <= d <= r["end_m"])
 
 
+def split(row, lo, hi, change):
+    """The row in up to three parts, with `change` made to the one between lo and hi. The parts keep
+    where the whole row starts."""
+    lo, hi = max(row["start_m"], lo), min(row["end_m"], hi)
+    if hi <= lo:
+        return [row]
+    parts = ((row["start_m"], lo, {}), (lo, hi, change), (hi, row["end_m"], {}))
+    row = {"row_start_m": row["start_m"]} | row
+    return [row | {"start_m": s, "end_m": e} | extra for s, e, extra in parts if e > s]
+
+
 def winter_record(o, v):
     """Maintenance evidence for one interval from OSM attributes o and VTrans attributes v."""
     responsibility = v["responsibility"] if v else "unknown"

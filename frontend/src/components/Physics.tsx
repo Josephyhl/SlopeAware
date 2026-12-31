@@ -45,7 +45,7 @@ const range = (a: number, b: number) => `km ${span(a, b)}`;
 const barColor = (r: number) => (r >= 0.5 ? "bg-red-500" : r >= 0.1 ? "bg-amber-500" : "bg-primary");
 
 /** The simulator's settings and its result by limit and section. */
-export default function PhysicsPanel({ sim, assumed, customEvents, onFocusRange }: { sim: Simulation; assumed: boolean; customEvents: boolean; onFocusRange?: (startM: number, endM: number) => void }) {
+export default function PhysicsPanel({ sim, assumed, customEvents, plowTrucks, onFocusRange }: { sim: Simulation; assumed: boolean; customEvents: boolean; plowTrucks?: string | null; onFocusRange?: (startM: number, endM: number) => void }) {
   const { settings, set, vehicles, state } = sim;
   const { mode, scenario, density, condition, depth, rho, others } = settings;
   return (
@@ -91,7 +91,7 @@ export default function PhysicsPanel({ sim, assumed, customEvents, onFocusRange 
             {scenario === "typical" && (
               <p className="col-span-2 text-[11px] leading-snug text-slate-500">
                 Assumed: public roads are plowed every 2 h while it snows, and salted too if paved. Private roads are left as they are. Compared with road sensors on Vermont
-                state highways only.
+                state highways only.{plowTrucks && ` ${plowTrucks}`}
               </p>
             )}
           </div>

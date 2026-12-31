@@ -1,8 +1,9 @@
-"""OSM road attributes along a route, plus VTrans centerlines where the route is in Vermont."""
+"""OSM road attributes along a route, plus VTrans centerlines and plow trucks in Vermont."""
 
 import json
+import traceback
 
-from ..roads import vtrans
+from ..roads import plow_trucks, vtrans
 from ..roads.route_attributes import coverage, frontend_fixture, match_quality, route_attributes
 from .corridor import chunk_bboxes
 from .overlap import requests
@@ -37,7 +38,19 @@ def fetch_vtrans(ctx, points):
     return features
 
 
-def roads(ctx, points, osm_body, osm_time, features):
+def fetch_trucks(ctx, points, eta, now):
+    """Passes of plow trucks along the route; None where the live map does not say."""
+    if abs(eta - now) > plow_trucks.STANDS_IN or not in_vermont_bbox(points):
+        return None
+    try:
+        trucks = ctx.client.get_json(plow_trucks.URL, max_age_s=plow_trucks.MAX_AGE_S)
+        return plow_trucks.passes(trucks, points, eta)
+    except (RuntimeError, ValueError, LookupError, TypeError):  # the file is not an official feed
+        traceback.print_exc()
+        return None
+
+
+def roads(ctx, points, osm_body, osm_time, features, trucks, eta):
     lat, lon, d = points.lat, points.lon, points.distance_m
     vtrans_time = None
     if in_vermont_bbox(points):
@@ -46,6 +59,8 @@ def roads(ctx, points, osm_body, osm_time, features):
     rows, controls, om, vm = route_attributes(lat, lon, d, osm_body, features, osm_time)
     # The bounding box reaches into New York and New Hampshire; only matched VTrans roads count.
     vermont = any(row["vtrans_confidence"] != "none" for row in rows)
+    if vermont:
+        rows = plow_trucks.mark(rows, trucks or [], eta)
     total = float(d[-1])
     provenance = {
         "osm": {
@@ -60,6 +75,13 @@ def roads(ctx, points, osm_body, osm_time, features):
             "applied": vermont,
             "coverage": "Vermont only",
         },
+        "plow_trucks": {
+            "source": "VTrans Plow Finder",
+            "url": plow_trucks.SITE,
+            "retrieved_utc": ctx.client.fetched_at(plow_trucks.URL),
+        }
+        if vermont and trucks is not None
+        else None,
         "winter_policy": vtrans.SNOW_ICE_PLAN if vermont else None,
         "snow_priority": {
             "source": vtrans.SNOW_ICE_PLAN_PDF,

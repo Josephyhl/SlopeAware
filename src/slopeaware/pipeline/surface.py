@@ -39,11 +39,14 @@ def _unit_runs(weather, hours, events, departure):
     return out, model
 
 
-def _add_treated(weather, elevations, hours, departure, runs, model):
+def _add_treated(weather, elevations, hours, departure, seen, runs, model):
     """Add the runs of plowed and of salted roads to those of every unit and provider."""
     keys = [(u, provider) for u, by in weather.items() for provider in by]
     found = treated.runs(
-        [weather[u][p] for u, p in keys], [elevations[u] for u, _ in keys], hours.get_loc(departure)
+        [weather[u][p] for u, p in keys],
+        [elevations[u] for u, _ in keys],
+        hours.get_loc(departure),
+        seen,
     )
     for (u, provider), frames in zip(keys, found):
         model[u][provider]["treated"] = {
@@ -79,7 +82,8 @@ def surface(ctx, frames, points, road_rows, valid, events, departure, pool: Exec
             runs[u], model[u] = fut.result()
             ctx.progress("surface", n / len(jobs))
     elevations = {u: samples[i]["open_meteo_grid_elevation_m"] for u, i in first.items()}
-    _add_treated(weather, elevations, hours, departure, runs, model)
+    seen = sorted({r.get("winter", {}).get("plow_truck_h") for r in road_rows} - {None})
+    _add_treated(weather, elevations, hours, departure, seen, runs, model)
     for by in (*runs.values(), *model.values()):
         # Without an NWS forecast both choices show the Open-Meteo runs; the fixture says so.
         by.setdefault("nws", by["open_meteo"])

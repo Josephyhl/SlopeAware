@@ -134,6 +134,8 @@ export interface RoadAttributes {
     snowPriorityLabel: string | null;
     snowPriorityConfidence: string | null;
     seasonalClosure: boolean | null;
+    /** UTC time, to ten minutes, when a VTrans plow truck drove here in the route's direction shortly before the trip. */
+    plowTruckAt: string | null;
   };
 }
 
@@ -152,6 +154,8 @@ export interface RoadData {
     osm: { source: string; data_timestamp: string | null; retrieved_utc: string | null };
     /** `applied` is false outside Vermont, where VTrans has no data. */
     vtrans: { source: string; url: string; retrieved_utc: string | null; applied?: boolean };
+    /** The live map of plow trucks, if it was read. */
+    plow_trucks?: { source: string; url: string; retrieved_utc: string | null } | null;
     winter_policy: string | null;
     snow_priority: {
       source: string;
@@ -270,8 +274,8 @@ export type SurfaceCondition = (typeof SURFACE_CONDITIONS)[number];
 export const MAINTENANCE = ["unknown", "typical", "none", "plowed_1h", "plowed_3h", "plowed_6h", "plowed_12h", "plowed_salted_1h", "custom"] as const;
 /** An assumption unless "custom" lists events whose source is "record"; none exist for this route yet. */
 export type Maintenance = (typeof MAINTENANCE)[number];
-/** What "typical" maintenance means for one road. */
-export type Treatment = "none" | "plowed" | "salted";
+/** What "typical" maintenance means for one road; "seen" ones have the hours since a plow truck drove by. */
+export type Treatment = "none" | "plowed" | "salted" | `${"plowed" | "salted"}_seen_${number}h`;
 export type Jurisdiction = "state" | "municipal" | "private" | "unknown";
 export type MaintenanceAssumptions = Record<Jurisdiction, Maintenance>;
 export type ForecastProvider = "open_meteo" | "nws";

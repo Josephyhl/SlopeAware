@@ -54,6 +54,7 @@ const interval = (r: Raw): RoadAttributes => ({
     snowPriorityLabel: r.winter.snow_priority_label as string | null,
     snowPriorityConfidence: r.winter.snow_priority_confidence as string | null,
     seasonalClosure: r.winter.seasonal_closure as boolean | null,
+    plowTruckAt: (r.winter.plow_truck_at as string | undefined) ?? null,
   },
 });
 

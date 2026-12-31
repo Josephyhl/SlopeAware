@@ -200,6 +200,7 @@ class GeoClient:
             )
         with open_requests:
             response = self._send(url, params, host)
+        response.encoding = None  # found from the content, which may start with a byte order mark
         try:
             body = response.json()
         except ValueError:

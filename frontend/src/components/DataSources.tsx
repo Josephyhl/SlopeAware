@@ -218,6 +218,12 @@ function RoadRecord({ road }: { road: RoadData | null }) {
         <dd>Overpass API, data as of {p.osm.data_timestamp ? utc(p.osm.data_timestamp) : "unknown"}</dd>
         <dt className="text-slate-500">VTrans</dt>
         <dd>{p.vtrans.retrieved_utc && p.vtrans.applied !== false ? `Road centerlines, retrieved ${utc(p.vtrans.retrieved_utc)}` : "Not applied: the route is outside Vermont"}</dd>
+        {p.plow_trucks && (
+          <>
+            <dt className="text-slate-500">Plow trucks</dt>
+            <dd>{p.plow_trucks.source}, the last 90 minutes{p.plow_trucks.retrieved_utc && ` before ${utc(p.plow_trucks.retrieved_utc)}`}</dd>
+          </>
+        )}
         {p.snow_priority && (
           <>
             <dt className="text-slate-500">Snow priority</dt>
